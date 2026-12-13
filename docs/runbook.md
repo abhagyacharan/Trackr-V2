@@ -51,11 +51,28 @@ In the existing tunnel, add a public hostname (for example `trackr.<your domain>
 
 ## 6. Google sign-in client
 
-_To be completed after wp2 (redirect URI `https://<host>/api/auth/callback/google`, scopes `openid email profile`, Testing mode test users)._
+Use the same Google Cloud project as the Health API spike (`spikes/health-api/README.md`).
+
+1. Google Auth Platform → Branding: app name Trackr, your support email, the app domain (your Trackr host). Leave the logo empty until verification (a logo forces review).
+2. Data access: the sign-in scopes `openid`, `email`, `profile` are not restricted; add nothing else here for sign-in.
+3. Audience: while the app is in **Testing**, only listed test users can sign in with Google, so add every tester's Google account (max 100). Email sign-in works for everyone.
+4. Clients → Create client → Web application, name "Trackr sign-in":
+   - Authorized JavaScript origin: `https://<host>`
+   - Authorized redirect URI: `https://<host>/api/auth/callback/google`
+   - For local testing also add `http://localhost:3000` and `http://localhost:3000/api/auth/callback/google`.
+5. Put the client id and secret in the VM's `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then `docker compose up -d`. The app log says `Google sign-in on` at start.
+
+A Google sign-in links to an existing email account only if that address is verified (decisions 2026-12-14).
 
 ## 7. Resend
 
-_To be completed after wp2 (sending domain DNS records, API key, `EMAIL_FROM`)._
+1. Create a Resend account → Domains → Add domain: a subdomain of yours such as `mail.<your domain>` keeps your main domain's mail records separate.
+2. Add the DNS records Resend shows (SPF `TXT`, DKIM `TXT`/`CNAME`, optional MX for bounces) in Cloudflare DNS, **DNS only** (grey cloud). Wait for Verified.
+3. API Keys → Create, permission **Sending access**, limited to that domain.
+4. In the VM's `.env`: `RESEND_API_KEY=…` and `EMAIL_FROM=Trackr <no-reply@mail.<your domain>>`, then `docker compose up -d`. The app log says `Resend on`.
+5. Check: sign up with a real address on the live site; the verification email should arrive within a minute (look in spam the first time).
+
+Without `RESEND_API_KEY` the app keeps emails in memory and never sends them, so production must have it.
 
 ## 8. Oracle Object Storage
 
@@ -122,4 +139,13 @@ The SHA is in GitHub Actions or `docker images`. Set it back to `main` to resume
 
 ## 13. iPhone and the Health API spike (M0 exit)
 
-_To be completed: install from Safari (Share → Add to Home Screen), sign in with Google inside the installed app, note whether it stays in the app; run `spikes/health-api/` (its README)._
+On the iPhone:
+
+1. Open `https://<host>` in Safari, Share → Add to Home Screen → Add. The icon should be the Trackr plate on the dark background.
+2. Open Trackr from the home screen (no Safari bars should show). Tap Continue with Google, pick your account.
+3. Write down what happened: did sign-in finish **inside** the installed app and land on Today, or did it open Safari and leave the app signed out? Also try sign-up by email in the installed app, and opening the verification email's link (it opens in Safari: is the app then still signed in?).
+4. Paste the answers back. If Google bounces to Safari, 0a on an installed iPhone shows "Sign in with email" first (flows 00, decision 2).
+
+On your laptop: run `spikes/health-api/` as its README says and paste the output back; the answers go into `docs/decisions.md` and the spike folder can then be deleted.
+
+M0 is done when these are answered, the backup and practice restore have run, and the memory limits are set from `docker stats`.
