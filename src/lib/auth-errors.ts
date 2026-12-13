@@ -10,6 +10,8 @@ export type AuthErrorCode =
   | 'WEAK_PASSWORD'
   | 'BREACHED_PASSWORD'
   | 'TOKEN_EXPIRED'
+  | 'ACCOUNT_NOT_LINKED'
+  | 'GOOGLE_CANCELLED'
   | 'NETWORK'
   | 'UNKNOWN';
 
@@ -45,6 +47,16 @@ export const authErrorCopy: Record<AuthErrorCode, AuthErrorCopy> = {
     message: 'This link has expired',
     detail: 'Reset links work once, for 1 hour. Ask for a new one and use the newest email.',
   },
+  // 0a: Google found a Trackr account with this address that has a password and no verified email
+  ACCOUNT_NOT_LINKED: {
+    message: 'This email already has a Trackr password',
+    detail: 'Sign in with your email and password.',
+  },
+  // 0a "Google cancelled"
+  GOOGLE_CANCELLED: {
+    message: 'Google sign-in was cancelled',
+    detail: 'Try again, or sign up with your email.',
+  },
   // _auth.js offlineNote
   NETWORK: {
     message: 'Needs a connection',
@@ -72,6 +84,10 @@ const byBetterAuthCode: Record<string, AuthErrorCode> = {
   PASSWORD_COMPROMISED: 'BREACHED_PASSWORD',
   INVALID_TOKEN: 'TOKEN_EXPIRED',
   TOKEN_EXPIRED: 'TOKEN_EXPIRED',
+  // OAuth callback errors (`/?error=` on 0a)
+  ACCOUNT_NOT_LINKED: 'ACCOUNT_NOT_LINKED',
+  ACCESS_DENIED: 'GOOGLE_CANCELLED',
+  USER_CANCELLED_AUTHORIZE: 'GOOGLE_CANCELLED',
 };
 
 type ErrorLike = {
