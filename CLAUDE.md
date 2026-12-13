@@ -5,8 +5,8 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** none yet (scope in review). Next: M0 walking skeleton.
-- **Open:** none. Flows approved 2026-12-13 (`docs/design/flows/`). Next phase: /system-design.
+- **Milestone:** none yet (design phases). Next: M0 walking skeleton.
+- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system next. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** not deployed yet.
 
 ## What this is
@@ -28,15 +28,33 @@ A phone-first gym tracker (PWA) for people who lift: logging a lift takes second
 
 ## Stack
 
-<From the stack defaults; one line per concern, with versions in package.json as the source of truth.>
+Versions in `package.json` are the source of truth (exact pins; npm latest on 2026-12-13 noted here).
+
+- **App:** Next.js 16.5 (App Router), React 19, TypeScript strict. `middleware` is `proxy` in Next 16. Read `node_modules/next/dist/docs/` before using an API.
+- **UI:** Tailwind 4, shadcn/ui (Radix), Base UI Drawer for sheets, Motion, NumberFlow, Lucide icons, Sonner toasts. Charts are our own small SVG components (no chart library).
+- **Data:** PostgreSQL, Drizzle ORM + drizzle-kit, `postgres` driver. Composite FKs on `(id, user_id)`; `timestamptz`; `date` for floating days.
+- **Auth:** Better Auth 1.7: email + password (argon2id via `@node-rs/argon2`), Google sign-in, DB sessions, DB rate limits, email verification.
+- **Fitbit:** Google Health API v4 through our own OAuth code flow (PKCE), tokens AES-256-GCM encrypted. Not through Better Auth.
+- **Offline:** Serwist (`@serwist/next`) service worker for the app shell; `idb` for the IndexedDB cache and mutation queue; all logging writes go through `POST /api/sync`.
+- **Validation:** Zod 4 at every boundary; one env module that fails fast.
+- **Dates:** date-fns 4 + `@date-fns/tz`; floating dates in the profile's time zone.
+- **Email:** Resend over `fetch`; in-memory outbox in dev and tests.
+- **Tests:** Vitest against a real Postgres (`trackr_test`), Playwright + axe.
+- **Jobs:** a tick in `instrumentation.ts` every 60 s with row claims.
+- **Deploy:** Docker Compose on the Oracle A1 VM (arm64): db, migrate (one-shot), app on 127.0.0.1, backup; Cloudflare Tunnel; image from GitHub Actions to GHCR, pulled by a timer on the VM.
+- **CI:** GitHub Actions: typecheck, lint, format, unit + integration with a Postgres service, e2e smoke, gitleaks.
+- **Package manager:** pnpm, exact versions.
 
 ## Rules that must never break
 
 - Every data function and server action takes the signed-in `userId` and filters by it. Never trust an id from the client without an ownership check. An integration test proves user B cannot read or change user A's data.
 - Validate every input at the boundary with Zod. Server actions return `{ ok: true, data } | { ok: false, error }`.
-- Money in integer minor units. Dates the user picks are floating and read in their time zone.
+- Weights are integer grams (`weight_g`); never floats in the database. Money, when it comes, in integer minor units. Dates the user picks are floating (`date`) and read in the profile's time zone.
+- Logging writes (sets, habit ticks, day choice) go only through `POST /api/sync`, are idempotent by client-made UUIDv7 ids, and the server recomputes PR flags; the client's PR badge is a preview.
 - No secrets in git (gitleaks runs in CI). `.env.example` lists every variable, with no values.
-- <project-specific rule>
+- Fitbit data and email addresses are sensitive: never log them or send them to an outside service other than the one they came from. Google tokens are encrypted at rest and never exported. Disconnecting Google deletes every `activity_day` row.
+- Request only the Health API scope `googlehealth.activity_and_fitness.readonly`. A new scope is a decision (restricted scopes need verification and CASA).
+- A not-owned id answers exactly like a missing one (404, screen 9a).
 
 ## Definition of done
 
@@ -70,14 +88,16 @@ docs/architecture.md  system diagram, data model, contracts
 
 | #   | Milestone        | Exit criteria                                                                                                       | Status |
 | --- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------ |
-| M0  | Walking skeleton | auth + one screen live over HTTPS, deploy on push, CI with secret scan, backups off the machine, installed on phone | [ ]    |
-| M1  | Core loop        | <...>; e2e for the loop in CI; checked on phone                                                                     | [ ]    |
-| M2  | <module>         | <...>                                                                                                               | [ ]    |
+| M0  | Walking skeleton | email + Google sign-in (0a–0g) and the 1a Today shell live over HTTPS on the tunnel; deploy on push; CI with gitleaks; nightly encrypted backup off the VM + one practice restore; installed on the maker's iPhone with Google sign-in tested there; memory limits set from `docker stats`; Health API spike answered | [ ]    |
+| M1  | Core loop        | onboarding 0h–0k, split rotation + next up, exercises, Today 1a–1f, log sheet with PRs, offline queue + sync; e2e: sign up → onboard → log a set → PR shows, and a set logged offline syncs; checked on phone at the gym | [ ]    |
+| M2  | Progress, habits | 2a–2c, streak, habits (4d + ticks on 1a), exercises list 4e; e2e: log over two days → chart and streak; checked on phone | [ ]    |
+| M3  | Activity         | 3a, 4f, 4g, Fitbit connect, nightly + on-open sync, reconnect after expiry, freshness spike done; e2e with a faked Health API; maker's Fitbit connected on the phone | [ ]    |
+| M4  | Account and data | 4a complete, export 4h (JSON + CSV), delete account 4i, 9a, privacy and terms pages; e2e: export then delete; user B cannot read user A (integration test) | [ ]    |
 | L   | Launch           | `/ship` checklist done                                                                                              | [ ]    |
 
 ## Commits
 
-Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one topic each. <Branch and PR policy, e.g. small fixes to main after checks; a PR for /build runs.>
+Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`), one topic each. Small fixes straight to `main` after the checks pass; each `/build` run on a branch with a PR.
 
 ## Environment variables
 
