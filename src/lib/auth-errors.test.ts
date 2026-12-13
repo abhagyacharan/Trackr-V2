@@ -10,6 +10,7 @@ describe('toAuthError', () => {
     [{ code: 'PASSWORD_TOO_SHORT', status: 400 }, 'WEAK_PASSWORD'],
     [{ code: 'PASSWORD_TOO_LONG', status: 400 }, 'WEAK_PASSWORD'],
     [{ code: 'PASSWORD_COMPROMISED', status: 400 }, 'BREACHED_PASSWORD'],
+    [{ code: 'ACCOUNT_NOT_LINKED', status: 400 }, 'ACCOUNT_NOT_LINKED'],
     [{ code: 'INVALID_TOKEN', status: 400 }, 'TOKEN_EXPIRED'],
     [{ code: 'TOKEN_EXPIRED', status: 401 }, 'TOKEN_EXPIRED'],
     [{ status: 429, message: 'Too many requests. Please try again later.' }, 'RATE_LIMITED'],
@@ -33,7 +34,9 @@ describe('toAuthError', () => {
 
   it('maps a redirect ?error= code string', () => {
     expect(toAuthError('INVALID_TOKEN').code).toBe('TOKEN_EXPIRED');
-    expect(toAuthError('access_denied').code).toBe('UNKNOWN');
+    expect(toAuthError('access_denied').code).toBe('GOOGLE_CANCELLED');
+    expect(toAuthError('account_not_linked').code).toBe('ACCOUNT_NOT_LINKED');
+    expect(toAuthError('server_error').code).toBe('UNKNOWN');
   });
 
   it('falls back to UNKNOWN for nothing useful', () => {

@@ -1,0 +1,169 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { latestEmail, newCredentials, prepareContext, signUpViaApi } from './helpers';
+
+test.describe('auth screens 0a-0g', () => {
+  test('sign up by email lands on /today and sends a verification email', async ({
+    page,
+    baseURL,
+  }) => {
+    await prepareContext(page.context(), baseURL!);
+    const { email, password } = newCredentials();
+    await page.goto('/signup');
+    await page.getByLabel('Email').fill(email);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/today/);
+    const mail = await latestEmail(page, email);
+    expect(mail.links.some((l) => l.includes('/api/auth/verify-email'))).toBe(true);
+  });
+
+  test('email taken shows on 0b', async ({ page, baseURL, browser }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const ctx = await browser.newContext();
+    await prepareContext(ctx, baseURL!);
+    const other = await ctx.newPage();
+    await other.goto(`${baseURL}/signup`);
+    await other.getByLabel('Email').fill(creds.email);
+    await other.locator('#password').fill(newCredentials().password);
+    await other.getByRole('button', { name: 'Create account' }).click();
+    await expect(other.getByText('An account with this email exists')).toBeVisible();
+    await expect(other.getByRole('link', { name: 'Reset password' })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('a wrong password shows 0d error and keeps the email', async ({
+    page,
+    baseURL,
+    browser,
+  }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const ctx = await browser.newContext();
+    await prepareContext(ctx, baseURL!);
+    const other = await ctx.newPage();
+    await other.goto(`${baseURL}/signin`);
+    await other.getByLabel('Email').fill(creds.email);
+    await other.locator('#password').fill('not-the-password-123');
+    await other.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(other.getByText('Email or password is wrong')).toBeVisible();
+    await expect(other.getByLabel('Email')).toHaveValue(creds.email);
+    await ctx.close();
+  });
+
+  test('forgot password shows 0c with the address, then reset signs in with the new password', async ({
+    page,
+    baseURL,
+    browser,
+  }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const ctx = await browser.newContext();
+    await prepareContext(ctx, baseURL!);
+    const p = await ctx.newPage();
+    await p.goto(`${baseURL}/forgot`);
+    await p.getByLabel('Email').fill(creds.email);
+    await p.getByRole('button', { name: 'Send link' }).click();
+    await expect(p.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await expect(p.getByText(creds.email)).toBeVisible();
+    await expect(p.getByRole('button', { name: /Resend in \d+ s/ })).toBeDisabled();
+
+    const mail = await latestEmail(p, creds.email);
+    const link = mail.links.find((l) => l.includes('/reset-password/'))!;
+    expect(link).toBeTruthy();
+    await p.goto(link);
+    await expect(p).toHaveURL(/\/reset\?token=/);
+    await expect(p.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+    const fresh = newCredentials().password;
+    await p.getByLabel('New password').fill(fresh);
+    await p.getByRole('button', { name: 'Save and sign in' }).click();
+    await expect(p).toHaveURL(/\/today/);
+    await ctx.close();
+
+    // The old password no longer signs in; the new one does.
+    const ctx2 = await browser.newContext();
+    await prepareContext(ctx2, baseURL!);
+    const r = ctx2.request;
+    const old = await r.post(`${baseURL}/api/auth/sign-in/email`, {
+      headers: { origin: baseURL! },
+      data: { email: creds.email, password: creds.password },
+    });
+    expect(old.ok()).toBe(false);
+    const now = await r.post(`${baseURL}/api/auth/sign-in/email`, {
+      headers: { origin: baseURL! },
+      data: { email: creds.email, password: fresh },
+    });
+    expect(now.ok()).toBe(true);
+    await ctx2.close();
+  });
+
+  test('an invalid reset link shows the expired state', async ({ page }) => {
+    await page.goto('/reset?error=INVALID_TOKEN');
+    await expect(page.getByRole('heading', { name: 'This link has expired' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Send a new link' })).toBeVisible();
+  });
+
+  test('the verification link lands on 0g verified', async ({ page, baseURL }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const mail = await latestEmail(page, creds.email);
+    const link = mail.links.find((l) => l.includes('/api/auth/verify-email'))!;
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/verify/);
+    await expect(page.getByRole('heading', { name: 'Email confirmed' })).toBeVisible();
+    await expect(page.getByText(creds.email)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continue to Today' })).toBeVisible();
+  });
+
+  test('sign-in honours ?next', async ({ page, baseURL, browser }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const ctx = await browser.newContext();
+    await prepareContext(ctx, baseURL!);
+    const p = await ctx.newPage();
+    await p.goto(`${baseURL}/signin?next=/settings`);
+    await p.getByLabel('Email').fill(creds.email);
+    await p.locator('#password').fill(creds.password);
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(p).toHaveURL(/\/settings$/);
+    await ctx.close();
+  });
+
+  test('a next that leaves the site is ignored', async ({ page, baseURL, browser }) => {
+    const creds = await signUpViaApi(page, baseURL!);
+    const ctx = await browser.newContext();
+    await prepareContext(ctx, baseURL!);
+    const p = await ctx.newPage();
+    await p.goto(`${baseURL}/signin?next=//evil.example`);
+    await p.getByLabel('Email').fill(creds.email);
+    await p.locator('#password').fill(creds.password);
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(p).toHaveURL(/\/today/);
+    await ctx.close();
+  });
+
+  test('0a without Google makes email the primary action', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Log the number you beat' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
+  });
+
+  test('the time zone cookie is set by the auth pages', async ({ page, context }) => {
+    await page.goto('/signup');
+    await expect
+      .poll(async () => (await context.cookies()).find((c) => c.name === 'trackr_tz')?.value)
+      .toBeTruthy();
+  });
+
+  for (const scheme of ['dark', 'light'] as const) {
+    for (const path of ['/', '/signup', '/signin']) {
+      test(`axe: ${path} in ${scheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(path);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+        const results = await new AxeBuilder({ page }).analyze();
+        const bad = results.violations.filter(
+          (v) => v.impact === 'serious' || v.impact === 'critical',
+        );
+        expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      });
+    }
+  }
+});

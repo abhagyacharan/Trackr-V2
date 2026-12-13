@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { latestEmail, signUpViaApi } from './helpers';
 
-test('home page loads with the wordmark', async ({ page }) => {
+test('home page loads with the welcome screen', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'TRACKR' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log the number you beat' })).toBeVisible();
 });
 
 test('health endpoint answers', async ({ request }) => {
