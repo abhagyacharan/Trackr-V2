@@ -46,8 +46,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      # strictDepBuilds=false: pnpm exits 1 over unapproved esbuild build scripts (none are needed).
-      - run: pnpm install --frozen-lockfile --config.strictDepBuilds=false
+      - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
       - run: pnpm lint

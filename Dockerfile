@@ -6,7 +6,6 @@
 # a toolchain. Multi-arch: build with --platform linux/arm64 (the VM) or amd64.
 # Node 26 no longer bundles corepack, so pnpm is installed from npm at the
 # version pinned in package.json packageManager (keep PNPM_VERSION equal).
-# strictDepBuilds=false: pnpm exits 1 over unapproved esbuild build scripts; none are needed.
 
 ARG NODE_VERSION=26
 ARG PNPM_VERSION=12.18.0
@@ -18,13 +17,13 @@ WORKDIR /app
 
 # ---- all dependencies, for the build
 FROM base AS deps
-COPY package.json pnpm-lock.yaml .npmrc ./
-RUN pnpm install --frozen-lockfile --config.strictDepBuilds=false
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile
 
 # ---- production dependencies only, for the migrate target
 FROM base AS proddeps
-COPY package.json pnpm-lock.yaml .npmrc ./
-RUN pnpm install --frozen-lockfile --prod --config.strictDepBuilds=false
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile --prod
 
 # ---- source tree; public/ and drizzle/ may not exist yet, so make sure they do
 FROM base AS source
