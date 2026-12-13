@@ -1,0 +1,23 @@
+name: trackr-v2
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5434:5432'
+    environment:
+      POSTGRES_USER: trackr
+      POSTGRES_PASSWORD: trackr
+      POSTGRES_DB: trackr_dev
+    volumes:
+      - trackr_v2_pgdata:/var/lib/postgresql/data
+      - ./docker/init-dev-dbs.sql:/docker-entrypoint-initdb.d/10-init-dev-dbs.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U trackr -d trackr_dev']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  trackr_v2_pgdata:

@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Only tokens exist: Tailwind's default palette, fonts, sizes, radii, shadows, easings and
+   spacing are reset. `inline` makes utilities read the live token variable, so the theme
+   switch ([data-theme]) needs no rebuild. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --ease-*: initial;
+  --spacing-*: initial;
+  --spacing: initial;
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-fleck: var(--fleck);
+  --color-scrim: var(--scrim);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-accent-edge: var(--accent-edge);
+  --color-pr: var(--pr);
+  --color-pr-fill: var(--pr-fill);
+  --color-on-pr: var(--on-pr);
+  --color-act: var(--act);
+  --color-act-fill: var(--act-fill);
+  --color-on-act: var(--on-act);
+  --color-good: var(--good);
+  --color-on-good: var(--on-good);
+  --color-warning: var(--warning);
+  --color-bad: var(--bad);
+  --color-focus: var(--focus);
+
+  /* next/font/local exposes --font-bigshoulders and --font-sofiasans on <html> */
+  --font-display: var(--font-bigshoulders), 'Big Shoulders Display', system-ui, sans-serif;
+  --font-body: var(--font-sofiasans), 'Sofia Sans', system-ui, sans-serif;
+
+  --text-xs: var(--text-xs);
+  --text-xs--line-height: var(--leading-xs);
+  --text-sm: var(--text-sm);
+  --text-sm--line-height: var(--leading-sm);
+  --text-base: var(--text-base);
+  --text-base--line-height: var(--leading-base);
+  --text-lg: var(--text-lg);
+  --text-lg--line-height: var(--leading-lg);
+  --text-xl: var(--text-xl);
+  --text-xl--line-height: var(--leading-xl);
+  --text-2xl: var(--text-2xl);
+  --text-2xl--line-height: var(--leading-2xl);
+  --text-3xl: var(--text-3xl);
+  --text-3xl--line-height: var(--leading-3xl);
+  --text-num-row: var(--text-num-row);
+  --text-num-dial: var(--text-num-dial);
+  --text-num-chip: var(--text-num-chip);
+  --text-tab: var(--text-tab);
+  --text-day-letter: var(--text-day-letter);
+  --text-chart: var(--text-chart);
+
+  --spacing-0: 0px;
+  --spacing-px: 1px;
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-8: var(--space-8);
+  --spacing-12: var(--space-12);
+  --spacing-16: var(--space-16);
+  --spacing-tap: var(--tap);
+  --spacing-tap-big: var(--tap-big);
+  --spacing-row: var(--row);
+  --spacing-dock: var(--dock);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-full: var(--radius-full);
+
+  --shadow-float: var(--shadow-float);
+
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+}
+
+/* duration-fast | duration-base | duration-slow (Tailwind has no theme namespace for these) */
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+@utility duration-base {
+  transition-duration: var(--duration-base);
+}
+@utility duration-slow {
+  transition-duration: var(--duration-slow);
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--ink);
+    font-family: var(--font-body), 'Sofia Sans', system-ui, sans-serif;
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* tokens.css zeroes the duration tokens; this also stops anything not using them */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0ms !important;
+  }
+}

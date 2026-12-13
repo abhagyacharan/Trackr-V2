@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, features, parseEnv } from './env';
+
+const good = {
+  DATABASE_URL: 'postgres://u:p@127.0.0.1:5434/db',
+  BETTER_AUTH_SECRET: 'x'.repeat(32),
+  BETTER_AUTH_URL: 'https://trackr.example.com',
+};
+
+describe('parseEnv', () => {
+  it('accepts the required variables and leaves optional ones off', () => {
+    const e = parseEnv(good);
+    expect(e.DATABASE_URL).toBe(good.DATABASE_URL);
+    expect(features(e)).toEqual({ googleSignIn: false, resend: false, health: false });
+  });
+
+  it('treats empty strings as unset', () => {
+    const e = parseEnv({ ...good, RESEND_API_KEY: '', GOOGLE_CLIENT_ID: '' });
+    expect(e.RESEND_API_KEY).toBeUndefined();
+  });
+
+  it('lists every missing required variable', () => {
+    const err = (() => {
+      try {
+        parseEnv({});
+      } catch (e) {
+        return e as EnvError;
+      }
+    })();
+    expect(err).toBeInstanceOf(EnvError);
+    expect(err!.message).toContain('DATABASE_URL');
+    expect(err!.message).toContain('BETTER_AUTH_SECRET');
+    expect(err!.message).toContain('BETTER_AUTH_URL');
+  });
+
+  it('rejects a short secret and a bad url', () => {
+    expect(() => parseEnv({ ...good, BETTER_AUTH_SECRET: 'short' })).toThrow(/at least 32/);
+    expect(() => parseEnv({ ...good, BETTER_AUTH_URL: 'not a url' })).toThrow(/BETTER_AUTH_URL/);
+  });
+
+  it('requires Google client id and secret together', () => {
+    expect(() => parseEnv({ ...good, GOOGLE_CLIENT_ID: 'id' })).toThrow(/together/);
+    const e = parseEnv({ ...good, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' });
+    expect(features(e).googleSignIn).toBe(true);
+  });
+
+  it('validates the token key and requires the Health trio together', () => {
+    const key = Buffer.alloc(32, 1).toString('base64');
+    expect(() => parseEnv({ ...good, TOKEN_ENC_KEY: 'abc' })).toThrow(/32 bytes/);
+    expect(() => parseEnv({ ...good, TOKEN_ENC_KEY: key })).toThrow(/together/);
+    const e = parseEnv({
+      ...good,
+      GOOGLE_HEALTH_CLIENT_ID: 'a',
+      GOOGLE_HEALTH_CLIENT_SECRET: 'b',
+      TOKEN_ENC_KEY: key,
+    });
+    expect(features(e).health).toBe(true);
+  });
+});
