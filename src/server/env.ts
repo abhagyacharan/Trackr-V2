@@ -23,6 +23,8 @@ const schema = z.object({
   EMAIL_FROM: optional(z.string()),
   FITBIT_ACCESS_CONTACT: optional(z.string()),
   BACKUP_AGE_RECIPIENT: optional(z.string()),
+  // "1" exposes GET /api/dev/outbox (dev and e2e only); ignored while RESEND_API_KEY is set.
+  ENABLE_DEV_OUTBOX: optional(z.enum(['0', '1'])),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -62,6 +64,7 @@ export function features(e: Env) {
       e.GOOGLE_HEALTH_CLIENT_ID != null &&
       e.GOOGLE_HEALTH_CLIENT_SECRET != null &&
       e.TOKEN_ENC_KEY != null,
+    devOutbox: e.ENABLE_DEV_OUTBOX === '1' && e.RESEND_API_KEY == null,
   };
 }
 
@@ -78,7 +81,8 @@ function load(): Env {
     const f = features(cached);
     const on = (b: boolean) => (b ? 'on' : 'off');
     console.log(
-      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}`,
+      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}` +
+        (f.devOutbox ? ', dev outbox on (/api/dev/outbox)' : ''),
     );
   }
   return cached;
