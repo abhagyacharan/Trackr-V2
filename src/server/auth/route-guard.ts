@@ -13,6 +13,9 @@ const under = (pathname: string, root: string) =>
  * redirect to, or null to let the request through. `/api`, `/_next`, static files, `/forgot`,
  * `/reset` and `/verify` are never redirected.
  */
+/** Request header the proxy sets to the current path + search (read by the app layout). */
+export const PATH_HEADER = 'x-trackr-path';
+
 export function routeRedirect(
   pathname: string,
   search: string,

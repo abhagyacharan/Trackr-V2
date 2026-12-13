@@ -1,5 +1,6 @@
 import { getSessionCookie } from 'better-auth/cookies';
 import { headers } from 'next/headers';
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { safeNext } from '@/lib/safe-next';
 import { auth } from './auth';
@@ -12,8 +13,8 @@ export type SessionUser = {
   image: string | null;
 };
 
-/** The signed-in user (checked against the session table), or null. */
-export async function getUser(): Promise<SessionUser | null> {
+/** The signed-in user (checked against the session table), or null. Once per request (cache). */
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   const u = session.user;
@@ -24,7 +25,7 @@ export async function getUser(): Promise<SessionUser | null> {
     emailVerified: u.emailVerified,
     image: u.image ?? null,
   };
-}
+});
 
 /**
  * The signed-in user, or a redirect to `/signin?next=<path>` (plus `&expired=1` when a stale
