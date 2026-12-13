@@ -31,4 +31,4 @@
   - The maker runs `spikes/health-api/`.
 - **Open:** TypeScript 7 vs Next 16.5 (check at M0).
 - **Tools:** screenshots come from headless Chrome: `chrome --headless=new --screenshot=… --window-size=390,844 "file:///…/b1.html?view=phone-dark"` (views: phone-light/dark, sheet-light/dark, desktop, desktop-dark, tokens-light/dark).
-- **In flight:** everything since `6312746` is uncommitted: the DESIGN.md, tokens.css, directions/ and flow changes.
+- **In flight:** nothing; design system committed in `1998787`. /screens runs in a new session.
