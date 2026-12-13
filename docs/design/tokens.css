@@ -47,6 +47,13 @@
   --text-xl: 2rem;       --leading-xl: 2.125rem;    /* 32/34 row numbers on desktop, cards */
   --text-2xl: 4rem;      --leading-2xl: 3.5rem;     /* 64/56 day name on phone, sheet dials */
   --text-3xl: 7rem;      --leading-3xl: 6rem;       /* 112/96 day name on desktop */
+  /* fixed sizes from the frozen specimen, made tokens at M0 (decisions 2026-12-14) */
+  --text-num-row: 1.75rem;     /* 28 weight × reps on a phone row (display) */
+  --text-num-dial: 4.75rem;    /* 76 sheet dials (display) */
+  --text-num-chip: 1.25rem;    /* 20 set chips in the sheet (display) */
+  --text-tab: 0.6875rem;       /* 11 tab labels in the island (body) */
+  --text-day-letter: 0.75rem;  /* 12 day letters beside the streak bar (body) */
+  --text-chart: 0.75rem;       /* 12 chart axis and labels (body) */
 
   /* space (4/8 scale) */
   --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
