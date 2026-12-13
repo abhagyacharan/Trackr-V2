@@ -24,9 +24,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
-  // Production build + start: tests what ships. Needs the dev Postgres (pnpm db:up) for /api/health.
+  // Production build + start: tests what ships. Needs the dev Postgres (pnpm db:up); migrates it first.
   webServer: {
-    command: 'pnpm build && pnpm start',
+    command: 'pnpm db:migrate && pnpm build && pnpm start',
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
@@ -38,6 +38,9 @@ export default defineConfig({
       BETTER_AUTH_SECRET:
         process.env.BETTER_AUTH_SECRET ?? 'e2e-only-secret-e2e-only-secret-0123456789',
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
+      // Emails stay in the in-memory outbox; tests read links from GET /api/dev/outbox.
+      ENABLE_DEV_OUTBOX: '1',
+      RESEND_API_KEY: '',
     },
   },
 });

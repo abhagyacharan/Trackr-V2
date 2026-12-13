@@ -11,7 +11,12 @@ describe('parseEnv', () => {
   it('accepts the required variables and leaves optional ones off', () => {
     const e = parseEnv(good);
     expect(e.DATABASE_URL).toBe(good.DATABASE_URL);
-    expect(features(e)).toEqual({ googleSignIn: false, resend: false, health: false });
+    expect(features(e)).toEqual({
+      googleSignIn: false,
+      resend: false,
+      health: false,
+      devOutbox: false,
+    });
   });
 
   it('treats empty strings as unset', () => {
@@ -55,5 +60,15 @@ describe('parseEnv', () => {
       TOKEN_ENC_KEY: key,
     });
     expect(features(e).health).toBe(true);
+  });
+
+  it('turns the dev outbox on only with ENABLE_DEV_OUTBOX=1 and no Resend key', () => {
+    expect(features(parseEnv({ ...good, ENABLE_DEV_OUTBOX: '1' })).devOutbox).toBe(true);
+    expect(features(parseEnv({ ...good, ENABLE_DEV_OUTBOX: '0' })).devOutbox).toBe(false);
+    expect(features(parseEnv({ ...good, ENABLE_DEV_OUTBOX: '' })).devOutbox).toBe(false);
+    expect(
+      features(parseEnv({ ...good, ENABLE_DEV_OUTBOX: '1', RESEND_API_KEY: 're_x' })).devOutbox,
+    ).toBe(false);
+    expect(() => parseEnv({ ...good, ENABLE_DEV_OUTBOX: 'yes' })).toThrow(/ENABLE_DEV_OUTBOX/);
   });
 });

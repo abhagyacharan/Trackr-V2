@@ -1,2 +1,3 @@
-// Tables are added by later packages and re-exported here.
-export {};
+// Every table, re-exported for Drizzle (queries, drizzle-kit) and the Better Auth adapter.
+export * from './auth';
+export * from './profile';
