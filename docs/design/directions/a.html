@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction A · Logbook</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+@font-face { font-family: "Familjen Grotesk"; src: url(fonts/familjen.woff2) format("woff2"); font-weight: 400 700; font-display: block; }
+@font-face { font-family: "Figtree"; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 400 800; font-display: block; }
+
+[data-theme] {
+  --font-display: "Familjen Grotesk", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --text-xs: 0.75rem;   --leading-xs: 1rem;
+  --text-sm: 0.875rem;  --leading-sm: 1.25rem;
+  --text-base: 1rem;    --leading-base: 1.5rem;
+  --text-lg: 1.25rem;   --leading-lg: 1.625rem;
+  --text-xl: 1.75rem;   --leading-xl: 2.125rem;
+  --text-2xl: 2.75rem;  --leading-2xl: 2.875rem;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 14px;
+  --duration-fast: 120ms; --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--background);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #F2F3EE;
+  --surface: #FAFBF7;
+  --well: #E6E8E0;
+  --ink: #1D1F1C;
+  --muted: #595E55;
+  --hairline: #CDD1C5;
+  --grid: #E3E6DC;
+  --accent: #D9F24A;
+  --accent-ink: #4A5900;
+  --on-accent: #1D1F1C;
+  --good: #2C7445;
+  --warning: #8F5B00;
+  --bad: #B3261E;
+  --focus: #1D1F1C;
+  --scrim: rgba(29, 31, 28, .38);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #191B18;
+  --surface: #21241F;
+  --well: #2A2D27;
+  --ink: #ECEEE6;
+  --muted: #A3A89B;
+  --hairline: #3A3E36;
+  --grid: #222520;
+  --accent: #C9E638;
+  --accent-ink: #D3EE5C;
+  --on-accent: #191B18;
+  --good: #74CB8F;
+  --warning: #E3B04B;
+  --bad: #FF8F84;
+  --focus: #ECEEE6;
+  --scrim: rgba(0, 0, 0, .55);
+}
+
+/* ---- shared bits ---- */
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ico { stroke-width: 1.5; }
+.hl { position: relative; z-index: 0; color: var(--on-accent); padding: 0 .12em; white-space: nowrap; }
+.hl::before { content: ""; position: absolute; inset: .08em -.18em .02em; background: var(--accent); z-index: -1;
+  transform: rotate(-1.2deg) skewX(-6deg); border-radius: .18em .5em .28em .42em;
+  animation: wipe var(--duration-slow) var(--ease-out) both; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .hl::before { animation: none; } }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px;
+  border-radius: var(--radius-md); border: 1px solid transparent; font-weight: 600; font-size: var(--text-base); background: none; }
+.btn-primary { background: var(--ink); color: var(--background); }
+.btn-secondary { border-color: var(--hairline); background: var(--surface); }
+.btn-ghost { padding: 0 10px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline); }
+.btn-danger { border-color: var(--bad); color: var(--bad); background: none; }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.field { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--muted); }
+.field > span:first-child { font-weight: 500; }
+.input { height: 44px; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--surface); padding: 0 12px; color: var(--ink); width: 220px; }
+.field.is-error .input { border-color: var(--bad); }
+.field small { color: var(--bad); font-size: var(--text-xs); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--surface); height: 44px; }
+.stepper button { width: 44px; height: 42px; border: 0; background: none; display: grid; place-items: center; }
+.stepper input { width: 72px; border: 0; border-inline: 1px solid var(--hairline); height: 42px; text-align: center; background: none; font-family: var(--font-display); font-size: var(--text-lg); color: var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.chip .ico { width: 14px; height: 14px; }
+.chip-pr { border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; font-family: var(--font-display); }
+.chip-sync { color: var(--muted); border-style: dashed; }
+.card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-md); padding: 14px 16px; }
+.card p { margin: 0; }
+.card .t-lg { font-family: var(--font-display); font-size: var(--text-xl); line-height: var(--leading-xl); }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--background); border-radius: var(--radius-md); padding: 6px 6px 6px 16px; font-size: var(--text-sm); }
+.toast .btn { height: 36px; color: var(--background); text-decoration-color: currentColor; }
+.toast-bad { background: var(--bad); color: #fff; }
+.toast-bad .btn { color: #fff; }
+.empty { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 16px 0; }
+.empty p { margin: 0 0 4px; }
+.empty .btn { margin-top: 10px; }
+.t-2xl { font-family: var(--font-display); font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: 600; letter-spacing: -0.02em; }
+.t-xl { font-family: var(--font-display); font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: 600; letter-spacing: -0.01em; }
+.t-lg { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 500; }
+.t-base { font-size: var(--text-base); line-height: var(--leading-base); }
+.t-sm { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.t-xs { font-size: var(--text-xs); line-height: var(--leading-xs); }
+.tokens h2 { font-family: var(--font-display); font-size: var(--text-xl); }
+
+/* ---- phone: 1a Today ---- */
+.scr { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--background);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; background-position: -1px -1px; }
+.status { height: 44px; flex: none; padding: 14px 24px 0; font-weight: 600; font-size: 15px; }
+.body { flex: 1; overflow: hidden; padding: 4px 20px 0; }
+.date { font-size: var(--text-sm); color: var(--muted); margin: 0; }
+.dayline { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 0; }
+.dayline h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: -0.03em; }
+.dayline .pos { color: var(--muted); font-size: var(--text-sm); }
+.dayline .change { margin-left: auto; height: 36px; padding: 0 12px; font-size: var(--text-sm); }
+.week { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; padding: 10px 0; border-block: 1px solid var(--hairline); }
+.week svg { width: 92px; height: 36px; flex: none; color: var(--ink); }
+.week p { margin: 0; font-size: var(--text-sm); }
+.week b { font-family: var(--font-display); font-weight: 600; }
+.week .streak { margin-left: auto; color: var(--muted); }
+.ledger { list-style: none; margin: 0; padding: 0; }
+.ledger li { display: grid; grid-template-columns: 1fr auto 16px; align-items: center; gap: 10px; min-height: 60px; border-bottom: 1px solid var(--hairline); padding: 8px 0; }
+.ledger .nm { font-weight: 600; font-size: var(--text-base); line-height: 1.25; }
+.ledger .last { font-size: var(--text-sm); color: var(--muted); margin-top: 2px; }
+.ledger .last .num { font-size: var(--text-sm); color: var(--ink); opacity: .8; }
+.ledger .tday { text-align: right; }
+.ledger .tday .num { font-size: 22px; font-weight: 600; }
+.ledger .tday small { display: block; font-size: var(--text-xs); color: var(--muted); }
+.ledger .new { color: var(--muted); font-size: var(--text-sm); font-style: italic; }
+.ledger .ico { color: var(--muted); width: 16px; height: 16px; }
+.sec { margin: 18px 0 6px; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+.habits { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.habit { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--text-sm); border-bottom: 1px solid var(--hairline); }
+.box { width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: 3px; display: grid; place-items: center; flex: none; }
+.habit.done .box { background: var(--ink); color: var(--background); }
+.habit.done .box .ico { width: 14px; height: 14px; stroke-width: 2.5; }
+.habit.done span:last-child { font-weight: 600; }
+.fab { position: absolute; right: 16px; bottom: 96px; height: 52px; padding: 0 18px 0 14px; border-radius: var(--radius-md); box-shadow: 0 1px 0 var(--hairline); }
+.tabbar { flex: none; height: 82px; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--hairline); background: var(--background); padding-bottom: 24px; }
+.tab { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 500; }
+.tab .ico { width: 22px; height: 22px; }
+.tab.is-on { color: var(--ink); font-weight: 700; }
+.tab.is-on span { background: linear-gradient(transparent 55%, var(--accent) 55% 92%, transparent 92%); padding: 0 3px; }
+
+/* ---- phone: 1b Log sheet ---- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 66%; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; display: flex; flex-direction: column; padding: 8px 20px 30px; border-top: 1px solid var(--hairline); }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--hairline); margin: 0 auto 10px; }
+.sh-head { display: flex; align-items: flex-start; gap: 8px; }
+.sh-head h2 { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.sh-head p { margin: 4px 0 0; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: var(--text-sm); }
+.sh-head .btn-ghost { margin-left: auto; height: 36px; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 10px; }
+.big { border: 1px solid var(--hairline); border-radius: var(--radius-md); background: var(--background); padding: 8px 8px 10px; display: grid; gap: 2px; }
+.big label { font-size: var(--text-xs); color: var(--muted); padding-left: 6px; }
+.big .v { display: flex; align-items: center; justify-content: space-between; }
+.big .v .num { font-size: 40px; font-weight: 600; line-height: 1.1; }
+.big button { width: 44px; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--surface); display: grid; place-items: center; }
+.beat { font-size: var(--text-sm); color: var(--muted); margin: 0; }
+.beat .num { color: var(--ink); font-weight: 600; }
+.pr-note { margin: 12px 0 4px; font-size: var(--text-base); font-weight: 600; }
+.pr-note .num { font-size: 18px; }
+.sets { list-style: none; margin: 0; padding: 0; }
+.sets li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; height: 40px; border-bottom: 1px solid var(--hairline); font-size: var(--text-base); }
+.sets li > span:first-child { color: var(--muted); font-size: var(--text-xs); }
+.sets .num { font-size: 18px; font-weight: 500; justify-self: start; }
+.lastsess { font-size: var(--text-sm); color: var(--muted); margin: 10px 0 0; }
+.lastsess .num { color: var(--ink); opacity: .8; }
+.sheet .log { margin-top: auto; height: 56px; width: 100%; font-size: 17px; }
+
+/* ---- desktop ---- */
+.dk { position: absolute; inset: 0; display: grid; grid-template-columns: 232px 1fr 360px; background: var(--background);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 24px 24px; }
+.rail { border-right: 1px solid var(--hairline); padding: 28px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--background); }
+.mark { font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: -0.03em; margin: 0 8px 28px; }
+.mark span { position: relative; z-index: 0; }
+.rail .tab { display: flex; justify-content: flex-start; gap: 12px; font-size: var(--text-base); padding: 10px 8px; border-radius: var(--radius-sm); }
+.rail .tab.is-on { background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rail .tab.is-on span { background: none; padding: 0; }
+.rail .add { margin-top: 16px; }
+.main { padding: 40px 48px; overflow: hidden; max-width: 760px; }
+.main .dayline h1 { font-size: 56px; }
+.main .ledger li { min-height: 64px; }
+.side { border-left: 1px solid var(--hairline); padding: 40px 28px; background: var(--background); }
+.side .week { margin-top: 0; }
+.side .habits { grid-template-columns: 1fr; }
+.side .card { margin-top: 18px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const { D, fmt, set, icon, tabs } = TR;
+
+const tally = (done, target) => {
+  const n = Math.max(done, target);
+  let s = '';
+  for (let i = 0; i < n && i < 4; i++) {
+    const x = 6 + i * 12, tilt = [1.5, -1, 2, -0.5][i];
+    s += i < done
+      ? `<path d="M${x} 4 L${x + tilt} 22" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>`
+      : `<path d="M${x} 4 L${x} 22" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".7"/>`;
+  }
+  if (done >= 5) s += `<path d="M1 18 L52 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 64 26" role="img" aria-label="${done} of ${target} gym days this week">${s}</svg>`;
+};
+
+const row = (e) => {
+  const last = e.last ? `Last <span class="num">${set(e.last, e.kind)}</span> · ${e.last.when}` : '';
+  const right = e.today
+    ? `<div class="tday"><span class="num${e.today.pr ? ' hl' : ''}">${set(e.today, e.kind)}</span><small>${e.today.sets} sets${e.today.pr ? ' · PR' : ''}</small></div>`
+    : e.last ? '<div class="tday"></div>' : '<div class="tday"><span class="new">New</span></div>';
+  return `<li><div><div class="nm">${e.name}${e.kind === 'db' ? ' <span class="t-xs muted">kg each</span>' : ''}</div><div class="last">${last || 'Not logged yet'}</div></div>${right}${icon('right')}</li>`;
+};
+
+const weekLine = () => `<div class="week">${tally(D.week.done, D.week.target)}<p><b>${D.week.done} of ${D.week.target}</b> this week</p><p class="streak">${D.streakWeeks}-week streak</p></div>`;
+const habitsHtml = () => `<div class="habits">${D.habits.map((h) => `<div class="habit${h.done ? ' done' : ''}"><span class="box">${h.done ? icon('check') : ''}</span><span>${h.name}</span></div>`).join('')}</div>`;
+
+window.DIRECTION = {
+  name: 'A · Logbook',
+  line: 'The pocket training log, made faster: ledger paper, graphite, and a highlighter for the number you beat. Week as tally marks.',
+  today: () => `
+    <div class="scr">
+      <div class="status">18:42</div>
+      <div class="body">
+        <p class="date">${D.dateLong}</p>
+        <div class="dayline"><h1>${D.day}</h1><span class="pos">${D.pos}</span><button class="btn btn-secondary change">${icon('swap')}Change</button></div>
+        ${weekLine()}
+        <ul class="ledger">${D.exercises.map(row).join('')}</ul>
+        <p class="sec">Habits</p>
+        ${habitsHtml()}
+      </div>
+      <button class="btn btn-primary fab">${icon('plus')}Add exercise</button>
+      <nav class="tabbar">${tabs()}</nav>
+    </div>`,
+  sheet: () => {
+    const s = D.sheet;
+    return `
+    <div class="scrim"></div>
+    <section class="sheet" role="dialog" aria-label="Log ${s.name}">
+      <div class="grab"></div>
+      <div class="sh-head"><div><h2>${s.name}</h2><p>${s.unit} <span class="chip">Today ${icon('down')}</span></p></div><button class="btn btn-ghost">Done</button></div>
+      <div class="steps">
+        <div class="big"><label>Weight, ${s.unit}</label><div class="v"><button aria-label="Less weight">${icon('minus')}</button><span class="num">${fmt(s.w)}</span><button aria-label="More weight">${icon('plus')}</button></div></div>
+        <div class="big"><label>Reps</label><div class="v"><button aria-label="Fewer reps">${icon('minus')}</button><span class="num">${s.r}</span><button aria-label="More reps">${icon('plus')}</button></div></div>
+      </div>
+      <p class="beat">To beat at ${s.r} reps: <span class="num">${fmt(s.toBeat.atReps)} kg</span> · best e1RM <span class="num">${fmt(s.toBeat.e1rm)} kg</span></p>
+      <p class="pr-note"><span class="num hl">PR</span>&ensp;New best estimated 1RM: <span class="num">24.0 kg</span></p>
+      <ul class="sets">${s.todaySets.map((x, i) => `<li><span>${i + 1}</span><span class="num${x.pr ? ' hl' : ''}">${set(x)}</span><span class="t-xs muted">${x.pr ? 'PR' : ''}</span></li>`).join('')}</ul>
+      <p class="lastsess">${s.last.when}: ${s.last.sets.map((x) => `<span class="num">${set(x)}</span>`).join(' · ')}</p>
+      <button class="btn btn-primary log">Log set</button>
+    </section>`;
+  },
+  desktop: () => `
+    <div class="dk">
+      <nav class="rail"><div class="mark">Track<span class="hl">r</span></div>${tabs()}<button class="btn btn-primary add">${icon('plus')}Add exercise</button></nav>
+      <main class="main">
+        <p class="date">${D.dateLong}</p>
+        <div class="dayline"><h1>${D.day}</h1><span class="pos">${D.pos}</span><button class="btn btn-secondary change">${icon('swap')}Change day</button></div>
+        <ul class="ledger" style="margin-top:20px">${D.exercises.map(row).join('')}</ul>
+      </main>
+      <aside class="side">
+        ${weekLine()}
+        <p class="sec">Habits</p>
+        ${habitsHtml()}
+        <div class="card"><p class="t-sm muted">Next up after today</p><p class="t-lg">${D.nextAfter}</p><p class="t-xs muted">Skip a day and it waits for you.</p></div>
+      </aside>
+    </div>`,
+};
+TR.boot();
+</script>
+</body>
+</html>

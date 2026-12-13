@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction E · Pictogram</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+@font-face { font-family: "Albert Sans"; src: url(fonts/albert.woff2) format("woff2"); font-weight: 300 800; font-display: block; }
+
+[data-theme] {
+  --font-display: "Albert Sans", system-ui, sans-serif;
+  --font-body: "Albert Sans", system-ui, sans-serif;
+  --text-xs: 0.75rem;  --leading-xs: 1rem;
+  --text-sm: 0.875rem; --leading-sm: 1.25rem;
+  --text-base: 1rem;   --leading-base: 1.5rem;
+  --text-lg: 1.25rem;  --leading-lg: 1.625rem;
+  --text-xl: 2rem;     --leading-xl: 2.25rem;
+  --text-2xl: 4.5rem;  --leading-2xl: 4.25rem;
+  --radius-sm: 0px; --radius-md: 0px; --radius-lg: 0px;
+  font-family: var(--font-body); color: var(--ink); background: var(--background);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #FFFFFF; --surface: #F2F4F3; --well: #E3E8E6;
+  --ink: #1B2A2E; --muted: #55666A; --hairline: #D2D9D8;
+  --field: #7DC1EA; --on-field: #1B2A2E; --on-field-dim: rgba(27, 42, 46, .72);
+  --accent: #17804A; --accent-ink: #146E40; --on-accent: #FFFFFF;
+  --pr: #F08223; --pr-ink: #A9520B; --on-pr: #1B2A2E;
+  --good: #17804A; --warning: #9A5A00; --bad: #BE3428; --focus: #1B2A2E;
+  --scrim: rgba(27, 42, 46, .4); --lift: 0 12px 28px rgba(27, 42, 46, .16);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0E1A16; --surface: #15241F; --well: #1D2F28;
+  --ink: #EDF3EF; --muted: #9DAFA8; --hairline: #2A3D35;
+  --field: #2D77A6; --on-field: #FFFFFF; --on-field-dim: rgba(255, 255, 255, .78);
+  --accent: #3BBE76; --accent-ink: #5ACD8C; --on-accent: #06130C;
+  --pr: #F59038; --pr-ink: #F7A35B; --on-pr: #1B2A2E;
+  --good: #5ACD8C; --warning: #EDB04D; --bad: #FF8476; --focus: #EDF3EF;
+  --scrim: rgba(0, 0, 0, .6); --lift: 0 12px 28px rgba(0, 0, 0, .45);
+}
+.ico { stroke-width: 2; }
+.fig { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 999px; border: 0; font-weight: 700; font-size: var(--text-base); background: none; text-transform: lowercase; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.btn-ghost { color: var(--accent-ink); padding: 0 12px; }
+.btn-danger { box-shadow: inset 0 0 0 2px var(--bad); color: var(--bad); }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.field { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--muted); font-weight: 600; text-transform: lowercase; }
+.input { height: 48px; width: 220px; border: 0; border-bottom: 2px solid var(--ink); background: var(--surface); padding: 0 12px; color: var(--ink); }
+.field.is-error .input { border-color: var(--bad); }
+.field small { color: var(--bad); font-size: var(--text-xs); text-transform: none; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { width: 48px; height: 48px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 2px var(--ink); background: none; display: grid; place-items: center; }
+.stepper input { width: 72px; height: 48px; border: 0; background: var(--surface); text-align: center; font-weight: 700; font-size: 24px; color: var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; background: var(--surface); font-size: var(--text-sm); font-weight: 600; }
+.chip .ico { width: 15px; height: 15px; }
+.chip-pr { background: var(--pr); color: var(--on-pr); font-weight: 800; }
+.chip-sync { background: none; box-shadow: inset 0 0 0 1.5px var(--hairline); color: var(--muted); }
+.card { background: var(--surface); padding: 18px 20px; }
+.card p { margin: 0; }
+.card .t-lg { font-weight: 800; font-size: var(--text-xl); line-height: var(--leading-xl); letter-spacing: -0.03em; text-transform: lowercase; }
+.toast { display: flex; justify-content: space-between; align-items: center; background: var(--ink); color: var(--background); padding: 6px 6px 6px 18px; font-size: var(--text-sm); font-weight: 600; border-radius: 999px; }
+.toast .btn { height: 38px; color: var(--background); }
+.toast-bad { background: var(--bad); color: #fff; }
+.toast-bad .btn { color: #fff; }
+.empty { background: var(--surface); padding: 18px; }
+.empty p { margin: 0 0 4px; }
+.empty .btn { margin-top: 12px; }
+.t-2xl { font-weight: 800; font-size: var(--text-2xl); line-height: var(--leading-2xl); letter-spacing: -0.04em; }
+.t-xl { font-weight: 800; font-size: var(--text-xl); line-height: var(--leading-xl); letter-spacing: -0.03em; }
+.t-lg { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 700; }
+.t-base { font-size: var(--text-base); line-height: var(--leading-base); }
+.t-sm { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.t-xs { font-size: var(--text-xs); line-height: var(--leading-xs); }
+.tokens h2 { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.03em; text-transform: lowercase; }
+
+/* pictogram: one figure per split day, drawn on a 45° grid */
+.picto { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.picto .h { fill: currentColor; stroke: none; }
+
+/* ---- phone ---- */
+.scr { position: absolute; inset: 0; background: var(--background); }
+.body { position: absolute; inset: 0; overflow: hidden; padding-bottom: 120px; }
+.hero { background: var(--field); color: var(--on-field); padding: 0 20px 22px; position: relative; overflow: hidden; }
+.status { height: 44px; padding-top: 14px; font-weight: 700; font-size: 15px; }
+.hero .k { margin: 4px 0 0; font-size: var(--text-sm); color: var(--on-field-dim); font-weight: 600; text-transform: lowercase; }
+.hero h1 { margin: 0; font-size: 80px; line-height: .9; font-weight: 800; letter-spacing: -0.05em; text-transform: lowercase; }
+.hero .sub { display: flex; align-items: center; gap: 10px; margin-top: 12px; position: relative; z-index: 1; }
+.hero .sub .btn { height: 40px; padding: 0 16px; font-size: var(--text-sm); background: var(--background); color: var(--ink); box-shadow: none; }
+.hero .picto { position: absolute; right: 10px; bottom: -6px; width: 150px; height: 150px; stroke-width: 9; color: var(--on-field); }
+.wrap { padding: 0 16px; }
+.streak { display: flex; align-items: center; gap: 14px; padding: 14px 4px 16px; border-bottom: 2px solid var(--ink); margin-bottom: 14px; }
+.weeks { display: flex; gap: 4px; }
+.weeks i { width: 22px; height: 22px; background: var(--accent); }
+.weeks i.now { background: repeating-linear-gradient(45deg, var(--accent) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 2px var(--accent); }
+.streak p { margin: 0; font-size: var(--text-sm); line-height: 1.3; }
+.streak p b { font-size: var(--text-base); text-transform: lowercase; }
+.streak p span { color: var(--muted); display: block; }
+.dots { margin-left: auto; display: flex; gap: 5px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); }
+.dots i.on { background: var(--ink); box-shadow: none; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 8px; }
+.sec-h h3 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; text-transform: lowercase; }
+.sec-h .more { border: 0; background: none; color: var(--accent-ink); font-weight: 700; font-size: var(--text-sm); height: 44px; margin: -12px 0; padding: 0; }
+.sec-h .cnt { color: var(--muted); font-size: var(--text-sm); }
+.hgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 18px; }
+.hcell { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 12px; background: var(--surface); font-size: var(--text-sm); font-weight: 600; }
+.dot { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); display: grid; place-items: center; flex: none; }
+.hcell.done .dot { background: var(--accent); box-shadow: none; color: var(--on-accent); }
+.hcell.done .dot .ico { width: 15px; height: 15px; stroke-width: 3; }
+.ex { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid var(--hairline); padding: 6px 4px; }
+.ex .mk { width: 14px; height: 14px; box-shadow: inset 0 0 0 2px var(--hairline); }
+.ex .mk.done { background: var(--accent); box-shadow: none; }
+.ex .mk.pr { background: var(--pr); box-shadow: none; transform: rotate(45deg) scale(.86); }
+.ex .nm { font-weight: 700; line-height: 1.2; }
+.ex .lt { font-size: var(--text-sm); color: var(--muted); margin-top: 2px; }
+.ex .td { text-align: right; }
+.ex .td .fig { font-size: 24px; display: block; line-height: 1.05; white-space: nowrap; }
+.ex .td small { font-size: var(--text-xs); color: var(--muted); font-weight: 600; }
+.ex.pr .td small { color: var(--pr-ink); font-weight: 800; }
+.ex .new { font-size: var(--text-sm); color: var(--accent-ink); font-weight: 700; }
+.fade { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(transparent, var(--background) 60%); z-index: 4; }
+.dock { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; gap: 10px; align-items: center; z-index: 5; }
+.island { flex: 1; height: 64px; border-radius: 999px; background: var(--background); box-shadow: var(--lift), inset 0 0 0 2px var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px; align-items: center; }
+.island .tab { display: grid; justify-items: center; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: lowercase; height: 52px; align-content: center; border-radius: 999px; }
+.island .tab .ico { width: 22px; height: 22px; }
+.island .tab.is-on { background: var(--field); color: var(--on-field); font-weight: 800; }
+.plus { width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: var(--lift); flex: none; }
+.plus .ico { width: 30px; height: 30px; stroke-width: 2.5; }
+
+/* sheet */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; background: var(--background); padding: 10px 18px 32px; border-top: 6px solid var(--field); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--hairline); margin: 0 auto 12px; }
+.sh-head { display: flex; align-items: center; gap: 12px; }
+.sh-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.sh-head p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); display: flex; gap: 8px; align-items: center; }
+.sh-head .btn { margin-left: auto; }
+.dials { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 18px; }
+.dials > div { background: var(--surface); padding: 12px 10px 14px; text-align: center; }
+.dials label { display: block; font-size: var(--text-xs); color: var(--muted); font-weight: 700; text-transform: lowercase; }
+.dials .fig { display: block; font-size: 80px; line-height: 1; margin: 6px 0 12px; font-weight: 800; letter-spacing: -0.05em; }
+.dials .pm { display: flex; justify-content: center; gap: 14px; }
+.dials .pm button { width: 52px; height: 52px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 2px var(--ink); background: var(--background); display: grid; place-items: center; }
+.lab { margin: 0 0 6px; font-size: var(--text-sm); font-weight: 800; text-transform: lowercase; }
+.sets { display: flex; gap: 4px; margin-bottom: 20px; }
+.sets span { flex: 1; height: 46px; display: grid; place-items: center; background: var(--surface); font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.sets span.pr { background: var(--pr); color: var(--on-pr); }
+.sheet .log { width: 100%; height: 58px; font-size: 18px; }
+
+/* desktop: C's panel layout, the panel is the field */
+.dk { position: absolute; inset: 0; display: grid; grid-template-columns: 400px 1fr; background: var(--background); }
+.dk .panel { background: var(--field); color: var(--on-field); padding: 32px; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.dk .wm { font-weight: 800; font-size: 26px; letter-spacing: -0.04em; margin-bottom: 30px; }
+.dk .panel .k { margin: 0; color: var(--on-field-dim); font-weight: 600; text-transform: lowercase; }
+.dk .panel h1 { margin: 0; font-size: 104px; line-height: .9; font-weight: 800; letter-spacing: -0.05em; text-transform: lowercase; }
+.dk .panel .sub { display: flex; gap: 12px; align-items: center; margin-top: 12px; color: var(--on-field-dim); font-weight: 600; text-transform: lowercase; }
+.dk .panel .sub .btn { background: var(--background); color: var(--ink); box-shadow: none; height: 40px; }
+.dk .panel .picto { width: 230px; height: 230px; stroke-width: 9; margin: 26px 0 0 -10px; }
+.dk .panel nav { margin-top: auto; display: grid; gap: 4px; }
+.dk .panel nav .tab { display: flex; gap: 12px; padding: 10px 14px; border-radius: 999px; color: var(--on-field-dim); font-weight: 600; text-transform: lowercase; }
+.dk .panel nav .tab.is-on { background: var(--background); color: var(--ink); font-weight: 800; }
+.dk main { padding: 40px 56px; display: grid; grid-template-columns: minmax(0, 600px) 380px; gap: 40px; align-content: start; }
+.dk main .top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.dk main .top h2 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.05em; text-transform: lowercase; }
+.dk main .streak { padding-top: 0; }
+.dk .card { margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const { D, fmt, set, icon, tabs } = TR;
+/* push: overhead press, upper arms at 45°, forearms vertical */
+const picto = () => `<svg class="picto" viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="h" cx="50" cy="22" r="8"/>
+  <path d="M18 8 H82"/>
+  <path d="M44 38 L32 26 V10 M56 38 L68 26 V10"/>
+  <path d="M50 38 V64"/>
+  <path d="M46 70 L38 94 M54 70 L62 94"/></svg>`;
+const streak = () => `<div class="streak" role="img" aria-label="${D.streakWeeks}-week streak, ${D.week.done} of ${D.week.target} gym days this week">
+  <span class="weeks">${'<i></i>'.repeat(D.streakWeeks)}<i class="now"></i></span>
+  <p><b>${D.streakWeeks}-week streak</b><span>${D.week.done} of ${D.week.target} this week</span></p>
+  <span class="dots">${D.week.labels.map((l, i) => `<i class="${D.week.trained.includes(i) ? 'on' : ''}" title="${l}"></i>`).join('')}</span></div>`;
+const habits = () => `<div class="sec-h"><h3>habits</h3><button class="more">show all ${D.habits.length + D.moreHabits.length}</button></div>
+  <div class="hgrid">${D.habits.slice(0, 4).map((h) => `<div class="hcell${h.done ? ' done' : ''}" role="checkbox" aria-checked="${h.done}"><span class="dot">${h.done ? icon('check') : ''}</span>${h.name}</div>`).join('')}</div>`;
+const row = (e) => {
+  const last = e.last ? `last ${set(e.last, e.kind)} · ${e.last.when}` : 'not logged yet';
+  const mk = e.today ? (e.today.pr ? 'pr' : 'done') : '';
+  const td = e.today ? `<span class="fig">${set(e.today, e.kind)}</span><small>${e.today.pr ? 'PR · ' : ''}${e.today.sets} sets</small>` : e.last ? '' : '<span class="new">first log</span>';
+  return `<div class="ex${e.today && e.today.pr ? ' pr' : ''}"><span class="mk ${mk}"></span><div><div class="nm">${e.name}</div><div class="lt">${last}${e.kind === 'db' ? ' · each' : ''}</div></div><div class="td">${td}</div></div>`;
+};
+const workout = () => `<div class="sec-h"><h3>workout</h3><span class="cnt">${D.exercises.length} exercises</span></div>${D.exercises.map(row).join('')}`;
+
+window.DIRECTION = {
+  name: 'E · Pictogram',
+  line: 'The 1972 Olympic look: flat fields of sky blue and green on white, everything lowercase, and a stick-figure pictogram for each day of the split. PRs in orange.',
+  today: () => `<div class="scr"><div class="body">
+      <div class="hero"><div class="status">18:42</div><p class="k">${D.dateShort}</p><h1>${D.day}</h1>
+        <div class="sub"><span style="font-weight:700">${D.pos.toLowerCase()}</span><button class="btn">${icon('swap')}change</button></div>${picto()}</div>
+      <div class="wrap">${streak()}${habits()}${workout()}</div>
+    </div><div class="fade"></div>
+    <div class="dock"><nav class="island" aria-label="Main">${tabs()}</nav><button class="plus" aria-label="Add exercise">${icon('plus')}</button></div></div>`,
+  sheet: () => {
+    const s = D.sheet;
+    return `<div class="scrim"></div><section class="sheet" role="dialog" aria-label="Log ${s.name}">
+      <div class="grab"></div>
+      <div class="sh-head"><div><h2>${s.name}</h2><p>${s.unit} <span class="chip">today ${icon('down')}</span></p></div><button class="btn btn-ghost">done</button></div>
+      <div class="dials">
+        <div><label>weight · ${s.unit}</label><span class="fig">${fmt(s.w)}</span><div class="pm"><button aria-label="Less weight">${icon('minus')}</button><button aria-label="More weight">${icon('plus')}</button></div></div>
+        <div><label>reps</label><span class="fig">${s.r}</span><div class="pm"><button aria-label="Fewer reps">${icon('minus')}</button><button aria-label="More reps">${icon('plus')}</button></div></div>
+      </div>
+      <p class="lab">today's sets</p>
+      <div class="sets">${s.todaySets.map((x) => `<span class="${x.pr ? 'pr' : ''}">${set(x)}</span>`).join('')}</div>
+      <button class="btn btn-primary log">log set</button></section>`;
+  },
+  desktop: () => `<div class="dk">
+      <aside class="panel"><div class="wm">trackr</div><p class="k">${D.dateLong}</p><h1>${D.day}</h1>
+        <div class="sub">${D.pos}<button class="btn">${icon('swap')}change day</button></div>${picto()}
+        <nav aria-label="Main">${tabs()}</nav></aside>
+      <main><div class="top"><h2>workout</h2><button class="btn btn-primary">${icon('plus')}add exercise</button></div>
+        <div>${D.exercises.map(row).join('')}</div>
+        <div>${streak()}${habits()}<div class="card"><p class="t-sm muted">next up after today</p><p class="t-lg">${D.nextAfter}</p><p class="t-xs muted">skip a day and it waits for you.</p></div></div></main></div>`,
+  extraTokens: () => `<section><h3>field and pictogram</h3><div class="row"><div style="background:var(--field);color:var(--on-field);width:200px;height:200px;display:grid;place-items:center"><svg class="picto" viewBox="0 0 100 100" style="width:150px;height:150px;stroke-width:9"><circle class="h" cx="50" cy="22" r="8"/><path d="M18 8 H82"/><path d="M44 38 L32 26 V10 M56 38 L68 26 V10"/><path d="M50 38 V64"/><path d="M46 70 L38 94 M54 70 L62 94"/></svg></div></div></section>`,
+};
+TR.boot();
+</script>
+</body>
+</html>

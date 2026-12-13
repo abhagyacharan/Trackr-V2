@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction C · Turf</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+@font-face { font-family: "Bricolage Grotesque"; src: url(fonts/bricolage.woff2) format("woff2"); font-weight: 400 800; font-stretch: 75% 100%; font-display: block; }
+@font-face { font-family: "Onest"; src: url(fonts/onest.woff2) format("woff2"); font-weight: 400 700; font-display: block; }
+
+[data-theme] {
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Onest", system-ui, sans-serif;
+  --text-xs: 0.75rem;   --leading-xs: 1rem;
+  --text-sm: 0.875rem;  --leading-sm: 1.25rem;
+  --text-base: 1rem;    --leading-base: 1.5rem;
+  --text-lg: 1.25rem;   --leading-lg: 1.625rem;
+  --text-xl: 2rem;      --leading-xl: 2.25rem;
+  --text-2xl: 4rem;     --leading-2xl: 4rem;
+  --radius-sm: 10px; --radius-md: 16px; --radius-lg: 28px;
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--background);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #F4F5EF;
+  --surface: #FFFFFF;
+  --well: #E8ECE2;
+  --ink: #13201A;
+  --muted: #55625A;
+  --hairline: #D4DACD;
+  --turf: #1D6A3B;          /* the committed field colour */
+  --turf-deep: #175A31;
+  --chalk: #F6F7F0;         /* text and lines on turf */
+  --chalk-dim: rgba(246, 247, 240, .72);
+  --accent: #1D6A3B;
+  --accent-ink: #1D6A3B;
+  --on-accent: #F6F7F0;
+  --good: #1D6A3B;
+  --warning: #8C5400;
+  --bad: #B3261E;
+  --focus: #0E3B20;
+  --scrim: rgba(19, 32, 26, .42);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0E1410;
+  --surface: #161E19;
+  --well: #1F2923;
+  --ink: #E9EFE6;
+  --muted: #9BA89E;
+  --hairline: #2B3830;
+  --turf: #16422A;
+  --turf-deep: #11351F;
+  --chalk: #EDF1E8;
+  --chalk-dim: rgba(237, 241, 232, .66);
+  --accent: #46B472;
+  --accent-ink: #6CCF93;
+  --on-accent: #08150D;
+  --good: #6CCF93;
+  --warning: #E7AE4C;
+  --bad: #FF8B80;
+  --focus: #9BE3B6;
+  --scrim: rgba(0, 0, 0, .6);
+}
+
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -0.02em; }
+.ico { stroke-width: 2.25; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 22px; border-radius: 999px; border: 0; font-weight: 600; font-size: var(--text-base); background: none; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--well); color: var(--ink); }
+.btn-ghost { color: var(--accent-ink); padding: 0 14px; }
+.btn-danger { background: none; color: var(--bad); box-shadow: inset 0 0 0 1.5px var(--bad); }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.field { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+.input { height: 52px; border: 1.5px solid var(--hairline); border-radius: var(--radius-md); background: var(--surface); padding: 0 16px; color: var(--ink); width: 230px; }
+.field.is-error .input { border-color: var(--bad); }
+.field small { color: var(--bad); font-size: var(--text-xs); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; background: var(--well); border-radius: 999px; padding: 4px; }
+.stepper button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface); display: grid; place-items: center; }
+.stepper input { width: 64px; border: 0; background: none; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--well); font-size: var(--text-sm); font-weight: 500; }
+.chip .ico { width: 15px; height: 15px; }
+.chip-pr { background: var(--turf); color: var(--chalk); font-weight: 700; }
+.chip-sync { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--hairline); }
+.card { background: var(--surface); border-radius: var(--radius-lg); padding: 18px 20px; }
+.card p { margin: 0; }
+.card .t-lg { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: var(--leading-xl); }
+.toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--background); border-radius: 999px; padding: 6px 6px 6px 20px; font-size: var(--text-sm); font-weight: 500; }
+.toast .btn { height: 40px; color: var(--background); background: rgba(255,255,255,.12); }
+.toast-bad { background: var(--bad); color: #fff; }
+.toast-bad .btn { color: #fff; }
+.empty { background: var(--surface); border-radius: var(--radius-lg); padding: 20px; }
+.empty p { margin: 0 0 4px; }
+.empty .btn { margin-top: 12px; }
+.t-2xl { font-family: var(--font-display); font-weight: 800; font-size: var(--text-2xl); line-height: var(--leading-2xl); letter-spacing: -0.04em; }
+.t-xl { font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); line-height: var(--leading-xl); letter-spacing: -0.03em; }
+.t-lg { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 600; }
+.t-base { font-size: var(--text-base); line-height: var(--leading-base); }
+.t-sm { font-size: var(--text-sm); line-height: var(--leading-sm); }
+.t-xs { font-size: var(--text-xs); line-height: var(--leading-xs); }
+.tokens h2 { font-family: var(--font-display); font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.03em; }
+
+/* chalk circle around a PR, drawn like a coach's mark */
+.ring { position: relative; display: inline-block; }
+.ring svg { position: absolute; inset: -9px -12px; width: calc(100% + 24px); height: calc(100% + 18px); overflow: visible; pointer-events: none; }
+.ring path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 0; animation: draw 420ms var(--ease-spring) both; }
+@keyframes draw { from { stroke-dashoffset: 260; } }
+
+/* turf field */
+.field-turf { background: var(--turf); color: var(--chalk); position: relative; overflow: hidden; }
+.field-turf::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 22px, rgba(0,0,0,.035) 22px 44px); }
+.field-turf > * { position: relative; }
+
+/* ---- phone: 1a Today ---- */
+.scr { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--background); }
+.hero { padding: 0 22px 40px; flex: none; }
+.status { height: 44px; padding: 14px 2px 0; font-weight: 600; font-size: 15px; }
+.hero .date { margin: 6px 0 0; color: var(--chalk-dim); font-size: var(--text-sm); }
+.hero h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 76px; line-height: .95; letter-spacing: -0.05em; }
+.hero .sub { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.hero .sub span { color: var(--chalk-dim); font-size: var(--text-sm); }
+.pill-chalk { height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--chalk-dim); color: var(--chalk); background: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-sm); }
+.lane { margin-top: 18px; }
+.lane .yards { display: grid; grid-template-columns: repeat(7, 1fr); height: 34px; border-left: 2px solid var(--chalk); }
+.lane .yards span { border-right: 2px solid var(--chalk-dim); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--chalk-dim); position: relative; }
+.lane .yards span.on { color: var(--turf); }
+.lane .yards span.on::before { content: ""; position: absolute; inset: 6px 5px; background: var(--chalk); border-radius: 6px; z-index: -1; }
+.lane .yards span { z-index: 0; }
+.lane .cap { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--text-sm); }
+.lane .cap b { font-family: var(--font-display); font-weight: 700; font-size: 17px; }
+.lane .cap span { color: var(--chalk-dim); }
+.paper { flex: 1; margin-top: -24px; background: var(--background); border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 10px 16px 0; overflow: hidden; position: relative; }
+.ex { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 64px; padding: 8px 6px; border-bottom: 1px solid var(--hairline); }
+.ex .nm { font-weight: 600; font-size: var(--text-base); }
+.ex .last { color: var(--muted); font-size: var(--text-sm); margin-top: 2px; }
+.ex .r { text-align: right; }
+.ex .r .num { font-size: 24px; }
+.ex .r small { display: block; color: var(--muted); font-size: var(--text-xs); margin-top: 2px; }
+.ex .r .ring + small { margin-top: 9px; }
+.ex .r .ring { color: var(--accent-ink); }
+.ex .go { width: 36px; height: 36px; border-radius: 50%; background: var(--well); display: grid; place-items: center; }
+.ex .go .ico { width: 18px; height: 18px; }
+.ex .new { font-size: var(--text-sm); color: var(--accent-ink); font-weight: 600; }
+.hh { margin: 16px 6px 8px; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.habits { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 2px; }
+.habit { height: 44px; padding: 0 16px 0 8px; border-radius: 999px; background: var(--well); display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 500; }
+.habit i { width: 28px; height: 28px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+.habit.done { background: var(--turf); color: var(--chalk); }
+.habit.done i { background: var(--chalk); color: var(--turf); }
+.habit i .ico { width: 16px; height: 16px; stroke-width: 3; }
+.fab { position: absolute; right: 18px; bottom: 100px; width: 64px; height: 64px; padding: 0; border-radius: 50%; box-shadow: 0 10px 24px rgba(19, 32, 26, .28); }
+.fab .ico { width: 28px; height: 28px; }
+.tabbar { flex: none; height: 84px; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); padding-bottom: 24px; border-top: 1px solid var(--hairline); }
+.tab { display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 500; }
+.tab .ico { width: 24px; height: 24px; }
+.tab.is-on { color: var(--accent-ink); font-weight: 700; }
+
+/* ---- phone: 1b Log sheet (the sheet is the field) ---- */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 77%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; display: flex; flex-direction: column; padding: 10px 20px 30px; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--chalk-dim); margin: 0 auto 10px; }
+.sh-head { display: flex; align-items: center; gap: 8px; }
+.sh-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.sh-head p { margin: 2px 0 0; display: flex; gap: 8px; align-items: center; color: var(--chalk-dim); font-size: var(--text-sm); }
+.sh-head .chip { background: rgba(255,255,255,.12); color: var(--chalk); height: 28px; }
+.sh-head .btn { margin-left: auto; color: var(--chalk); height: 40px; }
+.beat { margin: 14px 0 0; font-size: var(--text-sm); color: var(--chalk-dim); }
+.beat b { color: var(--chalk); font-family: var(--font-display); font-size: 17px; }
+.weight { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 8px 0 0; }
+.weight .num { font-size: 104px; line-height: .95; font-weight: 800; letter-spacing: -0.05em; }
+.weight .ring svg { inset: -6px -20px -4px; width: calc(100% + 40px); height: calc(100% + 10px); }
+.weight small { font-size: var(--text-base); color: var(--chalk-dim); }
+.ruler { position: relative; height: 52px; margin: 6px -20px 0; overflow: hidden; }
+.ruler svg { position: absolute; left: 50%; top: 0; height: 52px; }
+.ruler::after { content: ""; position: absolute; left: 50%; top: 0; width: 4px; height: 36px; margin-left: -2px; background: var(--chalk); border-radius: 2px; }
+.ruler svg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+.reps { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 8px 0 0; }
+.reps button { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--chalk-dim); background: none; color: var(--chalk); display: grid; place-items: center; }
+.reps .num { font-size: 44px; min-width: 64px; text-align: center; }
+.reps small { color: var(--chalk-dim); font-size: var(--text-sm); }
+.prline { margin: 14px 0 0; text-align: center; font-size: var(--text-sm); color: var(--chalk-dim); }
+.prline b { color: var(--chalk); }
+.sets { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.sets span { height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.1); display: inline-flex; align-items: center; font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+.sets span.pr { background: var(--chalk); color: var(--turf); }
+.lastsess { margin: 8px 0 0; text-align: center; font-size: var(--text-xs); color: var(--chalk-dim); }
+.sheet .log { margin-top: auto; height: 58px; width: 100%; font-size: 18px; background: var(--chalk); color: var(--turf); font-weight: 700; }
+
+/* ---- desktop ---- */
+.dk { position: absolute; inset: 0; display: grid; grid-template-columns: 400px 1fr; background: var(--background); }
+.dk .side { padding: 32px 36px; display: flex; flex-direction: column; }
+.dk .wm { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.04em; margin-bottom: 36px; }
+.dk .side h1 { font-size: 96px; }
+.dk nav { margin-top: auto; display: grid; gap: 4px; }
+.dk nav .tab { display: flex; justify-content: flex-start; gap: 12px; color: var(--chalk-dim); font-size: var(--text-base); padding: 10px 14px; border-radius: 999px; }
+.dk nav .tab.is-on { background: rgba(255,255,255,.12); color: var(--chalk); }
+.dk main { padding: 40px 56px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 640px) 300px; gap: 40px; align-content: start; }
+.dk main .top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.dk main .top h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 28px; letter-spacing: -0.03em; }
+.dk .habits { flex-direction: column; align-items: flex-start; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const { D, fmt, set, icon, tabs } = TR;
+const ringSvg = () => `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 22 C6 8, 40 3, 62 4 C86 5, 97 12, 95 22 C93 33, 64 38, 42 37 C18 36, 3 30, 6 19 C8 12, 20 7, 34 6"/></svg>`;
+const ringed = (html) => `<span class="ring">${html}${ringSvg()}</span>`;
+
+const lane = () => `<div class="lane"><div class="yards" role="img" aria-label="${D.week.done} of ${D.week.target} gym days this week">${D.week.labels.map((l, i) => `<span class="${D.week.trained.includes(i) ? 'on' : ''}">${l}</span>`).join('')}</div>
+  <div class="cap"><b>${D.streakWeeks}-week streak</b><span>${D.week.done} of ${D.week.target} this week</span></div></div>`;
+
+const row = (e) => {
+  const last = e.last ? `Last ${set(e.last, e.kind)} · ${e.last.when}` : 'Never logged';
+  let r;
+  if (e.today) r = `<div class="r">${e.today.pr ? ringed(`<span class="num">${set(e.today, e.kind)}</span>`) : `<span class="num">${set(e.today, e.kind)}</span>`}<small>${e.today.sets} sets${e.today.pr ? ' · PR' : ''}</small></div>`;
+  else if (!e.last) r = '<span class="new">First log</span>';
+  else r = `<span class="go">${icon('right')}</span>`;
+  return `<div class="ex"><div><div class="nm">${e.name}</div><div class="last">${last}${e.kind === 'db' ? ' · each' : ''}</div></div>${r}</div>`;
+};
+const habitsHtml = () => `<div class="habits">${D.habits.map((h) => `<span class="habit${h.done ? ' done' : ''}"><i>${h.done ? icon('check') : ''}</i>${h.name}</span>`).join('')}</div>`;
+
+/* yard-line ruler: one tick per 2.5 kg, chalk number every 10 kg, centred on the current weight */
+const ruler = (w) => {
+  const px = 18, from = 0, to = 50;
+  let s = '';
+  for (let v = from; v <= to; v += 2.5) {
+    const x = (v - w) / 2.5 * px, major = v % 10 === 0, mid = v % 5 === 0;
+    s += `<line x1="${x}" y1="0" x2="${x}" y2="${major ? 24 : mid ? 16 : 10}" stroke="var(--chalk)" stroke-width="${major ? 2.5 : 1.5}" opacity="${major ? 1 : .6}" stroke-linecap="round"/>`;
+    if (major) s += `<text x="${x}" y="44" text-anchor="middle" fill="var(--chalk)" opacity=".75" font-size="13" font-weight="600" font-family="Onest">${v}</text>`;
+  }
+  return `<div class="ruler" role="slider" aria-label="Weight" aria-valuenow="${w}"><svg viewBox="-200 0 400 52" width="400" style="margin-left:-200px">${s}</svg></div>`;
+};
+
+window.DIRECTION = {
+  name: 'C · Turf',
+  line: 'The sled lane: turf green on a big share of the screen, chalk-white numbers, yard lines for scale. The weight scrubs along a ruler of yard marks.',
+  today: () => `
+    <div class="scr">
+      <div class="hero field-turf">
+        <div class="status">18:42</div>
+        <p class="date">${D.dateLong}</p>
+        <h1>${D.day}</h1>
+        <div class="sub"><span>${D.pos}</span><button class="pill-chalk">${icon('swap')}Change</button></div>
+        ${lane()}
+      </div>
+      <div class="paper">
+        ${D.exercises.map(row).join('')}
+        <p class="hh">Habits</p>
+        ${habitsHtml()}
+      </div>
+      <button class="btn btn-primary fab" aria-label="Add exercise">${icon('plus')}</button>
+      <nav class="tabbar">${tabs()}</nav>
+    </div>`,
+  sheet: () => {
+    const s = D.sheet;
+    return `
+    <div class="scrim"></div>
+    <section class="sheet field-turf" role="dialog" aria-label="Log ${s.name}">
+      <div class="grab"></div>
+      <div class="sh-head"><div><h2>${s.name}</h2><p>${s.unit} <span class="chip">Today ${icon('down')}</span></p></div><button class="btn btn-ghost">Done</button></div>
+      <p class="beat">To beat at ${s.r} reps <b>${fmt(s.toBeat.atReps)} kg</b> · best e1RM <b>${fmt(s.toBeat.e1rm)} kg</b></p>
+      <div class="weight"><span class="num">${fmt(s.w)}</span><small>kg each</small></div>
+      ${ruler(s.w)}
+      <div class="reps"><button aria-label="Fewer reps">${icon('minus')}</button><div style="text-align:center"><span class="num">${s.r}</span><br><small>reps</small></div><button aria-label="More reps">${icon('plus')}</button></div>
+      <p class="prline"><b>PR.</b> 20 × 6 is your best estimated 1RM: <b>24.0 kg</b></p>
+      <div class="sets">${s.todaySets.map((x) => `<span class="${x.pr ? 'pr' : ''}">${set(x)}</span>`).join('')}</div>
+      <p class="lastsess">${s.last.when}: ${s.last.sets.map((x) => set(x)).join(' · ')}</p>
+      <button class="btn log">Log set</button>
+    </section>`;
+  },
+  desktop: () => `
+    <div class="dk">
+      <aside class="side field-turf">
+        <div class="wm">trackr</div>
+        <p class="date" style="margin:0;color:var(--chalk-dim)">${D.dateLong}</p>
+        <h1 style="margin:0;font-family:var(--font-display);font-weight:800;line-height:.95;letter-spacing:-0.05em">${D.day}</h1>
+        <div class="sub" style="display:flex;gap:10px;align-items:center;margin-top:8px"><span style="color:var(--chalk-dim)">${D.pos}</span><button class="pill-chalk">${icon('swap')}Change day</button></div>
+        ${lane()}
+        <nav>${tabs()}</nav>
+      </aside>
+      <main>
+        <div class="top"><h2>Today's lifts</h2><button class="btn btn-primary">${icon('plus')}Add exercise</button></div>
+        <div>${D.exercises.map(row).join('')}</div>
+        <div><p class="hh" style="margin-top:0">Habits</p>${habitsHtml()}
+          <div class="card" style="margin-top:20px;background:var(--well)"><p class="t-sm muted">Next up after today</p><p class="t-lg">${D.nextAfter}</p><p class="t-xs muted">Skip a day and it waits for you.</p></div></div>
+      </main>
+    </div>`,
+  extraTokens: () => `<section><h3>Turf field and chalk</h3><div class="row">
+    <div class="field-turf" style="border-radius:var(--radius-lg);padding:18px 22px;width:360px"><p class="t-sm" style="margin:0;color:var(--chalk-dim)">To beat at 6 reps</p><p class="t-2xl" style="margin:0">17.5</p></div>
+    <div class="field-turf" style="border-radius:var(--radius-lg);padding:18px 22px;width:360px">${ruler(20)}</div></div></section>`,
+};
+TR.boot();
+</script>
+</body>
+</html>

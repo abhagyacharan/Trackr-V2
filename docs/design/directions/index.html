@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackr · B1 and two different systems</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ECECE8; color: #1B1C1A; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 40px 48px 8px; max-width: 1400px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  header p { margin: 0 0 6px; max-width: 80ch; color: #4C4E49; }
+  .sentence { font-size: 19px; color: #1B1C1A; font-weight: 600; margin: 14px 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 24px 48px 48px; max-width: 1700px; }
+  article { background: #FAFAF8; border-radius: 14px; padding: 20px; border: 1px solid #D7D8D2; }
+  article.rec { border: 2px solid #1B1C1A; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #1B1C1A; color: #FAFAF8; margin-bottom: 8px; }
+  h2 { margin: 0 0 4px; font-size: 22px; }
+  .line { margin: 0 0 12px; color: #4C4E49; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shots img { width: 100%; border-radius: 10px; display: block; border: 1px solid #D7D8D2; }
+  .desk { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid #D7D8D2; }
+  dl { margin: 14px 0 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; font-size: 14px; }
+  dt { color: #6A6C66; }
+  dd { margin: 0; }
+  a { color: inherit; }
+  .critic { margin-top: 12px; font-size: 14px; background: #EFEFEA; border-radius: 8px; padding: 10px 12px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trackr: B1 and two different systems</h1>
+  <p class="sentence">The number you beat, in two taps. Trackr follows the split you actually train and forgives the days you miss.</p>
+  <p>D and E share nothing with B1 in colour, type, shape or signature. All three use the same screen structure you asked for: streak, then a Habits heading with a 2×2 grid and Show all, then a Workout heading and the exercises; the floating tab island with its own + button; a log sheet with only weight, reps and today's sets; C's desktop layout.</p>
+  <p><a href="round-2.html">Round 2 →</a> · <a href="round-1.html">Round 1 →</a></p>
+</header>
+<div class="grid">
+  <article id="b1" class="rec">
+    <span class="tag">Picked</span><h2>B1 · Calibrated</h2>
+    <p class="line">Your pick. Warm rubber black, plate colours with one job each, Big Shoulders numbers, the streak as a loaded bar.</p>
+    <div class="shots"><img src="shots/b1-phone-dark.png" alt="B1 · Calibrated phone-dark"><img src="shots/b1-sheet-dark.png" alt="B1 · Calibrated sheet-dark"><img src="shots/b1-phone-light.png" alt="B1 · Calibrated phone-light"><img src="shots/b1-sheet-light.png" alt="B1 · Calibrated sheet-light"></div>
+    <img class="desk" src="shots/b1-desktop-dark.png" alt="B1 · Calibrated desktop">
+    <dl><dt>Now</dt><dd>Habits heading with Show all, 2×2 habits, Workout heading. The log sheet is only weight, reps and today's sets; the PR set turns red.</dd><dt>Home</dt><dd>Dark.</dd><dt>Type</dt><dd>Big Shoulders Display, Sofia Sans.</dd><dt>Shape</dt><dd>Rounded (10 px), tone steps, no lines.</dd></dl>
+    <div class="critic"><b>Blind test:</b> "distinct and clear", ranked first for one-handed use: the largest solid digits, round ± buttons, a big Log set. Remembered the plate-loaded bar. Fixed since: the PR row used red three times (now just the disc), and the day letters are bigger.</div>
+    <p><a href="b1.html">Full specimen with tokens and contrast →</a></p>
+  </article>
+  <article id="d">
+    <h2>D · Interval</h2>
+    <p class="line">The gym's interval clock: a black housing with red dot-matrix digits on a white wall. Square, ruled, exact. Red means live: the action and a PR.</p>
+    <div class="shots"><img src="shots/d-phone-light.png" alt="D · Interval phone-light"><img src="shots/d-sheet-light.png" alt="D · Interval sheet-light"><img src="shots/d-phone-dark.png" alt="D · Interval phone-dark"><img src="shots/d-sheet-dark.png" alt="D · Interval sheet-dark"></div>
+    <img class="desk" src="shots/d-desktop.png" alt="D · Interval desktop">
+    <dl><dt>Signature</dt><dd>Dot-matrix LED digits for the streak and the weight and reps you are setting. The week is seven LED cells.</dd><dt>Home</dt><dd>Light (the clock stays black in both).</dd><dt>Type</dt><dd>Doto (dot-matrix, big numbers only), Schibsted Grotesk.</dd><dt>Shape</dt><dd>Square corners, 1 px ink rules, a table instead of cards.</dd></dl>
+    <div class="critic"><b>Blind test:</b> "distinct, but more style than clarity", ranked third: dot-matrix digits read slower at a glance than solid ones, and the boxed habits feel like a form. Remembered the red LED "03" and the scoreboard digits.</div>
+    <p><a href="d.html">Full specimen with tokens and contrast →</a></p>
+  </article>
+  <article id="e">
+    <h2>E · Pictogram</h2>
+    <p class="line">The 1972 Olympic look: flat fields of sky blue and green on white, everything lowercase, a stick-figure pictogram for each day of the split.</p>
+    <div class="shots"><img src="shots/e-phone-light.png" alt="E · Pictogram phone-light"><img src="shots/e-sheet-light.png" alt="E · Pictogram sheet-light"><img src="shots/e-phone-dark.png" alt="E · Pictogram phone-dark"><img src="shots/e-sheet-dark.png" alt="E · Pictogram sheet-dark"></div>
+    <img class="desk" src="shots/e-desktop.png" alt="E · Pictogram desktop">
+    <dl><dt>Signature</dt><dd>A pictogram per split day (Push is an overhead press), drawn on a 45° grid. PRs are orange diamonds.</dd><dt>Home</dt><dd>Light.</dd><dt>Type</dt><dd>Albert Sans only, lowercase headings.</dd><dt>Shape</dt><dd>Flat colour fields, no radius except round toggles and buttons.</dd></dl>
+    <div class="critic"><b>Blind test:</b> "a distinct banner on a generic base; clear", ranked second. Remembered the pictogram. Felt friendlier and more beginner-like (Duolingo or Google Fit), and the banner pushes the list down.</div>
+    <p><a href="e.html">Full specimen with tokens and contrast →</a></p>
+  </article>
+</div>
+</body>
+</html>

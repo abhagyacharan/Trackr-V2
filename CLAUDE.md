@@ -6,7 +6,7 @@
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
 - **Milestone:** none yet (design phases). Next: M0 walking skeleton.
-- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system next. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
+- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens next. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** not deployed yet.
 
 ## What this is

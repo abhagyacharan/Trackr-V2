@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackr · three directions</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ECECE8; color: #1B1C1A; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 40px 48px 8px; max-width: 1400px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  header p { margin: 0 0 6px; max-width: 80ch; color: #4C4E49; }
+  .sentence { font-size: 19px; color: #1B1C1A; font-weight: 600; margin: 14px 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 24px 48px 48px; max-width: 1700px; }
+  article { background: #FAFAF8; border-radius: 14px; padding: 20px; border: 1px solid #D7D8D2; }
+  article.rec { border: 2px solid #1B1C1A; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #1B1C1A; color: #FAFAF8; margin-bottom: 8px; }
+  h2 { margin: 0 0 4px; font-size: 22px; }
+  .line { margin: 0 0 12px; color: #4C4E49; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shots img { width: 100%; border-radius: 10px; display: block; border: 1px solid #D7D8D2; }
+  .desk { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid #D7D8D2; }
+  dl { margin: 14px 0 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; font-size: 14px; }
+  dt { color: #6A6C66; }
+  dd { margin: 0; }
+  a { color: inherit; }
+  .critic { margin-top: 12px; font-size: 14px; background: #EFEFEA; border-radius: 8px; padding: 10px 12px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trackr: three directions</h1>
+  <p class="sentence">The number you beat, in two taps. Trackr follows the split you actually train and forgives the days you miss.</p>
+  <p>Each direction shows 1a Today and 1b Log sheet (just after a PR), on the phone in light and dark, plus desktop. Open a direction for its full specimen with the token sheet and measured contrast.</p>
+</header>
+<div class="grid">
+  <article id="a">
+    <h2>A · Logbook</h2>
+    <p class="line">The pocket training log, made faster: ledger paper, graphite, and a highlighter for the number you beat.</p>
+    <div class="shots"><img src="shots/a-phone-light.png" alt="A Today, light"><img src="shots/a-sheet-light.png" alt="A log sheet, light"><img src="shots/a-phone-dark.png" alt="A Today, dark"><img src="shots/a-sheet-dark.png" alt="A log sheet, dark"></div>
+    <img class="desk" src="shots/a-desktop.png" alt="A desktop">
+    <dl><dt>Signature</dt><dd>Highlighter swipe on a PR; the week as tally marks.</dd>
+      <dt>Colour</dt><dd>Restrained: green-grey paper, graphite, one highlighter lime (V1's colour, now a mark).</dd>
+      <dt>Type</dt><dd>Familjen Grotesk, Figtree.</dd>
+      <dt>Home</dt><dd>Light.</dd>
+      <dt>Cost</dt><dd>Cheapest to build: hairlines, no custom controls.</dd></dl>
+    <div class="critic"><b>Blind test:</b> "clear but generic". The critic read it as a strength log for a self-coached lifter, remembered the highlighter and the tally marks, and said that under the paper it is a plain list with chevrons. Since fixed: bigger tally marks, habits no longer greyed out, less empty space in the sheet.</div>
+    <p><a href="a.html">Full specimen →</a></p>
+  </article>
+  <article id="b" class="rec">
+    <span class="tag">Recommended</span>
+    <h2>B · Calibrated</h2>
+    <p class="line">The plates on the gym floor as a system: warm rubber black and four plate colours, one job each.</p>
+    <div class="shots"><img src="shots/b-phone-dark.png" alt="B Today, dark"><img src="shots/b-sheet-dark.png" alt="B log sheet, dark"><img src="shots/b-phone-light.png" alt="B Today, light"><img src="shots/b-sheet-light.png" alt="B log sheet, light"></div>
+    <img class="desk" src="shots/b-desktop-dark.png" alt="B desktop">
+    <dl><dt>Signature</dt><dd>The streak is a loaded bar: one plate per week, this week's plate fills as you train.</dd>
+      <dt>Colour</dt><dd>Full palette: plate red = PR, yellow = action, blue = activity, green = done.</dd>
+      <dt>Type</dt><dd>Big Shoulders Display, Sofia Sans.</dd>
+      <dt>Home</dt><dd>Dark.</dd>
+      <dt>Cost</dt><dd>Low: one SVG for the bar, standard controls.</dd></dl>
+    <div class="critic"><b>Blind test:</b> "distinct and clear", and ranked first for one-handed use between sets (biggest numbers, big steppers, big yellow Log set). It remembered the plate-loaded bar. Risks: the red PR disc can read as an error, and the condensed caps feel a little like a sports template.</div>
+    <p><a href="b.html">Full specimen →</a></p>
+  </article>
+  <article id="c">
+    <h2>C · Turf</h2>
+    <p class="line">The sled lane: turf green on a large share of the screen, chalk-white numbers, yard lines for scale.</p>
+    <div class="shots"><img src="shots/c-phone-light.png" alt="C Today, light"><img src="shots/c-sheet-light.png" alt="C log sheet, light"><img src="shots/c-phone-dark.png" alt="C Today, dark"><img src="shots/c-sheet-dark.png" alt="C log sheet, dark"></div>
+    <img class="desk" src="shots/c-desktop.png" alt="C desktop">
+    <dl><dt>Signature</dt><dd>The yard-line scrubber: drag the weight along chalk ticks, one per 2.5 kg; PRs get a chalk circle.</dd>
+      <dt>Colour</dt><dd>Committed: turf green field, chalk white on it, paper below.</dd>
+      <dt>Type</dt><dd>Bricolage Grotesque, Onest.</dd>
+      <dt>Home</dt><dd>Both.</dd>
+      <dt>Cost</dt><dd>Highest: a drag scrubber that must feel right on iPhone (about half a day more).</dd></dl>
+    <div class="critic"><b>Blind test:</b> "distinct but less clear", ranked last for one-handed use: a drag ruler is the worst control for sweaty hands. It remembered the mowed stripes and the chalk circle. In light mode the sheet is still green, so the light theme barely shows there.</div>
+    <p><a href="c.html">Full specimen →</a></p>
+  </article>
+</div>
+</body>
+</html>

@@ -22,7 +22,7 @@ These came from the maker's answers during /flows. They change the brief and are
 
 ## Navigation model
 
-- **Phone tab bar (4):** Today · Progress · Activity · Settings. Today is the start screen. No central + button: logging starts by tapping an exercise row on Today; **+ Add exercise** sits bottom right above the tab bar, on Today only. The Activity tab shows a dot when Fitbit needs reconnecting.
+- **Phone tabs (4):** Today · Progress · Activity · Settings, in a floating island about 80% wide at the bottom, with a separate round **+** (Add exercise) beside it on the same line (changed 2026-12-14). Today is the start screen. Logging starts by tapping an exercise row on Today; the + opens 1d from any tab. The Activity tab shows a dot when Fitbit needs reconnecting.
 - **Desktop (works, not designed for):** the same four as a left sidebar; content in one centered column. Keys: Enter logs in 1b, Esc closes sheets and dialogs. No command palette.
 - **Where things live:** no Search tab (the only search is in 1d and 4e); Settings holds the split, habits, exercises, Google and Fitbit, export, install, password, delete account and sign out. No Trash: deleting a set is undone with the toast's Undo; archived exercises and habits sit collapsed in 4d and 4e.
 - **Own URLs** (reloadable): `/today`, `/progress`, `/progress/<exerciseId>`, `/activity`, `/settings`, `/settings/split`, `/settings/split/<dayId>`, `/settings/habits`, `/settings/exercises`, `/settings/google`, `/signin`, `/signup`, `/forgot`, `/reset?token=…`, `/verify?token=…`, `/onboarding/<step>`. Sheets and dialogs (1b–1f, 2c, 4g–4i) have no URL; they close on Back.
