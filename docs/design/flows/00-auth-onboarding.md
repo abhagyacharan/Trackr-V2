@@ -16,7 +16,7 @@
 
 - Two ways in: **Continue with Google** (sign-in scopes only: email and profile) and **email + password**. Connecting Fitbit is a separate step in Settings or Activity (area 3), never part of sign-in.
 - Email accounts can use the app at once. A banner on Today asks them to verify until they do. Verification and reset links come from Resend, are single-use and expire (verify 24 h, reset 1 h).
-- A Google sign-in with the email of an existing email account signs into that account (Google has verified the email) and marks it verified.
+- A Google sign-in with the email of an existing **verified** email account signs into that account. An unverified one is not linked: 0a says to sign in with the password (decisions 2026-12-14, security).
 - Password rules: at least 10 characters, checked against a breached-password list. Errors never say whether an email exists, except on sign-up ("An account with this email exists: sign in or reset your password").
 - Onboarding is four short steps, saved after each step, with Back on each. Closing the app resumes at the same step.
 - The template step suggests one from days per week: 2–3 Full body, 4 Upper/Lower, 5–6 PPL. Templates include Rest entries (PPL: Push, Pull, Legs, Rest). "Start empty" is allowed.
