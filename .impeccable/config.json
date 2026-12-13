@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "files": [
+          "docs/design/flows/review.html"
+        ],
+        "createdAt": "2026-12-13T16:32:26.066Z",
+        "reason": "Claude: internal flow-review page generated from docs, not product UI; product fonts are chosen in /design-system"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "docs/design/flows/review.html"
+        ],
+        "createdAt": "2026-12-13T16:32:26.180Z",
+        "reason": "Claude: internal flow-review page generated from docs, not product UI; product fonts are chosen in /design-system"
+      }
+    ]
+  }
+}
