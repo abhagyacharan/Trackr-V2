@@ -22,10 +22,11 @@ identity="${AGE_IDENTITY_FILE:-/run/age-identity.txt}"
 remote="${RCLONE_REMOTE%/}"
 live_db="${DATABASE_URL##*/}"; live_db="${live_db%%\?*}"
 base="${DATABASE_URL%/*}"
-if [ "$scratch" = "$live_db" ]; then
-  echo "restore: refusing to restore into the live database '$live_db'" >&2
-  exit 2
-fi
+case "$scratch" in
+  "$live_db"|postgres|template0|template1)
+    echo "restore: refusing to restore into '$scratch' (the live or a system database)" >&2
+    exit 2 ;;
+esac
 
 if [ "$which" = "latest" ]; then
   which=$(rclone lsf --files-only "$remote" | grep -E '^trackr-[0-9]{4}-[0-9]{2}-[0-9]{2}\.dump\.age$' | sort | tail -n 1 || true)

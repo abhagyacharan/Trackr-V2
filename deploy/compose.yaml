@@ -40,7 +40,20 @@ services:
   trackr-app:
     image: ghcr.io/abhagyacharan/trackr-v2:${TRACKR_TAG:-main}
     restart: unless-stopped
-    env_file: .env
+    # Only what the app reads (src/server/env.ts): the backup keys and POSTGRES_* stay out of it.
+    # ENABLE_DEV_OUTBOX is deliberately absent; the app also refuses it on an https origin.
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_HEALTH_CLIENT_ID: ${GOOGLE_HEALTH_CLIENT_ID:-}
+      GOOGLE_HEALTH_CLIENT_SECRET: ${GOOGLE_HEALTH_CLIENT_SECRET:-}
+      TOKEN_ENC_KEY: ${TOKEN_ENC_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
+      EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
+      FITBIT_ACCESS_CONTACT: ${FITBIT_ACCESS_CONTACT:-}
     ports:
       - '127.0.0.1:3100:3000'
     depends_on:
