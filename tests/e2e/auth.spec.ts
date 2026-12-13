@@ -167,3 +167,14 @@ test.describe('auth screens 0a-0g', () => {
     }
   }
 });
+
+test('0g never says confirmed to a signed-in account that is not verified', async ({
+  page,
+  baseURL,
+}) => {
+  await signUpViaApi(page, baseURL!);
+  await page.goto('/verify');
+  await expect(page.getByRole('heading', { name: 'This link has expired' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send a new link' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email confirmed' })).toHaveCount(0);
+});

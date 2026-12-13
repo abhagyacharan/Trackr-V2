@@ -53,7 +53,7 @@ export function VerifyResend({ email }: { email: string | null }) {
         </Button>
       ) : (
         <Button asChild pill className="w-full">
-          <Link href="/signin?next=/verify">Send a new link</Link>
+          <Link href="/signin?next=/today">Send a new link</Link>
         </Button>
       )}
       <Alt>

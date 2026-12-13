@@ -25,7 +25,10 @@ export default async function VerifyPage({ searchParams }: { searchParams: Searc
   const error = one((await searchParams).error);
   const user = await getUser();
 
-  if (error && !(user?.emailVerified && error === 'INVALID_TOKEN')) {
+  // A signed-in account that is still unverified never sees "confirmed": it reached /verify
+  // without a working link (for example after signing in to ask for a new one).
+  const unverified = user !== null && !user.emailVerified;
+  if ((error && !(user?.emailVerified && error === 'INVALID_TOKEN')) || unverified) {
     return (
       <>
         <AuthTop />
