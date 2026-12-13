@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trackr V2 flows</title>
+<meta name="claude:search" content="Review page for the user flows of a phone-first gym tracker: flowchart diagrams for sign-in, logging lifts, progress, activity and settings, with a screen inventory and tap counts. Black and white with a mint accent, rendered from Markdown with Mermaid diagrams. Also called a UX flow map or screen list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0c);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#555,#aaa);--line:light-dark(#ddd,#333);--mint:#b8f5d0;--mintink:light-dark(#0c0c0c,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--mint);color:#0c0c0c;padding:40px 16px 28px}
+header div,main,nav div{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05}
+header h1{font-size:clamp(32px,6vw,52px);margin:0 0 10px}
+header p{margin:0;max-width:70ch}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;padding:6px 16px}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:600;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--mint);color:#0c0c0c;outline:none}
+main{padding:0 16px 80px}
+section{border-bottom:1px solid var(--line);padding:32px 0}
+section h1{font-size:clamp(28px,4vw,40px);margin:0 0 8px}
+section h2{font-size:24px;margin:36px 0 10px}
+blockquote{margin:0;color:var(--mut);font-size:15px}
+p,li{max-width:75ch}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px;margin:12px 0}
+table{border-collapse:collapse;font-size:14px;line-height:1.4}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:light-dark(#f4f4f4,#1a1a1a);white-space:nowrap}
+.inv table{min-width:1500px}.inv td:nth-child(1){font-weight:600;white-space:nowrap}
+code{font-size:13px;background:light-dark(#f2f2f2,#1d1d1d);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+strong{color:var(--mintink)}
+.diagram{border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;background:light-dark(#fff,#111)}
+.diagram svg{max-width:100%;height:auto;margin:0 auto;display:block}
+.wait{color:var(--mut);font-size:14px}
+</style></head><body>
+<header><div><h1>Trackr V2 flows</h1><p>How people move through Trackr, phone first: 30 screens, sheets and dialogs in five areas, with every unhappy branch, the data each screen shows, and the taps each task takes. Approved 2026-12-13.</p></div></header>
+<nav aria-label="Sections"><div><a href="#overview">Overview</a><a href="#area-0">0 Sign-in</a><a href="#area-1">1 Today</a><a href="#area-2">2 Progress</a><a href="#area-3">3 Activity</a><a href="#area-4">4 Settings</a></div></nav>
+<main><p class="wait" id="wait">Loading the renderer…</p>
+<section id="overview" class="md"><script type="text/markdown">
+# Flows: Trackr V2
+
+> **Status:** approved 2026-12-13. Phase 2 of the kit. Screen ids below are used everywhere after this: prototypes, specs, routes and code.
+
+| Area | File | Screens |
+| --- | --- | --- |
+| 0 Sign-up, sign-in, onboarding | `00-auth-onboarding.md` | 0a–0k |
+| 1 Today and logging | `01-today-log.md` | 1a–1f |
+| 2 Progress, PRs, streak | `02-progress.md` | 2a–2c |
+| 3 Activity (Fitbit) | `03-activity.md` | 3a |
+| 4 Settings, data, account; 9 errors | `04-settings.md` | 4a–4i, 9a |
+
+30 screens, sheets and dialogs in all. Each area file holds its diagrams, its rows of the screen inventory and the decisions taken on its open questions.
+
+## Changes to the brief from this phase
+
+These came from the maker's answers during /flows. They change the brief and are logged in `docs/decisions.md` (2026-12-13).
+
+1. **Splits are a rotation, not weekdays.** The brief said "splits by weekday". Real training skips days, so Today shows the day after the last one trained, a Change button does any other day, and Add exercise logs anything. Rest entries are allowed in the rotation.
+2. **Any number of sets per exercise per day; one is enough.** The brief said "a top set". Lifters do warm-ups, working sets and a top set that is sometimes heavy, sometimes high-rep. Each tap of Log set saves one set; nothing has to be marked. Full sessions (start/finish, rest timer, set types) stay in the backlog.
+3. **PR rule, made exact.** Beat the best weight at the same rep count, or a new best estimated 1RM (12 reps or fewer). A rep count done for the first time sets a best silently. This counts both a heavy top set and a high-rep one, without flagging warm-ups.
+
+## Navigation model
+
+- **Phone tab bar (4):** Today · Progress · Activity · Settings. Today is the start screen. No central + button: logging starts by tapping an exercise row on Today; **+ Add exercise** sits bottom right above the tab bar, on Today only. The Activity tab shows a dot when Fitbit needs reconnecting.
+- **Desktop (works, not designed for):** the same four as a left sidebar; content in one centered column. Keys: Enter logs in 1b, Esc closes sheets and dialogs. No command palette.
+- **Where things live:** no Search tab (the only search is in 1d and 4e); Settings holds the split, habits, exercises, Google and Fitbit, export, install, password, delete account and sign out. No Trash: deleting a set is undone with the toast's Undo; archived exercises and habits sit collapsed in 4d and 4e.
+- **Own URLs** (reloadable): `/today`, `/progress`, `/progress/<exerciseId>`, `/activity`, `/settings`, `/settings/split`, `/settings/split/<dayId>`, `/settings/habits`, `/settings/exercises`, `/settings/google`, `/signin`, `/signup`, `/forgot`, `/reset?token=…`, `/verify?token=…`, `/onboarding/<step>`. Sheets and dialogs (1b–1f, 2c, 4g–4i) have no URL; they close on Back.
+- **Back:** the phone's Back (or swipe from the edge) closes an open sheet first, then goes up one level (2b → 2a, 4c → 4b → 4a). Tabs keep their own scroll position. Onboarding Back goes to the previous step.
+- **Deep links:** no push notifications in MVP. Links in from outside: the verification email (`/verify`), the reset email (`/reset`) and the Google consent return (`/activity?connected=1`). A signed-out deep link goes to 0d Sign in, then on to the link.
+
+## States everywhere
+
+- **Offline:** a thin bar under the header: "Offline · 3 sets waiting to sync". Logging and habit ticks work (saved on the phone); screens show cached data; anything else needing the server is disabled with "Needs a connection".
+- **Sync failed** for a queued set: the set shows a warning icon; tapping it offers Retry or Delete.
+- **Session expired:** 0d Sign in, then back where they were; queued sets are kept and sync after sign-in.
+- **Server error:** a toast "Something went wrong · Try again"; whole-page failures show 9a.
+- **Banners on Today** (one at a time, in this order): Fitbit reconnect, verify email, install hint.
+
+## Tap counts (from opening the app)
+
+| Task | Taps | Path |
+| --- | --- | --- |
+| Log a set at last time's numbers | **2** | exercise row → Log set |
+| Log a set with a new weight | **3–4** | row → ± weight (1–2) → Log set |
+| Each further set of that exercise | **1–2** | (± ) → Log set |
+| Tick a habit | **1** | habit |
+| Train a different split day | **2** | Change → day |
+| Log an exercise not in today's day | **3–4** | + Add exercise → pick → (±) → Log set |
+| See a lift's trend | **2** | Progress → lift |
+| See today's steps | **1** | Activity |
+| Reconnect Fitbit (weekly in testing mode) | **3** | Activity → Reconnect → Allow |
+| Fix yesterday's set | **4** | Progress → lift → day → edit |
+
+The main task is within three taps.
+
+## Checks
+
+- **Dead ends:** none. Every sheet closes back to its screen; 0c and 0g lead on; 9a leads to Today; deleted account lands on 0a.
+- **Duplicate paths:** 1e is used to create (from 1d) and to edit (from 4e), with one behaviour. 1d is used from Today and from 4c, with one behaviour. Password change from Settings reuses the reset email flow.
+- **Not drawn as their own diagram** (simple, covered by the inventory): habits editor (4d), exercise list (4e), export (4h), install hint (1f).
+
+</script></section>
+<section id="area-0" class="md"><script type="text/markdown">
+# Flows: sign-up, sign-in and onboarding (area 0)
+
+> **Status:** approved 2026-12-13. Screens: `docs/design/screens/` (ids below). Navigation model and tap counts: `README.md`.
+
+## Actors and entry points
+
+| Actor                      | Arrives by                                      | Lands on                                                |
+| -------------------------- | ----------------------------------------------- | ------------------------------------------------------- |
+| Signed out                 | shared link, typed address                      | 0a Welcome                                              |
+| Signed out                 | home-screen icon (session expired)              | 0d Sign in, then back where they were                   |
+| Signed in, not onboarded   | any URL                                         | the onboarding step they left (0h to 0k)                |
+| Anyone                     | verification email link                         | 0g Email verified                                       |
+| Anyone                     | password reset email link                       | 0f Set new password                                     |
+
+## Rules this area follows
+
+- Two ways in: **Continue with Google** (sign-in scopes only: email and profile) and **email + password**. Connecting Fitbit is a separate step in Settings or Activity (area 3), never part of sign-in.
+- Email accounts can use the app at once. A banner on Today asks them to verify until they do. Verification and reset links come from Resend, are single-use and expire (verify 24 h, reset 1 h).
+- A Google sign-in with the email of an existing email account signs into that account (Google has verified the email) and marks it verified.
+- Password rules: at least 10 characters, checked against a breached-password list. Errors never say whether an email exists, except on sign-up ("An account with this email exists: sign in or reset your password").
+- Onboarding is four short steps, saved after each step, with Back on each. Closing the app resumes at the same step.
+- The template step suggests one from days per week: 2–3 Full body, 4 Upper/Lower, 5–6 PPL. Templates include Rest entries (PPL: Push, Pull, Legs, Rest). "Start empty" is allowed.
+
+## Flow 1: sign up and sign in
+
+Taps to a new account: **Google 2 to 3** (Continue with Google, pick account, maybe Allow); **email 3 plus typing** (Sign up, fields, Create account).
+
+```mermaid
+flowchart TD
+  L[/"Link or typed address"/] --> W["0a Welcome"]
+  W -->|Continue with Google| G[/"Google account chooser"/]
+  G -->|"cancel / deny"| WE["0a error: Google sign-in was cancelled"]
+  G -->|ok| NA{"new account?"}
+  NA -->|yes| OB["0h About you<br/>(onboarding)"]
+  NA -->|"no, onboarded"| T["1a Today"]
+  W -->|Sign up with email| SU["0b Sign up"]
+  SU -->|Create account| SV{"valid and email free?"}
+  SV -->|"no"| SUE["0b error under field"]
+  SV -->|yes| EM[/"Verification email (Resend)"/]
+  EM --> OB
+  W -->|Sign in| SI["0d Sign in"]
+  SI -->|Sign in| SC{"right password?"}
+  SC -->|no| SIE["0d error: email or password is wrong<br/>(slowed after 5 tries)"]
+  SC -->|"yes, not onboarded"| OB
+  SC -->|yes| T
+```
+
+## Flow 2: verify email and reset password
+
+```mermaid
+flowchart TD
+  EM[/"Verification email"/] -->|tap link| VK{"link valid?"}
+  VK -->|yes| VG["0g Email verified"] -->|Continue| T["1a Today"]
+  VK -->|"expired / used"| VX["0g expired: Send a new link"]
+  VX -->|tap| EM
+  SI["0d Sign in"] -->|Forgot password?| FP["0e Forgot password"]
+  ST["4a Settings: Change password"] --> RS
+  FP -->|Send link| RS[/"Reset email (sent only if the account exists)"/]
+  RS --> CE["0c Check your email"]
+  CE -->|tap link in email| RK{"link valid?"}
+  RK -->|yes| NP["0f Set new password"]
+  RK -->|"expired / used"| NPX["0f expired: Send a new link"]
+  NPX --> FP
+  NP -->|"Save (signs out other devices)"| T
+```
+
+## Flow 3: onboarding
+
+Taps from a new account to Today: **5 to 7** (choices on each step, Next × 3, Start).
+
+```mermaid
+flowchart TD
+  OB["0h About you<br/>experience, goal"] -->|Next| WK["0i Your week<br/>days per week, kg/lb, time zone"]
+  WK -->|Next| TP["0j Pick a split<br/>suggested one first"]
+  WK -->|Back| OB
+  TP -->|"pick template / Start empty"| YS["0k Your split<br/>days in order, exercises"]
+  TP -->|Back| WK
+  YS -->|"rename day, add/remove exercise, add Rest, reorder"| YS
+  YS -->|Back| TP
+  YS -->|Start training| T["1a Today<br/>Day 1, then 1f Install hint"]
+  YS -->|"offline / save error"| YE["0k error: Couldn't save, Try again"]
+  YE --> YS
+```
+
+## Screen inventory
+
+| Id  | Name             | Purpose                                         | Get there                                                 | Primary action             | Secondary actions                                 | States                                                                                          | Data shown                                                                                                                                                                                                               | Phone / desktop notes                                                                                       |
+| --- | ---------------- | ----------------------------------------------- | --------------------------------------------------------- | -------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| 0a  | Welcome          | Say what Trackr is and let people in            | `/` signed out, sign out, account deleted                 | Continue with Google       | Sign up with email, Sign in, Privacy              | default, Google cancelled error, account deleted note, offline ("Needs a connection")           | one line on what Trackr does ("Log the number you beat"); links to privacy policy and terms                                                                                                                             | phone: buttons in the lower half; desktop: centered column                                                  |
+| 0b  | Sign up          | Make an email account                           | Sign up on 0a, link on 0d                                 | Create account             | Continue with Google, Sign in                     | empty, typing, field errors (bad email, short or breached password), email taken, submitting, offline | email, password (show/hide), password rule hint                                                                                                                                                                          | phone: email keyboard, autofill hints (`new-password`)                                                       |
+| 0c  | Check your email | Tell them where the link went                   | after 0e                                                  | Open mail app (phone)      | Resend (after 60 s), Back to sign in              | sent, resent, rate limited                                                                      | the email address the link went to, link expiry (1 h)                                                                                                                                                                    |                                                                                                             |
+| 0d  | Sign in          | Get back into an account                        | Sign in on 0a, expired session                            | Sign in                    | Continue with Google, Forgot password?, Sign up   | empty, wrong email or password, slowed down (too many tries), submitting, offline                | email, password                                                                                                                                                                                                          | autofill hints (`current-password`); returns to the page that asked for sign-in                               |
+| 0e  | Forgot password  | Ask for a reset link                            | Forgot password? on 0d, expired link on 0f                | Send link                  | Back                                              | empty, invalid email, sending                                                                   | email field                                                                                                                                                                                                              |                                                                                                             |
+| 0f  | Set new password | Choose a new password from the email link       | reset email link (`/reset?token=…`)                       | Save                       |                                                   | valid link, expired or used link (Send a new link), field errors, saving                        | new password (show/hide), rule hint                                                                                                                                                                                      | signs the user in on save and signs out every other device                                                  |
+| 0g  | Email verified   | Confirm the address                             | verification email link (`/verify?token=…`)               | Continue                   | Send a new link (expired)                         | verified, already verified, expired or used                                                     | the verified email                                                                                                                                                                                                       |                                                                                                             |
+| 0h  | About you        | Learn experience and goal (they pick the split suggestion) | new account, resume                               | Next                       |                                                   | empty (Next disabled), chosen, saving, error                                                     | step 1 of 4; experience: New to lifting / Coming back / Lifting regularly; goal: Get stronger / Build muscle / Stay fit                                                                                                    | phone: big tappable choices, Next at the bottom                                                             |
+| 0i  | Your week        | Days per week, units, time zone                  | Next on 0h                                                | Next                       | Back                                              | filled (time zone detected), saving, error                                                       | step 2 of 4; days per week 1–7 (this is the weekly streak target); kg / lb; time zone (detected, changeable)                                                                                                             |                                                                                                             |
+| 0j  | Pick a split     | Start from a template                           | Next on 0i                                                | pick a template            | Start empty, Back                                 | suggested template first, loading                                                                | step 3 of 4; templates: Full body (A, B, Rest), Upper/Lower (Upper, Lower, Rest), PPL (Push, Pull, Legs, Rest), Bro split (Chest, Back, Shoulders, Arms, Legs, Rest), each with day count and a preview of exercises       |                                                                                                             |
+| 0k  | Your split       | Make the template yours                         | pick on 0j                                                | Start training             | rename day, add / remove / reorder days and exercises, add Rest, Back | filled from template, empty (Start empty: "Add your first day"), saving, error (offline) | step 4 of 4; days in order: name, exercises in order (name); Rest entries; total days in the rotation                                                                                                                     | the same editor as 4b/4c, in one page; reorder by drag handle, with Move up/down for keyboard                 |
+
+## Decided (2026-12-13)
+
+1. Email accounts do not have to verify before logging. A banner on Today asks until they do, so the first gym visit is not blocked by an inbox.
+2. Still a spike, not a decision: whether the iPhone PWA can finish Google sign-in inside the installed app (M0, brief: risky unknowns). If it bounces to Safari, 0a on an installed iPhone shows "Sign in with email" first.
+
+</script></section>
+<section id="area-1" class="md"><script type="text/markdown">
+# Flows: Today and logging (area 1)
+
+> **Status:** approved 2026-12-13. Screens: `docs/design/screens/` (ids below). Navigation model and tap counts: `README.md`.
+
+## Actors and entry points
+
+| Actor     | Arrives by                       | Lands on                                        |
+| --------- | -------------------------------- | ----------------------------------------------- |
+| Signed in | home-screen icon (installed PWA) | 1a Today                                        |
+| Signed in | browser, `/` or `/today`         | 1a Today                                        |
+| Signed in | end of onboarding                | 1a Today (Day 1 of the split, 1f Install sheet) |
+
+## Rules this area follows
+
+- **Rotation, not weekdays.** A split is an ordered list of days (for example Push, Pull, Legs, Rest, Upper, Lower). Today shows **next up**: the day after the last day you trained. Skipping the gym never shifts the plan.
+- **Rest entries.** If next up is a Rest entry, Today shows "Rest day" with "Train anyway: Upper". The rest counts as taken once a full calendar day passes without training (trained Legs on Monday: Tuesday shows Rest, Wednesday shows Upper). Training on a rest day skips the rest entry.
+- **Change the day.** You can do any other day of the split today (1c). If you have already logged something today, Today keeps showing the day you trained. Nothing in the split changes.
+- **Any number of sets, one is enough.** Each tap of **Log set** saves one set (weight × reps) for that exercise on that day. The sheet stays open, with the numbers filled in for the next set. Warm-ups need no flag: the history and chart use each day's best set.
+- **PRs.** A set is a PR if it beats your best weight **at the same rep count**, or if it sets a new best **estimated 1RM** (Epley, sets of 12 reps or fewer). The first set at a rep count you have never done is saved as that count's best with no PR badge, so warm-ups and the first week do not flood you with PRs. The first session of an exercise shows "First log", not PRs.
+- **Bodyweight exercises** (push-ups, pull-ups) log reps plus optional added weight (default 0). With no added weight, a PR means more reps.
+- **Dumbbells** are logged per dumbbell, as printed on it ("kg each").
+- **Dates.** A set is dated today in the user's time zone. The date chip in 1b allows an earlier date (forgot to log yesterday), never a future one.
+- **Offline.** Sets and habit ticks save on the phone at once and sync when back online. PRs are checked against the history cached on the phone; the server checks again on sync and its answer wins.
+
+## Flow 1: log a lift (the most frequent task)
+
+Taps from opening the app: **2** when you repeat last time's numbers (row, Log set), **3 to 4** with a stepper change. Each further set: **1** (or 2 with a stepper change).
+
+```mermaid
+flowchart TD
+  I[/"Home-screen icon"/] -->|open| A["1a Today<br/>Push · Day 1 of 6"]
+  A -->|tap exercise row| B("1b Log sheet<br/>filled with last set")
+  B -->|"± weight / reps, tap Log set"| V{"valid?"}
+  V -->|"no: 0 reps, weight out of range"| BE("1b error under field")
+  BE -->|fix| B
+  V -->|yes| N{"online?"}
+  N -->|yes| P{"PR?"}
+  N -->|no| Q("1b set saved<br/>'syncs when online' icon")
+  Q --> P
+  P -->|yes| PR("1b PR badge + haptic")
+  P -->|no| NS("1b set in list<br/>ready for next set")
+  PR --> NS
+  NS -->|"tap Log set again"| V
+  NS -->|"tap set: edit / swipe left: delete + Undo"| NS
+  NS -->|"Done / swipe down / Esc"| A2["1a Today<br/>row shows best set, streak updated"]
+```
+
+## Flow 2: train a different day or an extra exercise
+
+Taps: change day **2** (Change, pick day); log an exercise not in the day **3 to 4** (Add exercise, pick, Log set).
+
+```mermaid
+flowchart TD
+  A["1a Today"] -->|"tap Change (next to day name)"| C("1c Day switcher<br/>all split days, next up marked")
+  C -->|pick a day| A
+  C -->|"no split yet"| SE["4b Split"]
+  A -->|"Rest day: tap Train anyway"| A
+  A -->|"tap + Add exercise"| D("1d Add exercise<br/>search your exercises")
+  D -->|pick| B("1b Log sheet")
+  D -->|"no match: tap Create 'name'"| E("1e New exercise")
+  E -->|"Save (name taken: error)"| B
+  B -->|Done| A
+  D -->|"swipe down / Esc"| A
+```
+
+## Flow 3: tick a habit
+
+Taps: **1**.
+
+```mermaid
+flowchart TD
+  A["1a Today"] -->|tap habit| T["1a habit ticked<br/>offline: saved on phone"]
+  T -->|tap again| A
+  A -->|"no habits: tap Add a habit"| H["4d Habits"]
+```
+
+## Screen inventory
+
+| Id  | Name                | Purpose                                                    | Get there                                                         | Primary action                                       | Secondary actions                                                                                                  | States                                                                                                                                                                                                                       | Data shown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Phone / desktop notes                                                                                                                                                                 |
+| --- | ------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1a  | Today               | Log today's lifts and habits without thinking              | app icon, tab Today, `/today`, end of onboarding                  | tap an exercise row (opens 1b)                       | Change day (1c), + Add exercise (1d), tick habit, Train anyway (on a rest day), banners' actions                  | loading (skeleton), filled, rest day, trained today (day locked to what you trained), no split (link to 4b), no exercises in day, no habits, offline (cached, "N waiting to sync"), error (retry), email not verified banner, Fitbit reconnect banner | date (weekday, d MMM, user's time zone); day name and position ("Push · Day 1 of 6"); streak (weeks) and this week's gym days vs target (3/4); per exercise in split order: name, last time's best set (weight × reps, relative date) or "New", today's set count and best set, PR badge if a PR today; exercises logged today outside the day, appended; habits (name, ticked today yes/no), up to about 8; on a rest day: next training day's name                                                                                 | phone: one column, exercise rows at least 56 px tall, + Add exercise as a button bottom right above the tab bar; desktop: same column, max width, habits in a right column |
+| 1b  | Log sheet           | Save a set in one tap                                      | tap a row on 1a; pick in 1d; save in 1e                           | Log set                                              | weight and reps steppers (or type), date chip, edit a set, delete a set (Undo), Done                               | filled from last time, filled from today's last set, first log (empty fields, "First log"), validating error, saving, saved offline, PR, sync failed (set marked, retry)                                                     | exercise name; unit ("kg" / "kg each" / "reps + added kg"); date chip ("Today" or the date); weight and reps, filled; "To beat": best weight at the reps entered and best e1RM; today's sets in order (weight × reps, PR badge, waiting-to-sync icon); last session's sets (date, weight × reps each)                                                                                                                                                                                                                                 | phone: bottom sheet at about 70 % height, steppers in thumb reach, Log set full-width at the bottom, numeric keypad when typing; desktop: centered dialog, Enter logs, Esc closes |
+| 1c  | Day switcher        | Do a different day of the split today                      | Change on 1a                                                      | pick a day                                           | Edit split (4b)                                                                                                    | filled, no split                                                                                                                                                                                                            | split days in order: name, number of exercises, last trained date; next up marked; today's day marked                                                                                                                                                                                                                                                                                                                                                                                                                       | phone: bottom sheet; desktop: popover under the day name                                                                                                                            |
+| 1d  | Add exercise        | Log an exercise that is not in today's day                 | + Add exercise on 1a; Add on 4c                                   | pick an exercise                                     | search, Create "name" (1e)                                                                                         | loading, filled, search with no match (Create offered), no exercises yet                                                                                                                                                     | the user's exercises A–Z: name, type icon (weights / bodyweight), last logged date; search field                                                                                                                                                                                                                                                                                                                                                                                                                           | phone: full-height sheet, search focused on open; desktop: dialog, arrow keys and Enter                                                                                              |
+| 1e  | New / edit exercise | Create or change one exercise                              | Create on 1d; tap an exercise on 4e                               | Save                                                 | Archive (edit only)                                                                                                 | empty, filled (edit), error (name empty, name taken), saving                                                                                                                                                                 | name; type (weights / bodyweight); "per dumbbell" toggle (weights only); used in split days (edit only)                                                                                                                                                                                                                                                                                                                                                                                                                  | phone: sheet; desktop: dialog                                                                                                                                                       |
+| 1f  | Install hint        | Get Trackr onto the home screen                            | shown once after onboarding when not installed; Settings → Install | Install (Android prompt) / Got it (iPhone steps)     | Not now                                                                                                            | Android (native prompt), iPhone Safari (Share → Add to Home Screen steps), already installed (never shown), other browser (copy link hint)                                                                                     | platform-specific steps, 2 to 3 lines                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | phone only; desktop: not shown                                                                                                                                                       |
+
+## Decided (2026-12-13)
+
+1. 1b fills from today's last set of that exercise if there is one, otherwise from last session's best set.
+2. The weight step is 2.5 kg / 5 lb for everything, dumbbells included. Tap the number to type any other weight.
+
+</script></section>
+<section id="area-2" class="md"><script type="text/markdown">
+# Flows: progress, PRs and streak (area 2)
+
+> **Status:** approved 2026-12-13. Screens: `docs/design/screens/` (ids below). Navigation model and tap counts: `README.md`.
+
+## Actors and entry points
+
+| Actor     | Arrives by                    | Lands on   |
+| --------- | ----------------------------- | ---------- |
+| Signed in | tab Progress, `/progress`     | 2a Progress |
+| Signed in | tap exercise name in 1b, `/progress/<exerciseId>` | 2b Lift |
+
+## Rules this area follows
+
+- **Streak** is weekly and forgiving (V1): a week counts when your gym days reach your target (days per week from 0i). The streak is the number of weeks in a row that counted. The week in progress never breaks it; it only adds when it is met. Weeks start on Monday in the user's time zone. A gym day is a day with at least one logged set.
+- **Chart per lift:** best estimated 1RM per day (Epley, best set with 12 reps or fewer). Bodyweight lifts with no added weight: most reps per day. Range: 3 months, 1 year, all.
+- **Best by reps:** for each rep count you have done (1 to 12, then "13+"), the heaviest weight and its date.
+- Editing or deleting a past set recomputes PRs, bests and the streak.
+
+## Flow 1: see whether a lift is going up
+
+Taps from opening the app: **2** (Progress, lift).
+
+```mermaid
+flowchart TD
+  A["1a Today"] -->|tab Progress| P["2a Progress"]
+  P -->|"no logs yet"| PE["2a empty: Log your first lift"] -->|tap| A
+  P -->|tap a lift| L["2b Lift"]
+  L -->|"1 day logged"| LE["2b: chart needs two days<br/>history and bests shown"]
+  L -->|"range 3M / 1Y / All"| L
+  L -->|tap a day in history| D("2c Day entry sheet")
+  D -->|"edit set / delete + Undo / add set"| D
+  D -->|"Done"| L2["2b recomputed chart and bests"]
+  L -->|"tap Log (header)"| B("1b Log sheet")
+  P -->|"error loading"| PX["2a error: Try again"]
+```
+
+## Screen inventory
+
+| Id  | Name            | Purpose                                         | Get there                                 | Primary action      | Secondary actions                                  | States                                                                                          | Data shown                                                                                                                                                                                                                                                                                                                       | Phone / desktop notes                                                                    |
+| --- | --------------- | ----------------------------------------------- | ----------------------------------------- | ------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 2a  | Progress        | Am I getting stronger and am I showing up?      | tab Progress                              | tap a lift          | sort lifts (recent / most PRs / A–Z)               | loading, empty (no logs), filled, offline (cached), error                                        | streak (weeks) and the last 8 weeks as dots (met / missed / this week x of target); this month: gym days, PR count; habits this week: each habit ticked x of 7; lifts list: name, best e1RM (or reps), change over 4 weeks (+/− kg or %), sparkline of the last 8 logged days, last PR date                                     | phone: one column; desktop: streak and habits left, lifts right                         |
+| 2b  | Lift            | One lift's trend, bests and history             | tap a lift on 2a; exercise name on 1b     | read the chart      | range 3M / 1Y / All, tap a day (2c), Log (1b), Edit exercise (1e) | loading, one day only (no chart), filled, bodyweight variant (reps), offline (cached), error     | exercise name and type; chart: best e1RM per day (or reps), PR days marked; current best e1RM and date; best by reps: rep count, weight, date (1–12, then 13+); history by day, newest first, 20 at a time: date, sets (weight × reps), best set marked, PR badges                                                               | phone: chart full width, history below; desktop: chart and best-by-reps side by side    |
+| 2c  | Day entry sheet | Fix a past day's sets                           | tap a day in 2b history                   | Done                | edit set, delete set (Undo), add set               | filled, editing, saving, error, offline (queued)                                                 | exercise name; date; that day's sets (weight × reps, PR badge)                                                                                                                                                                                                                                                                  | phone: bottom sheet, same steppers as 1b; desktop: dialog                                |
+
+## Decided (2026-12-13)
+
+1. The lifts list on 2a shows lifts logged in the last 90 days, with "Show all" below, so old one-off exercises do not crowd it.
+
+</script></section>
+<section id="area-3" class="md"><script type="text/markdown">
+# Flows: activity from Fitbit (area 3)
+
+> **Status:** approved 2026-12-13. Screens: `docs/design/screens/` (ids below). Navigation model and tap counts: `README.md`.
+
+## Actors and entry points
+
+| Actor                              | Arrives by                                  | Lands on                         |
+| ---------------------------------- | ------------------------------------------- | -------------------------------- |
+| Signed in, Fitbit not connected    | tab Activity                                | 3a Activity (connect card)       |
+| Signed in, connected               | tab Activity, `/activity`                   | 3a Activity                      |
+| Signed in, token expired (7 days)  | dot on the Activity tab, banner on 1a       | 3a Activity (reconnect banner)   |
+| Signed in                          | Google consent returns (`/activity?connected=1`) | 3a Activity (first sync)    |
+
+## Rules this area follows
+
+- Fitbit data comes from the Google Health API with the activity scopes only (steps, active minutes, calories, distance). It is a separate Google consent from sign-in, and works for email accounts too.
+- **Testing mode:** only Google accounts on the allow-list (at most 100) can connect, and the refresh token expires after 7 days. When it expires, Trackr keeps the synced data and asks to reconnect.
+- **Sync:** a nightly job syncs yesterday and today for every connected user. Opening 3a also syncs today if the last sync was more than 1 hour ago. The first sync fetches the last 30 days. How fresh today's numbers are is a spike (brief, M2).
+- A **gym day** (at least one logged set) is marked on the chart.
+- Disconnect (in 4f) deletes all synced Fitbit data.
+
+## Flow 1: connect Fitbit and see activity
+
+Taps from opening the app, once connected: **1** (Activity). To connect: **3 to 4** (Activity, Connect, pick Google account, Allow).
+
+```mermaid
+flowchart TD
+  T["1a Today"] -->|tab Activity| A{"connected?"}
+  A -->|no| C["3a Connect card<br/>what we read, what we don't"]
+  C -->|Connect Fitbit| G[/"Google consent: activity scopes"/]
+  G -->|"cancel / deny"| CD["3a: Not connected, Try again"]
+  G -->|"account not on test list"| CL["3a: invite-only during testing, Request access"]
+  G -->|allowed| S["3a first sync: last 30 days"]
+  S -->|"no Fitbit data"| SE["3a empty: sync the Fitbit app on your phone"]
+  S --> F["3a filled<br/>today + 7 / 30 day chart"]
+  A -->|yes| F
+  A -->|"token expired"| R["3a reconnect banner<br/>data up to last sync"]
+  R -->|Reconnect| G
+  N[/"Nightly sync job"/] --> F
+  F -->|"tap a day bar"| F
+  F -->|"sync error"| FX["3a: last synced 14:02, Retry"]
+```
+
+## Screen inventory
+
+| Id  | Name     | Purpose                                              | Get there                                   | Primary action                       | Secondary actions                                  | States                                                                                                                                                                                 | Data shown                                                                                                                                                                                                                                                                                       | Phone / desktop notes                                                                 |
+| --- | -------- | ---------------------------------------------------- | ------------------------------------------- | ------------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| 3a  | Activity | How active I have been, next to my gym days          | tab Activity, banner on 1a, consent return  | Connect Fitbit (not connected) / none | range 7 / 30 days, tap a day, Reconnect, Retry, Manage (4f) | not connected, consent denied, not on test list, first sync (loading), no Fitbit data yet, filled, token expired (reconnect, data kept), sync error, offline (cached), loading | today: steps, active minutes, calories (kcal), distance (km or mi from units), each with its 7-day average; chart: steps per day for 7 or 30 days, gym days marked; selected day: the four values and the lifts logged that day (names); last synced time; not connected: what Trackr reads and what it never reads | phone: four numbers as a 2 × 2 grid, chart below; desktop: numbers in a row, wider chart |
+
+## Decided (2026-12-13)
+
+1. The chart has a metric switch (steps, active minutes, calories), steps first.
+2. "Request access" for accounts not on the test list is a mailto link to the maker in MVP, with the address also shown as text.
+
+</script></section>
+<section id="area-4" class="md"><script type="text/markdown">
+# Flows: settings, data and account (area 4) and errors (area 9)
+
+> **Status:** approved 2026-12-13. Screens: `docs/design/screens/` (ids below). Navigation model and tap counts: `README.md`.
+
+## Actors and entry points
+
+| Actor     | Arrives by                         | Lands on              |
+| --------- | ---------------------------------- | --------------------- |
+| Signed in | tab Settings, `/settings`          | 4a Settings           |
+| Signed in | Edit split in 1c, no split on 1a   | 4b Split              |
+| Signed in | Add a habit on 1a                  | 4d Habits             |
+| Signed in | Manage on 3a                       | 4f Google and Fitbit  |
+| Anyone    | a URL that does not exist          | 9a Not found          |
+
+## Rules this area follows
+
+- Preferences (units, time zone, days per week) change on 4a itself. Weights are stored in kg; switching units changes how they are shown, not the data.
+- Changing the split never changes past logs. Removing an exercise from a day keeps its history; archiving an exercise hides it from 1d but keeps its history.
+- Change password sends a reset link (Flow 2 of area 0). Google-only accounts use the same link to set a password.
+- **Disconnect Google/Fitbit** revokes the token and deletes all synced Fitbit data, after a confirm dialog.
+- **Export** downloads everything the user owns: JSON (one file) or CSV (a zip of one file per table).
+- **Delete account** deletes the account and all its data at once (backups age out in 30 days, which the dialog says), after typing the account's email. A confirmation email follows.
+- Settings needs a connection to change things; offline it is read-only with a note.
+
+## Flow 1: change the split
+
+Taps: **3 plus edits** (Settings, Split, a day).
+
+```mermaid
+flowchart TD
+  S["4a Settings"] -->|Split| SP["4b Split<br/>days in order"]
+  SP -->|"add day / add Rest / reorder / rename"| SP
+  SP -->|tap a day| SD["4c Split day<br/>exercises in order"]
+  SD -->|"+ Add"| AD("1d Add exercise")
+  AD -->|pick or create| SD
+  SD -->|"remove / reorder"| SD
+  SP -->|"delete a day"| DC("4b confirm: Delete Push? Logs are kept")
+  DC --> SP
+  SD -->|Back| SP
+  SP -->|"save error / offline"| SX["4b error: Couldn't save, Try again"]
+```
+
+## Flow 2: data and account
+
+```mermaid
+flowchart TD
+  S["4a Settings"] -->|Google and Fitbit| C["4f Google and Fitbit"]
+  C -->|Disconnect| CD("4g Disconnect dialog")
+  CD -->|Disconnect and delete data| CR[/"Revoke token, delete Fitbit data"/]
+  CR --> C2["4f Not connected"]
+  S -->|Export| E("4h Export sheet")
+  E -->|"JSON / CSV"| ED[/"File download"/]
+  S -->|Delete account| DA("4i Delete account dialog")
+  DA -->|"type email, Delete forever"| DX[/"Delete all data, confirmation email"/]
+  DX --> W["0a Welcome: account deleted"]
+  S -->|Sign out| W2["0a Welcome"]
+  S -->|Change password| RS[/"Reset email"/]
+```
+
+## Screen inventory
+
+| Id  | Name                 | Purpose                                         | Get there                                  | Primary action                  | Secondary actions                                              | States                                                                                           | Data shown                                                                                                                                                                                                                                           | Phone / desktop notes                                       |
+| --- | -------------------- | ----------------------------------------------- | ------------------------------------------ | ------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 4a  | Settings             | Everything about me and my data in one list     | tab Settings                               | (a list)                        | each row; units, time zone, days per week inline; Sign out     | filled, saving a preference, error, offline (read-only)                                          | account: email, sign-in methods (Google, password), verified yes/no; units kg/lb; time zone; days per week; rows: Split, Habits, Exercises, Google and Fitbit (status), Install app, Export, Change password, Privacy policy, Delete account, Sign out; app version | phone: grouped list; desktop: same list, max width           |
+| 4b  | Split                | Edit the rotation                                | Split on 4a; Edit split on 1c; no split on 1a | tap a day                    | add day, add Rest, rename, reorder, delete day (confirm)       | loading, empty (Add your first day), filled, saving, error                                       | days in order: name (or Rest), exercise count; next up marked; total days                                                                                                                                                                             | reorder by drag handle, Move up/down for keyboard            |
+| 4c  | Split day            | Edit one day's exercises                         | tap a day on 4b                            | + Add (1d)                      | rename day, remove exercise, reorder                           | loading, empty (no exercises), filled, saving, error                                             | day name; exercises in order: name, type icon                                                                                                                                                                                                          |                                                             |
+| 4d  | Habits               | Choose the daily habits shown on Today           | Habits on 4a; Add a habit on 1a            | + Add habit                     | rename, reorder, archive                                       | empty (suggestions: Creatine, Protein, Water, Stretch), filled, error (name empty or taken), saving | active habits in order: name, ticked days in the last 7; archived habits (collapsed)                                                                                                                                                                  | at most 10 active habits                                     |
+| 4e  | Exercises            | Manage your exercise list                        | Exercises on 4a                            | tap an exercise (1e)            | + New exercise (1e), search, show archived                    | loading, empty, filled, search no match                                                          | exercises A–Z: name, type, number of days logged, last logged date; archived (collapsed)                                                                                                                                                              |                                                             |
+| 4f  | Google and Fitbit    | See and manage the Fitbit connection             | Google and Fitbit on 4a; Manage on 3a      | Connect / Reconnect             | Disconnect (4g), Sync now                                      | not connected, connected, expired (reconnect), not on test list, sync error                      | status; connected Google account email; scopes read (steps, active minutes, calories, distance); last synced time; token expires on (date, testing mode)                                                                                              |                                                             |
+| 4g  | Disconnect dialog    | Confirm deleting synced Fitbit data              | Disconnect on 4f                           | Disconnect and delete data      | Cancel                                                         | default, working, error                                                                          | what will be deleted: number of synced days, date range; logs and PRs are kept                                                                                                                                                                         | destructive button in the danger token                        |
+| 4h  | Export sheet         | Download my data                                 | Export on 4a                               | Download                        | choose JSON or CSV                                             | default, preparing, ready, error                                                                 | format choice; what is included (profile, split, exercises, sets, habits and ticks, Fitbit days)                                                                                                                                                      | phone: sheet; desktop: dialog                                 |
+| 4i  | Delete account dialog | Confirm deleting the account forever            | Delete account on 4a                       | Delete forever (enabled when the email matches) | Cancel, Export first                         | default, email mismatch, working, error                                                          | what will be deleted (counts: sets, days logged, Fitbit days); backups age out in 30 days; email field                                                                                                                                                 | full-screen on phone                                          |
+| 9a  | Not found / error    | Get back from a bad link or a crash              | unknown URL, another user's id, server error | Go to Today                   | Try again (error)                                              | not found (404, also for ids the user does not own), server error (500), offline page            | short message; nothing about whether the thing exists for someone else                                                                                                                                                                                 | the same page for "not yours" and "not there"                 |
+
+## Decided (2026-12-13)
+
+1. Settings is read-only offline, with "Needs a connection" on its actions. It is rarely used at the gym.
+
+</script></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+  const root = document.documentElement;
+  const dark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  let n = 0;
+  const renderer = new marked.Renderer();
+  renderer.code = (code, lang) => {
+    const text = typeof code === 'object' ? code.text : code;
+    const l = typeof code === 'object' ? code.lang : lang;
+    if (l === 'mermaid') return '<div class="diagram" data-src="' + encodeURIComponent(text) + '"></div>';
+    return '<pre><code>' + text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</code></pre>';
+  };
+  for (const s of document.querySelectorAll('section.md')) {
+    const md = s.querySelector('script').textContent;
+    s.innerHTML = marked.parse(md, { renderer });
+    for (const t of s.querySelectorAll('table')) {
+      const w = document.createElement('div');
+      w.className = 'scroll' + (t.rows[0].cells.length > 6 ? ' inv' : '');
+      t.replaceWith(w); w.append(t);
+    }
+  }
+  document.getElementById('wait').remove();
+  const draw = async () => {
+    mermaid.initialize({ startOnLoad: false, theme: dark() ? 'dark' : 'neutral', securityLevel: 'strict', flowchart: { htmlLabels: true, curve: 'basis' } });
+    for (const d of document.querySelectorAll('.diagram')) {
+      try {
+        const { svg } = await mermaid.render('m' + (n++), decodeURIComponent(d.dataset.src));
+        d.innerHTML = svg;
+      } catch (e) { d.textContent = 'Diagram error: ' + e.message; }
+    }
+  };
+  draw();
+  new MutationObserver(draw).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}
+</script>
+</body></html>

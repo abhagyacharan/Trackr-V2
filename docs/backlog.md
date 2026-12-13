@@ -1,0 +1,14 @@
+# Backlog
+
+Ideas parked out of the current milestone. Date, idea, one line on why it waits. An item enters a milestone only if something of the same size leaves.
+
+- 2026-12-13 · **AI-generated splits in onboarding**: split templates do the same job in MVP; AI is about 2 days of work plus a quality spike. First in line after launch.
+- 2026-12-13 · **Sleep, resting heart rate, HRV + readiness card + recovery vs. lifting insights**: these scopes are restricted like the activity ones, so skipping them does not avoid review; they wait for time, not for review.
+- 2026-12-13 · **Google verification + CASA security assessment**: needed before more than 100 Google accounts can connect Fitbit. After MVP.
+- 2026-12-13 · **Full set-by-set sessions**: quick log covers the one job; cut to fit the 2-week budget.
+- 2026-12-13 · **XP and levels**: polish on top of streaks.
+- 2026-12-13 · **Body weight trend vs. strength**: needs its own chart and data source.
+- 2026-12-13 · **Subscriptions** (Pro tier): only after people use the free version. The `plan` field ships in MVP.
+- 2026-12-13 · **Native iOS/Android apps** (Expo, Health Connect / HealthKit on-device): only if the PWA earns them.
+- 2026-12-13 · **Rest timer**: goes with full sessions.
+- 2026-12-13 · **Landing page refresh** (the old neobrutalist site, updated for V2): needed for launch-ready, not MVP.
