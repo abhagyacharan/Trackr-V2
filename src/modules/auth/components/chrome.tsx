@@ -30,7 +30,7 @@ export function AuthTop({ back, onBack }: { back?: string; onBack?: () => void }
 
 export function AuthHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h1 className="font-display text-[44px] leading-[.95] font-black tracking-[.005em] uppercase">
+    <h1 className="font-display text-head-auth font-black tracking-[.005em] uppercase">
       {children}
     </h1>
   );
