@@ -33,7 +33,7 @@ export function Wordmark({ className }: { className?: string }) {
     >
       <i
         aria-hidden="true"
-        className="size-[22px] shrink-0 rounded-full bg-accent shadow-[inset_0_0_0_6px_rgb(0_0_0/.18)]"
+        className="size-[22px] shrink-0 rounded-full bg-accent shadow-[inset_0_0_0_6px_var(--bore)]"
       />
       Trackr
     </div>

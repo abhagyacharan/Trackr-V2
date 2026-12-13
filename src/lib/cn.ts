@@ -15,6 +15,7 @@ const twMerge = extendTailwindMerge({
         'hairline',
         'fleck',
         'scrim',
+        'bore',
         'accent',
         'accent-ink',
         'on-accent',

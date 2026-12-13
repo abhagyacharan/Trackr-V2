@@ -20,8 +20,8 @@ const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 // one plate colour per week, cycling: red, blue, yellow, green (a plate's job is its colour)
 const PLATES = ['fill-pr-fill', 'fill-act-fill', 'fill-accent', 'fill-good'];
-// The plate bore and the bar's shine: black at 18 %, as in the prototypes (no token for it).
-const SHINE = 'rgb(0 0 0 / .18)';
+// The plate bore and the bar's shine: the --bore token (black at 18 %, as in the prototypes).
+const SHINE = 'var(--bore)';
 
 /** The caption's headline: "3-week streak" or, with no streak yet, "Streak starts this week". */
 export function streakTitle(weeks: number): string {

@@ -66,10 +66,8 @@ export function WelcomeActions({
       <Alt>
         Have an account? <Link href={`/signin${q}`}>Sign in</Link>
       </Alt>
-      <p className="text-center text-xs text-muted [&_a]:font-semibold [&_a]:text-ink">
-        By continuing you agree to the <Link href="/terms">Terms</Link> and{' '}
-        <Link href="/privacy">Privacy policy</Link>.
-      </p>
+      {/* The "By continuing you agree to the Terms and Privacy policy" line returns in M4,
+          with the /terms and /privacy pages it links to (decisions 2026-12-14). */}
     </AuthFoot>
   );
 }

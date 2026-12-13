@@ -18,6 +18,7 @@
   --hairline: #36332F;
   --fleck: rgba(243, 240, 233, .05);   /* rubber-floor texture, behind content only */
   --scrim: rgba(0, 0, 0, .6);
+  --bore: rgba(0, 0, 0, .18);          /* the shadow inside a plate and the wordmark disc (both themes) */
 
   /* the four plates, one job each */
   --accent: #F4C430;      /* plate yellow: the primary action (Log set, +) */

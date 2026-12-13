@@ -50,7 +50,7 @@ export const authErrorCopy: Record<AuthErrorCode, AuthErrorCopy> = {
   // 0a: Google found a Trackr account with this address that has a password and no verified email
   ACCOUNT_NOT_LINKED: {
     message: 'This email already has a Trackr password',
-    detail: 'Sign in with your email and password.',
+    detail: 'Sign in with your email and password. Never set one? Use Forgot password on Sign in.',
   },
   // 0a "Google cancelled"
   GOOGLE_CANCELLED: {
