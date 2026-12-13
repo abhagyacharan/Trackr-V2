@@ -59,7 +59,7 @@ export function TodayView({
       </div>
 
       <div className="mb-6 hidden min-h-12 items-center lg:flex">
-        <h2 className={`${H2} text-[40px] leading-none`}>Workout</h2>
+        <h2 className={`${H2} text-head-desk leading-none`}>Workout</h2>
       </div>
       <div className="mt-5 lg:mt-0 lg:max-w-[680px]">
         <div className="grid justify-items-start gap-1 rounded-md bg-surface px-4 py-5">

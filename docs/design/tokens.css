@@ -54,6 +54,7 @@
   --text-tab: 0.6875rem;       /* 11 tab labels in the island (body) */
   --text-day-letter: 0.75rem;  /* 12 day letters beside the streak bar (body) */
   --text-chart: 0.75rem;       /* 12 chart axis and labels (body) */
+  --text-head-desk: 2.5rem;    /* 40 desktop main-column heading: WORKOUT, REST DAY (display, caps) */
 
   /* space (4/8 scale) */
   --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;

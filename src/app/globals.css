@@ -58,6 +58,7 @@
   --text-2xl--line-height: var(--leading-2xl);
   --text-3xl: var(--text-3xl);
   --text-3xl--line-height: var(--leading-3xl);
+  --text-head-desk: var(--text-head-desk);
   --text-num-row: var(--text-num-row);
   --text-num-dial: var(--text-num-dial);
   --text-num-chip: var(--text-num-chip);

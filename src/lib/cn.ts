@@ -39,6 +39,7 @@ const twMerge = extendTailwindMerge({
         'xl',
         '2xl',
         '3xl',
+        'head-desk',
         'num-row',
         'num-dial',
         'num-chip',
