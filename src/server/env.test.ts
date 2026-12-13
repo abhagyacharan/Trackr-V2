@@ -4,7 +4,14 @@ import { EnvError, features, parseEnv } from './env';
 const good = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:5434/db',
   BETTER_AUTH_SECRET: 'x'.repeat(32),
+  BETTER_AUTH_URL: 'http://localhost:3000',
+};
+
+const prod = {
+  ...good,
   BETTER_AUTH_URL: 'https://trackr.example.com',
+  RESEND_API_KEY: 're_x',
+  EMAIL_FROM: 'Trackr <no-reply@example.com>',
 };
 
 describe('parseEnv', () => {
@@ -70,5 +77,14 @@ describe('parseEnv', () => {
       features(parseEnv({ ...good, ENABLE_DEV_OUTBOX: '1', RESEND_API_KEY: 're_x' })).devOutbox,
     ).toBe(false);
     expect(() => parseEnv({ ...good, ENABLE_DEV_OUTBOX: 'yes' })).toThrow(/ENABLE_DEV_OUTBOX/);
+  });
+
+  it('on an https origin, requires Resend and EMAIL_FROM and refuses the dev outbox', () => {
+    expect(features(parseEnv(prod)).resend).toBe(true);
+    expect(() => parseEnv({ ...prod, RESEND_API_KEY: '' })).toThrow(/RESEND_API_KEY is required/);
+    expect(() => parseEnv({ ...prod, EMAIL_FROM: undefined })).toThrow(/EMAIL_FROM is required/);
+    expect(() => parseEnv({ ...prod, ENABLE_DEV_OUTBOX: '1' })).toThrow(
+      /ENABLE_DEV_OUTBOX must not be on/,
+    );
   });
 });

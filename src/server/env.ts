@@ -53,6 +53,17 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
       'GOOGLE_HEALTH_CLIENT_ID, GOOGLE_HEALTH_CLIENT_SECRET and TOKEN_ENC_KEY must be set together',
     ]);
   }
+  // A public (https) origin is production: email must really go out, and the dev outbox,
+  // which serves every reset link to anyone who asks, must never be on.
+  if (new URL(e.BETTER_AUTH_URL).protocol === 'https:') {
+    const problems: string[] = [];
+    if (e.RESEND_API_KEY == null)
+      problems.push('RESEND_API_KEY is required when BETTER_AUTH_URL is https');
+    if (e.EMAIL_FROM == null) problems.push('EMAIL_FROM is required when BETTER_AUTH_URL is https');
+    if (e.ENABLE_DEV_OUTBOX === '1')
+      problems.push('ENABLE_DEV_OUTBOX must not be on when BETTER_AUTH_URL is https');
+    if (problems.length) throw new EnvError(problems);
+  }
   return e;
 }
 
