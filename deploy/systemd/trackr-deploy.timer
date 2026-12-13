@@ -1,0 +1,10 @@
+[Unit]
+Description=Trackr: check for a new image every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

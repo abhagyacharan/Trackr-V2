@@ -1,0 +1,86 @@
+# Trackr V2 on the VM: db, one-shot migrate, app (127.0.0.1:3100), nightly backup.
+# Lives in the deploy folder on the VM next to a `.env` copied from env.example.
+#
+# Memory limits are STARTING VALUES from docs/architecture.md (app 512m, db 512m, backup 128m).
+# Set them for real from `docker stats` on the VM during M0, then edit mem_limit below.
+#
+# TRACKR_TAG (in .env) picks the image tag for all three images: `main` follows the latest build,
+# a commit SHA pins/rolls back to that build.
+name: trackr
+
+services:
+  trackr-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - trackr-db-data:/var/lib/postgresql/data
+    # No published port: only containers on this compose network reach it.
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 512m
+
+  trackr-migrate:
+    image: ghcr.io/abhagyacharan/trackr-v2-migrate:${TRACKR_TAG:-main}
+    restart: 'no'
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+    depends_on:
+      trackr-db:
+        condition: service_healthy
+    mem_limit: 256m
+
+  trackr-app:
+    image: ghcr.io/abhagyacharan/trackr-v2:${TRACKR_TAG:-main}
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - '127.0.0.1:3100:3000'
+    depends_on:
+      trackr-db:
+        condition: service_healthy
+      trackr-migrate:
+        condition: service_completed_successfully
+    # The image's own HEALTHCHECK calls /api/health; restated so it is visible here.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 512m
+
+  trackr-backup:
+    image: ghcr.io/abhagyacharan/trackr-v2-backup:${TRACKR_TAG:-main}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?set BACKUP_AGE_RECIPIENT in .env}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:?set RCLONE_REMOTE in .env}
+      RCLONE_CONFIG_OCI_TYPE: ${RCLONE_CONFIG_OCI_TYPE:-s3}
+      RCLONE_CONFIG_OCI_PROVIDER: ${RCLONE_CONFIG_OCI_PROVIDER:-Other}
+      RCLONE_CONFIG_OCI_ENDPOINT: ${RCLONE_CONFIG_OCI_ENDPOINT:-}
+      RCLONE_CONFIG_OCI_REGION: ${RCLONE_CONFIG_OCI_REGION:-}
+      RCLONE_CONFIG_OCI_ACCESS_KEY_ID: ${RCLONE_CONFIG_OCI_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_OCI_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_OCI_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_OCI_NO_CHECK_BUCKET: 'true'
+    depends_on:
+      trackr-db:
+        condition: service_healthy
+    mem_limit: 128m
+
+volumes:
+  trackr-db-data:
