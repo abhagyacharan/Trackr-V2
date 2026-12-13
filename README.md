@@ -2,7 +2,7 @@
 
 A phone-first gym tracker (installable web app): logging a lift takes seconds, and Trackr shows whether you are getting stronger, next to how active you have been (Fitbit steps, active minutes, calories and distance). Email or Google sign-in.
 
-Status: in design (system design approved 2026-12-13). Brief: `docs/brief.md`. State: `docs/STATE.md`. Architecture, data model and contracts: `docs/architecture.md`.
+Status: M0 walking skeleton built (email and Google sign-in, the Today shell, deploy, backups); not deployed yet. Brief: `docs/brief.md`. State: `docs/STATE.md`. Architecture, data model and contracts: `docs/architecture.md`.
 
 ## System
 
@@ -32,4 +32,16 @@ flowchart LR
 
 ## Development
 
-Not scaffolded yet (milestone M0). Commands and setup will be listed here and in `CLAUDE.md`.
+Needs Node 26, pnpm 12.18 and Docker.
+
+```
+pnpm install
+cp .env.example .env.local   # then fill in the required values, see below
+pnpm db:up                   # Postgres 17 on 127.0.0.1:5434 with trackr_dev and trackr_test
+pnpm db:migrate
+pnpm dev                     # http://localhost:3000
+```
+
+For local work `.env.local` needs `DATABASE_URL=postgres://trackr:trackr@127.0.0.1:5434/trackr_dev`, `TEST_DATABASE_URL=postgres://trackr:trackr@127.0.0.1:5434/trackr_test`, a `BETTER_AUTH_SECRET` of 32+ characters, `BETTER_AUTH_URL=http://localhost:3000` and `ENABLE_DEV_OUTBOX=1` (emails then appear at `/api/dev/outbox` instead of being sent). Google sign-in shows only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
+
+Checks: `pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:tokens && pnpm test`, then `pnpm test:e2e`. CI runs the same on every push, plus gitleaks; after CI passes on `main`, `image.yml` builds the arm64 images the VM pulls. Deploying and backups: `docs/runbook.md`.

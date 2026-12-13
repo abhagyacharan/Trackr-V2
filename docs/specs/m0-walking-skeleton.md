@@ -1,6 +1,6 @@
 # Spec: M0 walking skeleton
 
-> **Status:** questions answered 2026-12-14; build plan below, waiting for the go-ahead.
+> **Status:** built 2026-12-14 on `feat/m0-walking-skeleton` (wp1–wp6 done, reviewed, review fixes in). The exit criteria that need the VM, the phone and Google are in `docs/runbook.md`.
 
 ## Goal
 
