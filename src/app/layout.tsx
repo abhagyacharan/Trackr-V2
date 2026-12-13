@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import { pwaMetadata, pwaViewport } from './pwa-metadata';
 
 const bigShoulders = localFont({
   src: './fonts/bigshoulders.woff2',
@@ -20,12 +21,14 @@ export const metadata: Metadata = {
   title: 'Trackr',
   description:
     'A phone-first gym tracker: log a lift in seconds and see if you are getting stronger.',
+  ...pwaMetadata,
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   colorScheme: 'dark light',
+  ...pwaViewport,
 };
 
 // Runs before paint: dark by default, light when the system asks for it, and follows changes.

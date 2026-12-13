@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-13T16:32:26.180Z",
         "reason": "Claude: internal flow-review page generated from docs, not product UI; product fonts are chosen in /design-system"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/design/screens/index.html"
+        ],
+        "createdAt": "2026-12-13T21:06:19.839Z",
+        "reason": "orchestrator: switch buttons are --muted on --well, measured 6.1:1 dark and 5.0:1 light in DESIGN.md (AA passes); the checker cannot resolve CSS variables; review canvas, not app UI"
       }
     ]
   }
