@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Reorder: as 4b (lift 1.02 + shadow-float, others make room, base 200 ms). Remove: the row folds out (base 200 ms) with an Undo toast.
+- Rename: the title becomes a field in place.
+- Add exercise opens 1d ("Add to Push"), which returns here with the new row at the end.
+- Reduced motion: rows jump; no fold.
+
+Notes:
+- One day's exercises in order, with a type icon. Removing an exercise from the day keeps its history.
+- Add exercise is the one yellow action, fixed at the bottom in thumb reach.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4c Split day</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const rows = () => `<div class="list">${D.exercises.map((e) => `<div class="row"><span class="handle" aria-hidden="true">${I('grip')}</span><span class="lead">${A.MI(A.muscleOf(e.name))}</span><span class="grow"><span class="nm" style="display:block">${e.name}</span><span class="sub" style="display:block">${A.muscleOf(e.name) || 'No muscle group'} · ${e.kind === 'bw' ? 'bodyweight' : e.kind === 'db' ? 'per dumbbell' : 'weights'}</span></span><button class="icon-btn" aria-label="Remove ${e.name} from Push">${I('x')}</button></div>`).join('')}</div>`;
+const body = (o) => {
+  if (o.loading) return `<div class="list" aria-busy="true">${Array.from({ length: 5 }, () => `<div class="row" aria-hidden="true"><span class="sk" style="width:36px;height:36px"></span><div class="grow"><div class="sk-line" style="width:170px"></div></div></div>`).join('')}</div>`;
+  if (o.empty) return `<div class="empty dashed"><p class="t-base">Push has no exercises yet</p><p class="t-sm muted">Add the lifts you do on Push days. Today will list them in this order.</p></div>`;
+  return `${o.renaming ? `<div class="field" style="margin-bottom:var(--space-4)"><label class="lbl" for="dn">Day name</label><input class="input" id="dn" value="Push" style="outline:3px solid var(--focus);outline-offset:2px"></div>` : ''}<p class="t-sm b" style="margin:0 4px 8px">6 exercises · day 1 of 6</p>${o.err ? `<div class="form-error warn" role="alert" style="margin-bottom:var(--space-3)">${I('alert')}<div><p>Couldn't save</p><p>You're offline. Your change is still here.</p></div></div>` : ''}${rows()}`;
+};
+const page = (o) => A.settingsPage({ title: 'Push', body: body(o),
+  actions: o.saving ? `<span class="t-sm muted" role="status">Saving…</span>` : o.renaming ? `<button class="btn btn-ghost btn-sm">Done</button>` : `<button class="icon-btn" aria-label="Rename Push">${I('pencil')}</button>`,
+  foot: o.loading ? '' : o.err ? `<button class="btn btn-primary btn-pill btn-block">${I('refresh')}Try again</button>` : `<a class="btn btn-primary btn-pill btn-block" href="1d-add-exercise.html?state=split">${I('plus')}Add exercise</a>`,
+  after: o.removed ? A.toast('Removed Triceps pushdown from Push', 'Undo') : '' });
+const st = (key, label, o) => ({ key, label, phone: () => page(o).phone(), desktop: () => page(o).desktop() });
+K.mount({
+  id: '4c', name: 'Split day', kind: 'page',
+  states: [st('filled', 'Filled', {}), st('loading', 'Loading', { loading: true }), st('empty', 'Empty', { empty: true }), st('renaming', 'Renaming', { renaming: true }), st('saving', 'Saving', { saving: true }), st('error', 'Error', { err: true }), st('removed', 'Removed, Undo', { removed: true })],
+});
+</script>
+</body>
+</html>

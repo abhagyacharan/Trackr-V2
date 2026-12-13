@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- None on open: cached numbers are there at once. A refreshed number changes with NumberFlow (base 200 ms).
+- Sort: the list reorders in place (no animation; a list never moves on its own).
+- A week that met its target shows its plate; the plate slide happens on Today, not here.
+- Reduced motion: no change.
+
+Notes:
+- Order on phone: streak and the last 8 weeks (plates: met = a plate, missed = empty outline, this week = dashed plate filling),
+  this month in one line, LIFTS (the question "am I getting stronger?"), then habits this week.
+- Lift row: name; best estimated 1RM (or most reps for bodyweight) as the number; change over 4 weeks with an arrow
+  (up/flat/down said in words too, never red for down: red is PRs only); sparkline of the last 8 logged days; last PR date.
+- Lifts logged in the last 90 days, "Show all 24" below.
+- Desktop: streak and habits in the left panel, lifts on the right.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2a Progress</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .lift { display: grid; grid-template-columns: minmax(0, 1fr) 72px 76px; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-2) 14px; background: var(--surface); border: 0; width: 100%; text-align: left; color: var(--ink); text-decoration: none; }
+  .lift .nm { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+  .lift .sub { font-size: var(--text-sm); color: var(--muted); margin-top: 3px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .lift .sub .ico { width: 16px; height: 16px; }
+  .seg button { min-width: 0; }
+  .lift .sub .up { color: var(--ink); font-weight: 700; display: inline-flex; gap: 2px; align-items: center; }
+  .lift .v { text-align: right; min-width: 64px; }
+  .lift .v .num { font-size: 28px; line-height: 1; white-space: nowrap; }
+  .lift .v small { display: block; font-size: var(--text-xs); color: var(--muted); margin-top: 2px; }
+  .month { display: flex; gap: var(--space-4); align-items: baseline; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 2px solid var(--background); font-size: var(--text-sm); color: var(--muted); }
+  .month b { font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--ink); margin-right: 4px; }
+  .month .pr b { color: var(--pr); }
+  .hab { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); min-height: 52px; padding: 0 14px; background: var(--surface); }
+  .hab .wk { display: flex; gap: 4px; }
+  .hab .wk i { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--hairline); }
+  .hab .wk i.on { background: var(--good); box-shadow: none; }
+  .hab .wk i.now { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .hab .n { font-size: var(--text-sm); font-weight: 700; min-width: 44px; text-align: right; }
+  .hab .lbl { font-weight: 600; font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel .weeks-card { background: var(--well); }
+  [data-theme="light"] .panel .weeks-card, [data-theme="light"] .panel .hab { background: var(--surface); }
+  .panel .hab { background: var(--well); }
+  .panel .list { background: var(--surface); }
+  [data-theme="light"] .panel .list { background: var(--well); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_charts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const LIFTS = [
+  ['Bench press', 73, 'kg', '+5 kg', 'up', 'PR 7 Dec', [64, 65, 67, 66, 68, 70, 70, 73]],
+  ['Deadlift', 136, 'kg', '+7.5 kg', 'up', 'PR 10 Dec', [120, 122, 125, 126, 128, 131, 133, 136]],
+  ['Back squat', 106, 'kg', '+2.5 kg', 'up', 'PR 27 Nov', [98, 100, 101, 103, 104, 106, 105, 106]],
+  ['Incline dumbbell press', 24, 'kg each', '+2 kg', 'up', 'PR today', [20, 20, 21, 21, 22, 22, 22, 24]],
+  ['Pull-ups', 12, 'reps', '+2 reps', 'up', 'PR 7 Dec', [8, 9, 9, 10, 10, 11, 11, 12]],
+  ['Overhead press', 44, 'kg', 'same', 'flat', 'PR 16 Nov', [42, 43, 44, 44, 43, 44, 44, 44]],
+  ['Barbell row', 79, 'kg', '−2.5 kg', 'down', 'PR 18 Nov', [78, 80, 81, 81, 82, 80, 81, 79]],
+];
+const lift = ([n, v, u, ch, dir, pr, sp]) => `<a class="lift" href="2b-lift.html"><div><div class="nm">${n}</div><div class="sub"><span class="${dir === 'up' ? 'up' : ''}">${I(dir === 'up' ? 'trend' : dir === 'down' ? 'down1' : 'flat')}${ch}</span><span>· ${pr}</span></div></div>${CH.spark(sp)}<div class="v"><span class="num">${v}</span><small>${u === 'reps' ? 'most reps' : `${u} e1RM`}</small></div></a>`;
+const habitsWeek = (max = 6) => {
+  const ticks = [[1, 1, 0, 1, 1, 1, 1], [1, 0, 0, 1, 0, 1, 0], [1, 1, 1, 1, 1, 0, 1], [0, 0, 1, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 1, 1, 0]];
+  return `<div class="list">${D.habits.slice(0, max).map((h, i) => { const n = ticks[i].reduce((a, b) => a + b); return `<div class="hab"><span class="lbl">${h.name}</span><span class="wk" aria-hidden="true">${ticks[i].map((t, d) => `<i class="${t ? 'on' : ''}${d === 6 ? ' now' : ''}"></i>`).join('')}</span><span class="n">${n} of 7</span></div>`; }).join('')}</div>${max < D.habits.length ? `<a class="btn btn-link" href="4d-habits.html" style="margin-top:4px">Show all ${D.habits.length}</a>` : ''}`;
+};
+const streakCard = (empty) => `<div class="barwrap weeks-card">
+  <div class="cap" style="margin:0"><b>${empty ? 'No streak yet' : '3-week streak'}</b><span>${empty ? '0' : '3'} of 4 this week</span></div>
+  ${empty ? `<p class="t-sm muted" style="margin-top:6px">Reach 4 gym days in a week and the first plate goes on the bar.</p>` : A.weeksStrip()}
+  <div class="month"><span><b>${empty ? 0 : 11}</b>gym days</span><span class="pr"><b>${empty ? 0 : 6}</b>PRs in December</span></div></div>`;
+const sortSeg = () => `<div class="seg" role="radiogroup" aria-label="Sort lifts"><button role="radio" aria-checked="true">Recent</button><button role="radio" aria-checked="false">PRs</button><button role="radio" aria-checked="false">A–Z</button></div>`;
+const note = `<p class="t-xs muted" style="margin:-4px 4px 8px">Best estimated 1-rep max · change over 4 weeks</p>`;
+const liftsBlock = (o = {}) => `<div class="sec-h" style="align-items:center"><h2>Lifts</h2>${sortSeg()}</div>${note}
+  <div class="list">${LIFTS.map(lift).join('')}</div><a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="#">Show all 24</a>`;
+const skel = (n) => `<div class="list" aria-busy="true" aria-label="Loading lifts">${Array.from({ length: n }, () => `<div class="lift" aria-hidden="true"><div><div class="sk-line" style="width:150px"></div><div class="sk-line" style="width:180px;height:11px;margin-top:8px"></div></div><div class="sk" style="width:72px;height:28px"></div><div class="sk" style="width:48px;height:28px"></div></div>`).join('')}</div>`;
+const title = (meta = 'December') => `<div class="ptitle"><h1>Progress</h1><span class="meta">${meta}</span></div>`;
+const phone = (o) => {
+  if (o.loading) return A.phoneTab({ active: 'Progress', body: `${title('')}<div class="sk-block" style="height:150px;margin-top:16px"></div><div class="sec-h"><div class="sk" style="width:70px;height:20px"></div></div>${skel(5)}` });
+  if (o.error) return A.phoneTab({ active: 'Progress', body: `${title('')}<div style="margin-top:16px">${A.errorCard('Progress')}</div>` });
+  if (o.empty) return A.phoneTab({ active: 'Progress', body: `${title()}<div style="margin-top:16px">${streakCard(true)}</div><div class="sec-h"><h2>Lifts</h2></div><div class="empty dashed"><p class="t-base">Log your first lift</p><p class="t-sm muted">Each lift gets a chart here after two days of logs: best set per day, PRs marked.</p><a class="btn btn-primary btn-sm" href="1a-today.html">Go to Today</a></div>` });
+  return A.phoneTab({ active: 'Progress', off: o.off, body: `${title()}<div style="margin-top:16px">${streakCard()}</div>${liftsBlock()}<div class="sec-h"><h2>Habits this week</h2></div>${habitsWeek()}` });
+};
+const desk = (o) => {
+  const panelTitle = `<h1 class="pt">Progress</h1><p class="date" style="margin-top:6px">December 2026</p>`;
+  if (o.loading) return A.desk({ active: 'Progress', panel: `${panelTitle}<div class="sk-block" style="height:150px;margin-top:22px"></div>`, main: `<div class="main-head"><div class="sk" style="width:140px;height:40px"></div></div><div class="col">${skel(6)}</div>` });
+  if (o.error) return A.desk({ active: 'Progress', panel: panelTitle, main: `<div class="col" style="margin-top:88px">${A.errorCard('Progress')}</div>` });
+  const panel = `${panelTitle}<div style="margin-top:22px">${streakCard(o.empty)}</div>${o.empty ? '' : `<div class="sec-h"><h2>Habits this week</h2></div>${habitsWeek(3)}`}`;
+  const main = o.empty
+    ? `<div class="main-head"><h2>Lifts</h2></div><div class="col"><div class="empty dashed"><p class="t-base">Log your first lift</p><p class="t-sm muted">Each lift gets a chart here after two days of logs: best set per day, PRs marked.</p><a class="btn btn-primary btn-sm" href="1a-today.html">Go to Today</a></div></div>`
+    : `<div class="main-head"><h2>Lifts</h2>${sortSeg()}</div><div class="col">${note}<div class="list">${LIFTS.map(lift).join('')}</div><a class="btn btn-ghost" style="margin-top:var(--space-2)" href="#">Show all 24</a></div>`;
+  return A.desk({ active: 'Progress', panel, main, off: o.off });
+};
+const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
+K.mount({
+  id: '2a', name: 'Progress', kind: 'page',
+  states: [both('filled', 'Filled', {}), both('loading', 'Loading', { loading: true }), both('empty', 'Empty', { empty: true }), both('offline', 'Offline', { off: 0 }), both('error', 'Error', { error: true })],
+});
+</script>
+</body>
+</html>

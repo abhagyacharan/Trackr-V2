@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Tapping a template goes straight to 0k with it filled in (page change, step bar fills, base 200 ms).
+- Loading: static skeleton cards in the same layout.
+
+Notes:
+- Step 3 of 4. The suggested template comes first, chosen from days per week (2–3 Full body, 4 Upper/Lower, 5–6 PPL) and marked "Suggested for 4 days".
+- Each card: name, days in the rotation (Rest included), a preview of exercises. Tapping it is the primary action.
+- Start empty goes to 0k empty.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0j Pick a split</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const T = [
+  ['Upper / Lower', 'Upper, Lower, Rest', 'Bench press, Barbell row, Overhead press, Back squat, Romanian deadlift +5', 'Suggested for 4 days a week'],
+  ['Push / Pull / Legs', 'Push, Pull, Legs, Rest', 'Bench press, Overhead press, Pull-ups, Barbell row, Back squat +10'],
+  ['Full body', 'A, B, Rest', 'Back squat, Bench press, Barbell row, Deadlift, Overhead press +3'],
+  ['Bro split', 'Chest, Back, Shoulders, Arms, Legs, Rest', 'Bench press, Lat pulldown, Overhead press, Dumbbell curl +14'],
+];
+const card = ([n, days, ex, tag]) => `<button class="choice" style="align-items:flex-start;padding:var(--space-4)"><span class="grow">${tag ? `<span class="tag" style="display:block;margin-bottom:4px">${tag}</span>` : ''}<span class="nm" style="display:block;font-size:var(--text-lg)">${n}</span><span class="sub" style="display:block;color:var(--ink);font-weight:600;margin-top:4px">${days.split(', ').length} days · ${days}</span><span class="sub" style="display:block">${ex}</span></span><span style="color:var(--muted);margin-top:2px">${I('right')}</span></button>`;
+const skel = () => Array.from({ length: 4 }, () => `<div class="sk-block" style="height:112px;padding:16px" aria-hidden="true"><div class="sk-line" style="width:150px;height:20px"></div><div class="sk-line" style="width:210px;margin-top:12px"></div><div class="sk-line" style="width:250px;margin-top:8px"></div></div>`).join('');
+const page = (o) => `${AU.onbTop(3)}
+  <h1>Pick a split</h1>
+  <p class="lede">A starting point. You'll rename, add and remove anything on the next step.</p>
+  <div class="choices" style="margin-top:24px"${o.loading ? ' aria-busy="true"' : ''}>${o.loading ? skel() : T.map(card).join('')}</div>
+  <div class="foot" style="padding-top:var(--space-4)"><button class="btn btn-ghost btn-block">Start empty</button></div>`;
+K.mount({
+  id: '0j', name: 'Pick a split', kind: 'auth',
+  states: [
+    { key: 'filled', label: 'Suggested first', content: () => page({}) },
+    { key: 'loading', label: 'Loading', content: () => page({ loading: true }) },
+  ],
+});
+</script>
+</body>
+</html>

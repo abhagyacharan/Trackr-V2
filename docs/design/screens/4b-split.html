@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Reorder by drag handle: the row lifts (scale 1.02 + shadow-float) and the others make room (base 200 ms ease-out).
+  Keyboard: the row menu's Move up / Move down does the same.
+- Saving: each change saves on its own; the header shows "Saving" then "Saved" in place (fast 120 ms fade).
+- Delete confirm: phone sheet slides up (base 200 ms); desktop dialog fades in (fast 120 ms). The row folds out after.
+- Reduced motion: rows jump to their new place; no fades.
+
+Notes:
+- The rotation in order: number, name (or Rest), exercise count; "Next up" marked. Tapping a day opens 4c.
+- Row menu (⋯): Rename, Move up, Move down, Delete. Deleting a day keeps all its logs.
+- Add day and Add rest sit at the bottom in thumb reach; Add day is the yellow primary.
+- Changing the split never changes past logs or which day is next (next up stays the day after the last one trained).
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4b Split</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const rows = (o) => `<div class="list">${D.split.map((d, i) => `<div class="row"${o.dragging && i === 4 ? ' style="transform:scale(1.02);box-shadow:var(--shadow-float);position:relative;z-index:2;border-radius:var(--radius-md)"' : ''}><span class="handle" aria-hidden="true">${I('grip')}</span>${d.rest ? `<span class="lead">${I('moon')}</span><span class="grow"><span class="nm" style="display:block">Rest</span><span class="sub" style="display:block">Day ${i + 1}</span></span>` : `<a class="grow" href="4c-split-day.html" style="display:flex;gap:var(--space-3);align-items:center;align-self:stretch;min-height:56px;text-decoration:none;color:inherit"><span class="lead num">${i + 1}</span><span><span class="nm" style="display:block">${d.name}${i === 0 ? '<span class="chip chip-xs">Next up</span>' : ''}</span><span class="sub" style="display:block">${d.n} exercises</span></span></a>`}<button class="icon-btn" aria-label="Options for ${d.name}">${I('more')}</button></div>`).join('')}</div>`;
+const saveNote = (o) => (o.saving ? `<span class="t-sm muted" role="status">Saving…</span>` : '');
+const foot = (o) => (o.empty ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)"><button class="btn btn-secondary">${I('moon')}Add rest</button><button class="btn btn-primary">${I('plus')}Add day</button></div>`);
+const body = (o) => {
+  if (o.loading) return `<div class="list" aria-busy="true">${Array.from({ length: 6 }, () => `<div class="row" aria-hidden="true"><span class="sk" style="width:36px;height:36px"></span><div class="grow"><div class="sk-line" style="width:110px"></div><div class="sk-line" style="width:80px;height:11px;margin-top:8px"></div></div></div>`).join('')}</div>`;
+  if (o.empty) return `<div class="empty dashed"><p class="t-base">No days yet</p><p class="t-sm muted">Add the days you train, in order: Push, Pull, Legs. Put a Rest wherever you take one.</p><button class="btn btn-primary btn-sm">${I('plus')}Add your first day</button></div>`;
+  return `<p class="t-sm b" style="margin:0 4px 8px">6 days in the rotation · next up: Push</p>${o.err ? `<div class="form-error warn" role="alert" style="margin-bottom:var(--space-3)">${I('alert')}<div><p>Couldn't save the new order</p><p>You're offline. <button class="btn btn-link" style="min-height:0;padding:0;font-size:inherit">Try again</button></p></div></div>` : ''}${rows(o)}`;
+};
+const page = (o) => A.settingsPage({ title: 'Split', body: body(o), foot: foot(o), actions: saveNote(o), off: o.off, after: o.after || '' });
+const confirm = (v) => v === 'desktop'
+  ? `<div class="scrim"></div><section class="dialog" role="alertdialog" aria-label="Delete Pull"><h2 class="t-lg">Delete Pull?</h2><p class="t-sm muted" style="margin-top:6px">It leaves the rotation. Every set you logged on Pull days is kept in Progress.</p><div style="display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-6)"><button class="btn btn-ghost">Cancel</button><button class="btn btn-danger">${I('trash')}Delete day</button></div></section>`
+  : `<div class="scrim"></div><section class="sheet" role="alertdialog" aria-label="Delete Pull"><div class="grab"></div><h2 class="t-lg">Delete Pull?</h2><p class="t-sm muted" style="margin-top:6px">It leaves the rotation. Every set you logged on Pull days is kept in Progress.</p><button class="btn btn-danger btn-pill btn-block" style="margin-top:var(--space-6)">${I('trash')}Delete day</button><button class="btn btn-ghost btn-block" style="margin-top:var(--space-2)">Cancel</button></section>`;
+const st = (key, label, o) => ({ key, label, phone: () => page({ ...o, after: o.confirm ? confirm('phone') : '' }).phone(), desktop: () => page({ ...o, after: o.confirm ? confirm('desktop') : '' }).desktop() });
+K.mount({
+  id: '4b', name: 'Split', kind: 'page',
+  states: [st('filled', 'Filled', {}), st('loading', 'Loading', { loading: true }), st('empty', 'Empty', { empty: true }), st('dragging', 'Reordering', { dragging: true }), st('saving', 'Saving', { saving: true }), st('error', 'Error', { err: true }), st('confirm', 'Delete confirm', { confirm: true })],
+});
+</script>
+</body>
+</html>

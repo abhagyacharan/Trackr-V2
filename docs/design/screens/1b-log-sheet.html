@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Open: the sheet slides up from the bottom, slow 320 ms ease-out the first time, base 200 ms after; the scrim fades in with it.
+- ± and typing: the dial number changes with NumberFlow (fast 120 ms). Buttons press to scale .98 (fast).
+- Log set: the new set chip appears at the end of Today's sets (base 200 ms, fade + 6 px rise). If it is a PR, the chip turns red
+  with one scale 1 → 1.06 → 1 (fast 120 ms) and a haptic on Android; the chip also says PR in words. Nothing else moves.
+- Delete: swipe a chip left or tap it → Delete; the chip folds out (base 200 ms) and the Undo toast appears above the sheet.
+- Close (Done, swipe down, Esc, Back): the sheet slides down (base 200 ms). The row on Today changes with NumberFlow.
+- Reduced motion: no slide, no scale; the chip appears red in place.
+
+Notes:
+- Nothing else on the sheet: weight, reps, today's sets, Log set. No "to beat" line, no PR sentence, no last session.
+- The exercise name links to 2b Lift. The date chip opens a date picker (today or earlier, never later).
+- Fills from today's last set if there is one, otherwise last session's best set. Step 2.5 kg; tap the number to type.
+- Dials are inputs (numeric keypad on phone). Enter logs on desktop; Esc closes.
+- Sync states sit on the chip: hairline outline + cloud-off icon = waiting to sync; amber outline + warning icon = failed (tap for Retry or Delete).
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1b Log sheet</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, fmt, toast } = A;
+const S = (w, r, f = '') => ({ w, r, f });
+const chip = (s, kind) => {
+  const t = kind === 'bw' ? (s.w ? `+${fmt(s.w)} × ${s.r}` : `${s.r} reps`) : `${fmt(s.w)} × ${s.r}`;
+  const cls = { pr: 'pr pr-pop set-new', pending: 'pending', failed: 'failed', editing: 'editing', new: 'set-new' }[s.f] || '';
+  const ico = s.f === 'pending' ? I('cloudoff') : s.f === 'failed' ? I('alert') : '';
+  const sr = s.f === 'pr' ? ', PR' : s.f === 'pending' ? ', waiting to sync' : s.f === 'failed' ? ', could not sync' : '';
+  return `<button class="set ${cls}" aria-label="${t}${sr}">${t}${ico}${s.f === 'pr' ? '<span class="pr-tag" aria-hidden="true">PR</span>' : ''}</button>`;
+};
+const sheet = (o, v) => {
+  const bw = o.kind === 'bw';
+  const d1 = bw ? ['Reps', o.r, 'Fewer reps', 'More reps', 'numeric'] : [`Weight · ${o.unit}`, o.w, 'Less weight', 'More weight', 'decimal'];
+  const d2 = bw ? ['Added · kg', o.w, 'Less added weight', 'More added weight', 'decimal'] : ['Reps', o.r, 'Fewer reps', 'More reps', 'numeric'];
+  const dial = ([l, val, minus, plus, mode], err) => `<div${err ? ' class="is-error"' : ''}><label class="dl" for="d-${l}">${l}</label><input class="val" id="d-${l}" inputmode="${mode}" ${o.first ? `placeholder="0" value=""` : `value="${val === '' ? '' : fmt(val)}"`} ${err ? 'aria-invalid="true" aria-describedby="err"' : ''}><div class="pm"><button aria-label="${minus}">${I('minus')}</button><button aria-label="${plus}">${I('plus')}</button></div></div>`;
+  const sets = o.sets.length
+    ? `<div class="setrow">${o.sets.map((s) => chip(s, o.kind)).join('')}</div>`
+    : `<p class="t-sm muted">No sets yet.</p>`;
+  const lab = o.lab || (o.date ? `Sets on ${o.date}` : "Today's sets");
+  const btn = o.editing
+    ? `<div style="display:grid;grid-template-columns:auto 1fr;gap:var(--space-2);margin-top:22px"><button class="btn btn-danger btn-pill" style="padding:0 var(--space-5)">${I('trash')}Delete</button><button class="btn btn-primary btn-pill">Save set</button></div>`
+    : `<button class="btn btn-primary btn-pill btn-block${o.busy ? ' is-busy' : ''}" style="margin-top:22px"${o.first ? ' disabled' : ''}${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Logging ${A.dots()}` : 'Log set'}</button>`;
+  return `<div class="sh-head"><div class="grow"><h2><a class="nm-link" href="2b-lift.html">${o.name}${I('right')}</a></h2><p><button class="chip chip-tap${o.date ? ' chip-out' : ''}" aria-label="Date: ${o.date || 'today'}. Change">${o.date || 'Today'} ${I('down')}</button>${o.first ? '<span class="chip chip-out">First log</span>' : ''}</p></div><button class="btn btn-ghost">${o.editing ? 'Cancel' : 'Done'}</button></div>
+    <div class="dial" style="margin:16px 0 ${o.err ? 8 : 18}px">${dial(d1, o.err === 1)}${dial(d2, o.err === 2)}</div>
+    ${o.err ? `<p class="sheet-err" id="err" style="margin:0 0 14px">${I('info')}${o.errText}</p>` : ''}
+    <p class="lab">${lab}</p>${sets}
+    ${o.failed ? `<div class="form-error warn" style="margin-top:14px">${I('alert')}<div style="flex:1"><p>Couldn't sync 20 × 6</p><p>It's still saved on this phone.</p><div style="display:flex;gap:var(--space-2);margin-top:var(--space-2)"><button class="btn btn-secondary btn-sm">${I('refresh')}Retry</button><button class="btn btn-ghost btn-sm">Delete set</button></div></div></div>` : ''}
+    ${btn}${v === 'desktop' ? `<p class="kbd-hint">${o.editing ? 'Enter saves' : 'Enter logs a set'} · Esc closes</p>` : ''}`;
+};
+const IDP = { name: 'Incline dumbbell press', unit: 'kg each', kind: 'db' };
+const base3 = [S(7.5, 12), S(15, 10), S(17.5, 8)];
+const st = (key, label, o, extra = {}) => ({ key, label, content: (v) => sheet({ ...IDP, w: 20, r: 6, sets: [], ...o }, v), ...extra });
+K.mount({
+  id: '1b', name: 'Log sheet', kind: 'sheet', label: 'Log Incline dumbbell press',
+  backdrop: { phone: () => A.todayPhone({ trained: true }), desktop: () => A.todayDesk({ trained: true }) },
+  states: [
+    st('last', 'From last time', { w: 17.5, r: 8 }),
+    st('today', "From today's set", { w: 17.5, r: 8, sets: base3 }),
+    st('pr', 'PR', { w: 20, r: 6, sets: [...base3, S(20, 6, 'pr')] }),
+    st('first', 'First log', { name: 'Triceps pushdown', unit: 'kg', kind: 'm', first: true }),
+    st('error', 'Error', { w: 20, r: 0, sets: base3, err: 2, errText: 'Reps must be 1 or more.' }),
+    st('saving', 'Saving', { w: 20, r: 6, sets: base3, busy: true }),
+    st('offline', 'Saved offline', { w: 20, r: 6, sets: [...base3, S(20, 6, 'pending')], lab: "Today's sets · 1 waiting to sync" }),
+    st('failed', 'Sync failed', { w: 20, r: 6, sets: [...base3, S(20, 6, 'failed')], failed: true }),
+    st('editing', 'Editing a set', { w: 15, r: 10, sets: [S(7.5, 12), S(15, 10, 'editing'), S(17.5, 8), S(20, 6, 'pr')], editing: true, lab: 'Editing 15 × 10' }),
+    st('deleted', 'Deleted, Undo', { w: 20, r: 6, sets: [S(7.5, 12), S(17.5, 8), S(20, 6, 'pr')] }, { after: () => A.toast('Set deleted · 15 × 10', 'Undo', '', 'top') }),
+    st('date', 'Earlier date', { w: 60, r: 5, sets: [], date: 'Sat 12 Dec', name: 'Bench press', unit: 'kg', kind: 'bb' }),
+    st('bw', 'Bodyweight', { name: 'Push-ups', unit: 'reps + added kg', kind: 'bw', w: 0, r: 25, sets: [S(0, 22), S(0, 25)] }),
+  ],
+});
+</script>
+</body>
+</html>

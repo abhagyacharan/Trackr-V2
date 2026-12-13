@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: sheet slides up over 4a (base 200 ms). Desktop: dialog fades in (fast 120 ms).
+- Preparing: the button shows "Preparing" with static dots; when ready the file downloads and the sheet shows the file name.
+- Reduced motion: no slide or fade.
+
+Notes:
+- Everything the user owns, as JSON (one file) or CSV (a zip, one file per table). Google tokens are never exported.
+- Format is a choice (radio), Download is the primary.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4h Export sheet</title>
+<link rel="stylesheet" href="_base.css">
+<style> .inc { display: grid; gap: 6px; margin-top: var(--space-2); font-size: var(--text-sm); } .inc li { display: flex; gap: var(--space-2); align-items: center; } .inc .ico { width: 16px; height: 16px; color: var(--good); } </style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const choice = (n, s, on) => `<button class="choice" role="radio" aria-checked="${on}" style="background:var(--well)"><span class="radio"></span><span class="grow"><span class="nm">${n}</span><span class="sub" style="display:block">${s}</span></span></button>`;
+const body = (o) => `<div class="sh-head"><div class="grow"><h2>Export your data</h2><p>Everything you've put into Trackr, as a file.</p></div><button class="btn btn-ghost">Close</button></div>
+  <div class="choices" role="radiogroup" aria-label="Format" style="margin-top:var(--space-4)">${choice('JSON', 'One file. Best for moving to another app.', true)}${choice('CSV', 'A zip, one spreadsheet per table.', false)}</div>
+  <p class="lab" style="margin-top:var(--space-5)">Included</p>
+  <ul class="inc">${['Profile and preferences', 'Split and its days', '24 exercises', '1,284 sets', '6 habits and their ticks', '64 Fitbit days'].map((t) => `<li>${I('check')}${t}</li>`).join('')}</ul>
+  ${o.ready ? `<div class="form-error" role="status" style="margin-top:var(--space-4)"><span class="c-good">${I('ok')}</span><div><p>trackr-export-2026-12-13.json</p><p>412 KB · saved to your downloads</p></div></div>` : ''}
+  ${o.err ? `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Couldn't prepare the file</p><p>Check your connection and try again.</p></div></div>` : ''}
+  <button class="btn btn-primary btn-pill btn-block${o.busy ? ' is-busy' : ''}" style="margin-top:var(--space-5)"${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Preparing ${A.dots()}` : o.ready ? `${I('download')}Download again` : o.err ? 'Try again' : `${I('download')}Download`}</button>`;
+K.mount({
+  id: '4h', name: 'Export sheet', kind: 'sheet', label: 'Export your data',
+  backdrop: { phone: () => A.back('4a-settings.html', 'filled', 'phone'), desktop: () => A.back('4a-settings.html', 'filled', 'desktop') },
+  states: [
+    { key: 'default', label: 'Default', content: () => body({}) },
+    { key: 'preparing', label: 'Preparing', content: () => body({ busy: true }) },
+    { key: 'ready', label: 'Ready', content: () => body({ ready: true }) },
+    { key: 'error', label: 'Error', content: () => body({ err: true }) },
+  ],
+});
+</script>
+</body>
+</html>

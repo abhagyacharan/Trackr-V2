@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Habit tick: the ring fills green with a check, fast 120 ms ease-out. No bounce.
+- Returning from 1b: the row's number changes with NumberFlow (base 200 ms); a new PR disc scales 1 → 1.06 → 1 once (fast 120 ms).
+- First set of the day: this week's plate fills one step (base 200 ms ease-out) and the day dot turns on.
+- A week meets its target: a new plate slides onto the bar from the right (base 200 ms ease-out).
+- Change day: the header text swaps in place (no slide). The list, the headings and the island never move.
+- Banners appear in place with no entrance. Skeleton is static (nothing loops).
+- Reduced motion: every duration is 0, changes happen in place.
+
+Notes:
+- One banner at a time, in this order: Fitbit reconnect, verify email, install hint.
+- "Trained today" locks the day: Change is replaced by a chip, since Today keeps the day you trained.
+- Rows are buttons (open 1b). Habits are checkboxes. The + opens 1d.
+- Worst case: long day name wraps; long exercise names wrap; big numbers stay on one line.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1a Today</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { todayPhone: tp, todayDesk: td, D } = A;
+const worst = {
+  day: 'Shoulders and arms', pos: 'Day 7 of 12', trained: true,
+  exercises: [
+    { name: 'Single-arm cable rear delt fly (kneeling, rope)', kind: 'm', last: { w: 12.5, r: 15, when: 'Wed 9 Dec' }, today: { sets: 11, w: 142.5, r: 12, pr: true } },
+    { name: 'Weighted pull-ups', kind: 'bw', last: { w: 27.5, r: 3, when: 'Mon 30 Nov' }, today: { sets: 5, w: 32.5, r: 3 } },
+    { name: 'Z', kind: 'm', last: null },
+  ],
+  habits: [{ name: 'Magnesium glycinate 400 mg before bed', done: true }, { name: 'Protein 180 g', done: false }, { name: 'Walk the dog twice', done: false }, { name: 'Ice bath', done: true }, ...D.habits],
+};
+const both = (key, label, o) => ({ key, label, phone: () => tp(o), desktop: () => td(o) });
+K.mount({
+  id: '1a', name: 'Today', kind: 'page',
+  states: [
+    both('filled', 'Filled', {}),
+    both('trained', 'Trained today', { trained: true }),
+    both('loading', 'Loading', { loading: true }),
+    both('rest', 'Rest day', { day: 'Rest', pos: 'Day 4 of 6', rest: true }),
+    both('nosplit', 'No split', { nosplit: true }),
+    both('noex', 'No exercises', { exercises: [] }),
+    both('nohabits', 'No habits', { habits: [] }),
+    both('offline', 'Offline', { trained: true, off: 3 }),
+    both('error', 'Error', { error: true }),
+    both('verify', 'Verify email', { banner: 'verify' }),
+    both('fitbit', 'Fitbit reconnect', { banner: 'fitbit' }),
+    both('install', 'Install hint', { banner: 'install' }),
+    both('worst', 'Worst case', worst),
+  ],
+});
+</script>
+</body>
+</html>

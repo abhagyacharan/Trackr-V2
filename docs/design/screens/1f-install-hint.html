@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- The sheet slides up over Today (base 200 ms ease-out), once, after onboarding. Not now / Got it slide it down.
+- Reduced motion: no slide.
+
+Notes:
+- Phone only. Never shown when already installed (display-mode: standalone) or on desktop.
+- Android: Install triggers the browser's own install prompt (beforeinstallprompt).
+- iPhone Safari: three steps; the icons match Safari's own Share and Add to Home Screen icons (Lucide stand-ins here).
+- Other browsers on iPhone cannot install: copy the link to open it in Safari.
+- Also reachable from Settings → Install app.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1f Install hint</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const head = (t, s) => `<div class="sh-head"><div class="grow"><h2>${t}</h2><p>${s}</p></div></div>`;
+const btns = (p, s = 'Not now') => `<div style="display:grid;gap:var(--space-2);margin-top:24px"><button class="btn btn-primary btn-pill">${p}</button><button class="btn btn-ghost">${s}</button></div>`;
+K.mount({
+  id: '1f', name: 'Install hint', kind: 'sheet', views: ['phone'], label: 'Install Trackr',
+  backdrop: { phone: () => A.todayPhone() },
+  states: [
+    { key: 'android', label: 'Android', content: () => `${head('Put Trackr on your home screen', 'It opens like an app, starts faster and works when the gym has no signal.')}${btns('Install')}` },
+    { key: 'iphone', label: 'iPhone Safari', content: () => `${head('Put Trackr on your home screen', 'It opens like an app and works when the gym has no signal.')}
+      <ol class="step-list" style="margin-top:20px"><li><span>Tap <span class="inline-ico">${I('share')}</span> Share in Safari's toolbar</span></li><li><span>Choose <span class="inline-ico">${I('addhome')}</span> Add to Home Screen</span></li><li><span>Tap Add</span></li></ol>${btns('Got it')}` },
+    { key: 'other', label: 'Other browser', content: () => `${head('Open Trackr in Safari to install it', 'On iPhone only Safari can add Trackr to the home screen. Copy the link, then paste it into Safari.')}
+      <div style="display:grid;gap:var(--space-2);margin-top:24px"><button class="btn btn-secondary btn-pill">${I('copy')}Copy link</button><button class="btn btn-ghost">Not now</button></div>` },
+    { key: 'copied', label: 'Link copied', content: () => `${head('Open Trackr in Safari to install it', 'On iPhone only Safari can add Trackr to the home screen. Copy the link, then paste it into Safari.')}
+      <div style="display:grid;gap:var(--space-2);margin-top:24px"><button class="btn btn-secondary btn-pill"><span class="c-good">${I('check')}</span>Link copied</button><button class="btn btn-ghost">Done</button></div>` },
+  ],
+});
+</script>
+</body>
+</html>

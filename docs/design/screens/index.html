@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!-- The canvas: every screen in the inventory as a live frame, in id order, grouped by area, with each area's flow
+     under its heading. Phone frames at real size (390 × 844); desktop frames at half size (1440 × 900 shown at 720 × 450).
+     Each frame has a state picker; the theme and view switches apply to every frame. Click a label to open the screen
+     on its own with its notes (motion, decisions). Serve docs/design over http so the state pickers can read each screen. -->
+<html lang="en-GB" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackr · screens</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--text-sm); line-height: var(--leading-sm); }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); padding: var(--space-3) var(--space-6); background: var(--surface); }
+  header h1 { font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; text-transform: uppercase; }
+  header p { color: var(--muted); }
+  .sw { display: flex; gap: 2px; padding: 3px; border-radius: var(--radius-full); background: var(--well); }
+  .sw button { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-full); background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+  .sw button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+  .sp { flex: 1; }
+  nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  nav a { color: var(--ink); font-weight: 700; text-decoration: none; padding: 8px 0; }
+  nav a:hover { text-decoration: underline; }
+  main { padding: var(--space-6); }
+  section.area { margin-bottom: 72px; }
+  section.area > h2 { font-family: var(--font-display); font-weight: 900; font-size: var(--text-2xl); line-height: var(--leading-2xl); text-transform: uppercase; }
+  .flow { max-width: 920px; margin: var(--space-2) 0 var(--space-6); color: var(--muted); font-size: var(--text-base); line-height: var(--leading-base); }
+  .flow b { color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-6); align-items: flex-start; }
+  .fr { display: flex; flex-direction: column; gap: var(--space-2); }
+  .fr .lab { display: flex; align-items: center; gap: var(--space-2); min-height: 40px; }
+  .fr .lab a { color: var(--ink); font-weight: 700; font-size: var(--text-base); text-decoration: none; }
+  .fr .lab a:hover { text-decoration: underline; }
+  .fr .lab .id { font-family: var(--font-display); font-weight: 800; font-size: var(--text-lg); color: var(--accent-ink, var(--ink)); }
+  .fr .lab .core { font-size: var(--text-xs); font-weight: 700; padding: 2px 8px; border-radius: var(--radius-full); background: var(--well); color: var(--muted); }
+  .fr select { margin-left: auto; min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: var(--well); color: var(--ink); font: inherit; }
+  .pair { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+  .box { border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); flex: none; }
+  .box.phone { width: 390px; height: 844px; }
+  .box.desk { width: 720px; height: 450px; }
+  .box.desk iframe { width: 1440px; height: 900px; transform: scale(.5); transform-origin: 0 0; }
+  .box iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .vlab { font-size: var(--text-xs); color: var(--muted); margin-bottom: 4px; }
+  body[data-view="phone"] .v-desk, body[data-view="desktop"] .v-phone { display: none; }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+</style>
+</head>
+<body data-view="both">
+<header>
+  <h1>Trackr screens</h1>
+  <p>B1 · Calibrated · every screen and state in the inventory</p>
+  <span class="sp"></span>
+  <div class="sw" role="group" aria-label="Theme"><button data-theme="dark" aria-pressed="true">Dark</button><button data-theme="light" aria-pressed="false">Light</button></div>
+  <div class="sw" role="group" aria-label="View"><button data-view="both" aria-pressed="true">Phone + desktop</button><button data-view="phone" aria-pressed="false">Phone</button><button data-view="desktop" aria-pressed="false">Desktop</button></div>
+  <nav id="nav" aria-label="Areas"></nav>
+</header>
+<main id="main"></main>
+<script src="_screens.js"></script>
+<script>
+  let theme = 'dark';
+  const main = document.getElementById('main');
+  const nav = document.getElementById('nav');
+  const src = (file, view, state) => `${file}?bare=1&view=${view}&theme=${theme}${state ? `&state=${state}` : ''}`;
+
+  SCREENS.forEach((g, gi) => {
+    nav.insertAdjacentHTML('beforeend', `<a href="#area-${gi}">${g.area.split(' · ').slice(0, 2).join(' ')}</a>`);
+    const frames = g.items.map(([id, slug, name, core, views]) => {
+      const file = `${id}-${slug}.html`;
+      const vs = views || ['phone', 'desktop'];
+      const box = (v) => `<div class="v-${v === 'desktop' ? 'desk' : 'phone'}"><p class="vlab">${v === 'desktop' ? 'Desktop 1440 × 900, shown at 50%' : 'Phone 390 × 844'}</p>
+        <div class="box ${v === 'desktop' ? 'desk' : 'phone'}"><iframe loading="lazy" title="${id} ${name}, ${v}" data-file="${file}" data-view="${v}" src="${src(file, v)}"></iframe></div></div>`;
+      return `<div class="fr" id="s-${id}">
+        <div class="lab"><span class="id">${id}</span><a href="${file}" target="_blank" rel="noopener">${name}</a>${core ? '<span class="core">core loop</span>' : ''}
+          <select aria-label="${id} ${name} state" data-file="${file}" hidden></select></div>
+        <div class="pair">${vs.map(box).join('')}</div></div>`;
+    }).join('');
+    const flow = g.flow.replace(/\b(\d[a-k])\b/g, '<b>$1</b>');
+    main.insertAdjacentHTML('beforeend', `<section class="area" id="area-${gi}"><h2>${g.area}</h2><p class="flow">${flow}</p><div class="row">${frames}</div></section>`);
+  });
+
+  // State pickers: read each screen's states from its frame once it loads (needs http, not file://).
+  document.querySelectorAll('.fr').forEach((fr) => {
+    const sel = fr.querySelector('select');
+    const frames = fr.querySelectorAll('iframe');
+    frames[0].addEventListener('load', () => {
+      if (sel.options.length) return;
+      try {
+        const def = frames[0].contentWindow.SCREEN;
+        if (!def) return;
+        sel.innerHTML = def.states.map((s) => `<option value="${s.key}">${s.label}</option>`).join('');
+        sel.hidden = false;
+      } catch (e) { /* file:// — open the screen on its own to switch states */ }
+    });
+    sel.addEventListener('change', () => frames.forEach((f) => { f.src = src(f.dataset.file, f.dataset.view, sel.value); }));
+  });
+
+  const press = (group, val) => document.querySelectorAll(`header [data-${group}]`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[group] === val)));
+  document.querySelectorAll('header [data-theme]').forEach((b) => b.addEventListener('click', () => {
+    theme = b.dataset.theme; document.documentElement.dataset.theme = theme; press('theme', theme);
+    document.querySelectorAll('.fr').forEach((fr) => {
+      const st = fr.querySelector('select').value;
+      fr.querySelectorAll('iframe').forEach((f) => { f.src = src(f.dataset.file, f.dataset.view, st); });
+    });
+  }));
+  document.querySelectorAll('header [data-view]').forEach((b) => b.addEventListener('click', () => {
+    document.body.dataset.view = b.dataset.view; press('view', b.dataset.view);
+  }));
+</script>
+</body>
+</html>

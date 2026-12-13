@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Reorder: the dragged row lifts (scale 1.02, shadow-float) and others make room (base 200 ms ease-out). Move up / down in the
+  row menu does the same for keyboard users. Removing an exercise folds its row out (base 200 ms).
+- Rename: the name becomes a field in place; no movement.
+- Start training: goes to 1a (Day 1) and then 1f Install hint slides up once.
+- Reduced motion: rows jump to their new place.
+
+Notes:
+- Step 4 of 4. The same editor as 4b/4c, on one page: days in order, each with its exercises in order.
+- Rest entries are rows of their own and can sit anywhere in the rotation.
+- Start training is fixed at the bottom on phone (thumb reach) and stays enabled with at least one day.
+- Offline or a save error keeps every edit on screen with Try again.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0k Your split</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const DAYS = [
+  ['Upper', ['Bench press', 'Barbell row', 'Overhead press', 'Pull-ups', 'Dumbbell curl']],
+  ['Lower', ['Back squat', 'Romanian deadlift', 'Leg press', 'Leg curl', 'Calf raise']],
+  ['Rest'],
+];
+const exRow = (n) => `<div class="row" style="min-height:52px;padding-left:8px"><span class="handle" aria-hidden="true">${I('grip')}</span><span class="grow">${n}</span><button class="icon-btn" aria-label="Remove ${n} from this day">${I('x')}</button></div>`;
+const day = ([name, ex], i, renaming) => {
+  if (!ex) return `<div class="list" style="margin-top:var(--space-3)"><div class="row"><span class="handle" aria-hidden="true">${I('grip')}</span><span class="lead">${I('moon')}</span><span class="grow"><span class="nm" style="display:block">Rest</span><span class="sub" style="display:block">Day ${i + 1}</span></span><button class="icon-btn" aria-label="Options for Rest">${I('more')}</button></div></div>`;
+  const head = renaming
+    ? `<div class="row" style="padding:var(--space-2)"><span class="lead num">${i + 1}</span><input class="input" value="Upper A" aria-label="Day name" style="height:44px;flex:1;outline:3px solid var(--focus);outline-offset:2px"><button class="btn btn-ghost btn-sm">Done</button></div>`
+    : `<div class="row"><span class="handle" aria-hidden="true">${I('grip')}</span><span class="lead num">${i + 1}</span><span class="grow"><span class="nm" style="display:block">${name}</span><span class="sub" style="display:block">${ex.length} exercises</span></span><button class="icon-btn" aria-label="Rename ${name}">${I('pencil')}</button><button class="icon-btn" aria-label="Options for ${name}">${I('more')}</button></div>`;
+  return `<div class="list" style="margin-top:var(--space-3)">${head}${ex.map(exRow).join('')}<button class="row" style="color:var(--accent-ink);font-weight:700;min-height:52px"><span style="width:20px"></span>${I('plus')}Add exercise</button></div>`;
+};
+const page = (o, v) => `${AU.onbTop(4)}
+  <h1>Your split</h1>
+  <p class="lede">${o.empty ? 'Add the days you train, in the order you do them.' : 'Trackr shows the next day each time you open it. Skip the gym and it waits.'}</p>
+  ${o.empty ? `<div class="empty dashed" style="margin-top:24px"><p class="t-base">No days yet</p><p class="t-sm muted">Start with one, like Push or Full body A. Add Rest wherever you take one.</p><button class="btn btn-secondary btn-sm">${I('plus')}Add your first day</button></div>`
+    : `<p class="t-sm b" style="margin:24px 4px 0">${DAYS.length} days in the rotation</p>${DAYS.map((d, i) => day(d, i, o.renaming && i === 0)).join('')}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);margin-top:var(--space-3)"><button class="btn btn-secondary">${I('plus')}Add day</button><button class="btn btn-secondary">${I('moon')}Add rest</button></div>`}
+  <div class="foot" style="position:sticky;bottom:0;background:var(--background);padding-bottom:4px;margin:0 -4px;padding-left:4px;padding-right:4px">${o.err || ''}${o.busy ? AU.busy('Saving your split') : o.retry ? AU.primary('Try again') : AU.primary('Start training', o.empty)}</div>`;
+K.mount({
+  id: '0k', name: 'Your split', kind: 'auth', wide: true,
+  states: [
+    { key: 'filled', label: 'From template', content: (v) => page({}, v) },
+    { key: 'renaming', label: 'Renaming a day', content: (v) => page({ renaming: true }, v) },
+    { key: 'empty', label: 'Start empty', content: (v) => page({ empty: true }, v) },
+    { key: 'saving', label: 'Saving', content: (v) => page({ busy: true }, v) },
+    { key: 'error', label: 'Error (offline)', content: (v) => page({ err: AU.formError("Couldn't save your split", "You're offline. Your edits are still here; try again when you have signal.", 'warn'), retry: true }, v) },
+  ],
+});
+</script>
+</body>
+</html>

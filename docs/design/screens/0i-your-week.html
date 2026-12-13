@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Picking a number: the cell fills ink (fast 120 ms). The streak preview plate count changes in place.
+- Next: page change, the step bar fills one more segment (base 200 ms).
+
+Notes:
+- Step 2 of 4. Days per week 1–7 is the weekly streak target ("3 of 4 this week" on Today).
+- kg / lb changes display only; weights are stored in kg (grams).
+- Time zone is detected from the phone and shown; Change opens a searchable list (sheet). Dates are floating in this zone.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0i Your week</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const page = (o) => `${AU.onbTop(2)}
+  <h1>Your week</h1>
+  <p class="lede">How often you plan to train. Miss a day and the week still counts if you hit this number.</p>
+  <div class="form" style="margin-top:24px">
+    <div class="field"><span class="lbl" id="dpw">Gym days per week</span>
+      <div class="numpick" role="radiogroup" aria-labelledby="dpw">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button role="radio" aria-checked="${n === 4}">${n}</button>`).join('')}</div>
+      <p class="hint">Your streak grows each week you reach 4.</p></div>
+    <div class="field"><span class="lbl" id="un">Units</span><div class="seg block tall" role="radiogroup" aria-labelledby="un"><button role="radio" aria-checked="true">kg</button><button role="radio" aria-checked="false">lb</button></div></div>
+    <div class="field"><span class="lbl">Time zone</span><button class="row card" style="padding:var(--space-3) var(--space-4)"><span class="lead">${I('globe')}</span><span class="grow"><span class="nm" style="display:block">Europe/London</span><span class="sub" style="display:block">Detected from this phone · 18:42 now</span></span><span class="btn-link b">Change</span></button></div>
+  </div>
+  <div class="foot">${o.err || ''}${o.busy ? AU.busy('Saving') : AU.primary('Next')}</div>`;
+K.mount({
+  id: '0i', name: 'Your week', kind: 'auth',
+  states: [
+    { key: 'filled', label: 'Filled', content: () => page({}) },
+    { key: 'saving', label: 'Saving', content: () => page({ busy: true }) },
+    { key: 'error', label: 'Error', content: () => page({ err: AU.formError("Couldn't save", 'Check your connection and try again.') }) },
+  ],
+});
+</script>
+</body>
+</html>

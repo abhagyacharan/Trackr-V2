@@ -71,6 +71,8 @@ erDiagram
     text name_key "lower(trim(name))"
     text kind "weights | bodyweight"
     boolean per_dumbbell
+    text muscle "chest | back | shoulders | arms | legs | core, null"
+    text catalog_key "built-in id it was copied from, null if custom"
     timestamptz archived_at
   }
   SPLIT_DAY {
@@ -160,6 +162,7 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 ## Rules the code implements
 
 - **Next up** (`src/modules/today/next-up.ts`, pure, tested): if `workout_day` for today has a `split_day_id`, show it. Otherwise take the latest earlier `workout_day` that has sets and a split day; next up is the following position (wrapping). If that is a Rest entry and today is the day right after the last training day, show Rest; if a full day has passed, skip to the entry after it. No history: Day 1.
+- **Exercise catalogue** (`src/modules/exercises/catalog.ts`, added 2026-12-14): about 150 built-in exercises (key, name, kind, per_dumbbell, muscle) shipped in the code, not a table, so 1d works offline and the ownership rules stay as they are. 1d merges it with the user's own `exercise` rows (a user row hides the catalogue entry with the same `name_key`). The first set logged on a catalogue exercise creates the user's `exercise` row (`catalog_key` set) through a new sync op, `exercise.adopt` `{ id, catalogKey }`, sent ahead of `set.upsert` in the same `/api/sync` call; the client makes the id, so a replay is harmless.
 - **PRs** (`src/modules/lifts/pr.ts`, pure, tested): per exercise in date order, a set is `reps` PR if a set with the same rep count existed before and this weight is higher; `e1rm` PR if reps ≤ 12 and `weight × (1 + reps / 30)` beats the best earlier e1RM; both can be true. The first day of an exercise is `first_log`, no PRs. Bodyweight with 0 g: more reps at 0 g is a `reps` PR.
 - **Streak** (`src/modules/progress/streak.ts`, pure, tested): ISO weeks (Monday start) in the user's time zone; a week counts when gym days ≥ `days_per_week` at that time (current value used for all weeks in MVP); the current week never breaks it.
 - **Units:** stored in grams. kg shown to 0.25 precision, lb to 0.5; input steps 2.5 kg / 5 lb. `lb → g = round(lb × 453.59237)`.

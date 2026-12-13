@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: sheet slides up over 4f (base 200 ms). Desktop: dialog fades in (fast 120 ms).
+- Working: the button shows "Disconnecting" with static dots; on success the sheet closes and 4f shows Not connected.
+- Reduced motion: no slide or fade.
+
+Notes:
+- Says exactly what goes (64 synced days, 11 Oct to 13 Dec) and what stays (lifts, PRs, habits).
+- The destructive button is the danger outline with words. Cancel is plain.
+- Disconnect revokes the Google token and deletes every activity_day row.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4g Disconnect dialog</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const body = (o, v) => `<h2 class="t-lg">Disconnect Fitbit?</h2>
+  <p class="t-base" style="margin-top:var(--space-2)">This deletes <b>64 days</b> of synced activity (11 Oct to 13 Dec 2026) from Trackr and ends Trackr's access to your Google account.</p>
+  <p class="t-sm muted" style="margin-top:var(--space-2)">Your lifts, PRs, streak and habits stay. You can connect again later; the last 30 days sync back.</p>
+  ${o.err ? `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Couldn't disconnect</p><p>Nothing was deleted. Check your connection and try again.</p></div></div>` : ''}
+  <div style="display:${v === 'desktop' ? 'flex;justify-content:flex-end' : 'grid'};gap:var(--space-2);margin-top:var(--space-6)">
+    ${v === 'desktop' ? '<button class="btn btn-ghost">Cancel</button>' : ''}
+    <button class="btn btn-danger${v === 'desktop' ? '' : ' btn-pill btn-block'}${o.busy ? ' is-busy' : ''}"${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Disconnecting ${A.dots()}` : o.err ? 'Try again' : `${I('trash')}Disconnect and delete data`}</button>
+    ${v === 'desktop' ? '' : '<button class="btn btn-ghost btn-block">Cancel</button>'}
+  </div>`;
+K.mount({
+  id: '4g', name: 'Disconnect dialog', kind: 'sheet', label: 'Disconnect Fitbit',
+  backdrop: { phone: () => A.back('4f-google-fitbit.html', 'connected', 'phone'), desktop: () => A.back('4f-google-fitbit.html', 'connected', 'desktop') },
+  states: [
+    { key: 'default', label: 'Default', content: (v) => body({}, v) },
+    { key: 'working', label: 'Working', content: (v) => body({ busy: true }, v) },
+    { key: 'error', label: 'Error', content: (v) => body({ err: true }, v) },
+  ],
+});
+</script>
+</body>
+</html>

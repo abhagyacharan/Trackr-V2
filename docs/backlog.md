@@ -13,3 +13,4 @@ Ideas parked out of the current milestone. Date, idea, one line on why it waits.
 - 2026-12-13 · **Rest timer**: goes with full sessions.
 - 2026-12-13 · **Landing page refresh** (the old neobrutalist site, updated for V2): needed for launch-ready, not MVP.
 - 2026-12-13 · **Health API webhooks for fresher steps**: polling covers MVP; webhooks need a subscriber endpoint and verification of the payloads. Decide after the freshness spike.
+- 2026-12-14 · Muscle icons: look again at emoji or other icons once the app is deployed and seen on real phones (now: six line icons drawn in Lucide's style).

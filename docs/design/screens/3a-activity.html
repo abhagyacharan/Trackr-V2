@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- On open with a sync older than 1 hour: cached numbers show at once; new numbers change with NumberFlow (base 200 ms).
+  "Synced 18:20" updates in place. No spinner over content.
+- Metric switch and 7 / 30 days: bars redraw in place (no grow-from-zero animation).
+- Tapping a bar selects it: other bars dim, the day card below swaps its text in place.
+- Reduced motion: no change.
+
+Notes:
+- Blue is activity's plate: numbers and bars are blue, nothing else here is. Connect / Reconnect use the blue button (btn-act),
+  so the yellow + stays the one yellow action on the screen.
+- Gym days are marked under the bars with an ink square (and in the day card's text), so they never rely on colour.
+- Not connected: what Trackr reads and what it never reads, before the Google consent page.
+- Testing mode: access ends every 7 days → reconnect banner; the data already synced stays.
+- "Request access" is a mailto to the maker. The address here is a placeholder: replace access@trackr.example at build time.
+- First sync fetches the last 30 days.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3a Activity</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .tile { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-3) 14px; }
+  .tile .k { font-size: var(--text-sm); font-weight: 700; }
+  .tile .num { display: block; font-size: 40px; line-height: 1.05; color: var(--act); margin-top: 2px; white-space: nowrap; }
+  .tile .num small { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 700; color: var(--muted); margin-left: 3px; }
+  .tile .avg { font-size: var(--text-xs); color: var(--muted); }
+  .tile.stale .num { color: var(--muted); }
+  .desk .tiles { grid-template-columns: repeat(4, 1fr); }
+  .desk .tile .num { font-size: var(--text-2xl); line-height: var(--leading-2xl); }
+  .chart-card { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-3); }
+  .controls { display: flex; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); }
+  .controls .seg button { min-width: 0; padding: 0 10px; }
+  .tile { display: grid; align-content: start; }
+  .tile .num small { line-height: 1; }
+  .key { display: flex; gap: var(--space-4); font-size: var(--text-xs); color: var(--muted); font-weight: 600; margin: 4px 4px 0; }
+  .key i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--ink); margin-right: 6px; vertical-align: 0; }
+  .key s { display: inline-block; width: 16px; border-top: 1.5px dashed var(--muted); margin-right: 6px; vertical-align: 3px; }
+  .dayc { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-4); margin-top: var(--space-2); }
+  .dayc .vals { display: flex; flex-wrap: wrap; gap: 4px var(--space-4); margin-top: 6px; font-size: var(--text-sm); color: var(--muted); }
+  .dayc .vals b { font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--act); margin-right: 3px; }
+  .dayc .lifts { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 2px solid var(--background); font-size: var(--text-sm); }
+  .reads { display: grid; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--text-sm); }
+  .reads li { display: flex; gap: var(--space-2); align-items: center; }
+  .reads .ico { width: 18px; height: 18px; }
+  .reads .yes .ico { color: var(--act); } .reads .no .ico { color: var(--muted); } .reads .no { color: var(--muted); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_charts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const WEEK = [['M', 9210, 1], ['T', 6120], ['W', 7480], ['T', 11204, 1], ['F', 5830], ['S', 4390], ['S', 8412, 1]].map(([l, v, gym]) => ({ l, v, gym: !!gym }));
+const MONTH = Array.from({ length: 30 }, (_, i) => {
+  const d = new Date(2026, 10, 14 + i);
+  const v = [6800, 8200, 5400, 9900, 7100, 4200, 6600, 10400, 7600, 5900, 8800, 6300, 3900, 7400, 9300, 6100, 8700, 5600, 4800, 7900, 9800, 6900, 9210, 6120, 7480, 11204, 5830, 4390, 8412, 0][i] || 8412;
+  return { l: i % 7 === 0 || i === 29 ? `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}` : '', v, gym: [0, 3, 6].includes(d.getDay() === 0 ? 6 : d.getDay() - 1) && i % 2 === 0 };
+}).slice(0, 30);
+const tiles = (o) => `<div class="tiles">${[['Steps', '8,412', '', 'avg 7,521'], ['Active minutes', '46', 'min', 'avg 38'], ['Calories', '2,384', 'kcal', 'avg 2,290'], ['Distance', '6.1', 'km', 'avg 5.3']].map(([k, v, u, a]) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">${k}</span><span class="num">${o.stale ? { Steps: '3,108', 'Active minutes': '12', Calories: '1,640', Distance: '2.2' }[k] : v}${u ? `<small>${u}</small>` : ''}</span><span class="avg">${a} · 7 days</span></div>`).join('')}</div>`;
+const chart = (o, w) => `<div class="chart-card"><div class="controls"><div class="seg" role="radiogroup" aria-label="Metric"><button role="radio" aria-checked="true">Steps</button><button role="radio" aria-checked="false">Active min</button><button role="radio" aria-checked="false">Calories</button></div>
+  <div class="seg" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="${!o.month}">7d</button><button role="radio" aria-checked="${!!o.month}">30d</button></div></div>
+  ${o.month ? CH.bars({ days: MONTH, w, h: 200, avg: 7180, sel: 29, label: 'Steps per day for 30 days, average 7,180' }) : CH.bars({ days: WEEK, w, h: 200, avg: 7521, sel: o.sel ?? 6, label: 'Steps per day this week, average 7,521. Gym days Monday, Thursday and Sunday' })}
+  <p class="key"><span><i></i>Gym day</span><span><s></s>7-day average</span></p></div>`;
+const day = (o) => o.sel === 3
+  ? `<div class="dayc"><p class="b">Thursday 10 December</p><div class="vals"><span><b>11,204</b>steps</span><span><b>62</b>active min</span><span><b>2,610</b>kcal</span><span><b>8.4</b>km</span></div><p class="lifts"><b>Gym day: Lower</b><span class="muted"> · Deadlift, Front squat, Walking lunge, Leg extension, Calf raise</span></p></div>`
+  : `<div class="dayc"><p class="b">Today so far</p><div class="vals"><span><b>8,412</b>steps</span><span><b>46</b>active min</span><span><b>2,384</b>kcal</span><span><b>6.1</b>km</span></div><p class="lifts"><b>Gym day: Push</b><span class="muted"> · Push-ups, Incline dumbbell press</span></p></div>`;
+const connect = (o) => `<div class="card" style="padding:var(--space-5) var(--space-4)">
+  <p class="t-lg">Connect Fitbit</p>
+  <p class="t-sm muted" style="margin-top:4px">See your steps next to your gym days. Trackr reads four numbers a day through Google, and nothing else.</p>
+  <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="no">${I('x')}Never sleep, heart rate, location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
+  ${o.err || ''}
+  <button class="btn btn-act btn-block" style="margin-top:var(--space-5)"${o.off ? ' disabled' : ''}>${o.retry ? 'Try again' : 'Connect Fitbit'}</button>
+  <p class="t-xs muted" style="margin-top:var(--space-2);text-align:center">Google asks you to allow this on its own page.</p></div>`;
+const notListed = () => `<div class="card" style="padding:var(--space-5) var(--space-4)"><div class="form-error warn" style="background:var(--well)">${I('lock')}<div><p>Fitbit is invite-only for now</p><p>While Google reviews Trackr, only 100 listed accounts can connect. Yours isn't on the list yet.</p></div></div>
+  <a class="btn btn-secondary btn-block" style="margin-top:var(--space-4)" href="mailto:access@trackr.example?subject=Trackr%20Fitbit%20access">${I('mail')}Request access</a>
+  <p class="t-xs muted" style="margin-top:var(--space-2);text-align:center">Or write to access@trackr.example from the Google account you use.</p></div>`;
+const syncing = () => `<div class="banner act" role="status">${I('refresh')}<div class="grow"><p>Fetching your last 30 days</p><p>This takes a few seconds the first time.</p></div></div>
+  <div class="tiles" style="margin-top:var(--space-3)" aria-hidden="true">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div><div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div>`;
+const noData = () => `<div class="empty"><p class="t-base">Connected, but no Fitbit data yet</p><p class="t-sm muted">Open the Fitbit app on your phone so your tracker syncs to Google, then come back here.</p><button class="btn btn-secondary btn-sm">${I('refresh')}Sync now</button></div>`;
+const meta = (o) => (o.expired ? 'Synced Fri 11 Dec' : o.syncerr ? 'Synced 14:02' : o.title ? '' : 'Fitbit · synced 18:20');
+const content = (o, w) => {
+  if (o.loading) return `<div aria-busy="true" aria-label="Loading activity"><div class="tiles">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div><div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div></div>`;
+  if (o.connect) return connect(o);
+  if (o.notlisted) return notListed();
+  if (o.first) return syncing();
+  if (o.nodata) return noData();
+  const top = o.expired
+    ? `<div class="banner warn" role="status" style="margin-bottom:var(--space-3)">${I('alert')}<div class="grow"><p>Fitbit needs reconnecting</p><p>Google ends access every 7 days while Trackr is in testing. Data up to Fri 11 Dec is kept.</p></div></div><button class="btn btn-act btn-block" style="margin-bottom:var(--space-3)">Reconnect Fitbit</button>`
+    : o.syncerr ? `<div class="banner bad" role="status" style="margin-bottom:var(--space-3)">${I('info')}<div class="grow"><p>Couldn't sync with Fitbit</p><p>Showing data from 14:02.</p></div><button class="btn btn-ghost">${I('refresh')}Retry</button></div>` : '';
+  return `${top}${tiles(o)}<div style="margin-top:var(--space-3)">${chart(o, w)}</div>${day(o)}`;
+};
+const title = (o) => `<div class="ptitle"><h1>Activity</h1><span class="meta">${meta(o)}</span></div>`;
+const phone = (o) => A.phoneTab({ active: 'Activity', dot: o.expired, off: o.off, body: `${title(o)}<div style="margin-top:16px">${content(o, 334)}</div>${o.connect || o.notlisted || o.loading || o.first ? '' : `<a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="4f-google-fitbit.html">${I('settings')}Manage Fitbit</a>`}` });
+const desk = (o) => A.desk({ active: 'Activity', dot: o.expired, off: o.off,
+  panel: `<h1 class="pt">Activity</h1><p class="date" style="margin-top:6px">${meta(o) || 'Fitbit not connected'}</p><p class="t-sm muted" style="margin-top:var(--space-5)">Steps, active minutes, calories and distance from Fitbit, through Google. Gym days are marked.</p><a class="btn btn-secondary" style="margin-top:var(--space-4);align-self:flex-start" href="4f-google-fitbit.html?view=desktop">${I('settings')}Manage Fitbit</a>`,
+  main: `<div class="col" style="max-width:${o.connect || o.notlisted || o.nodata ? '560px' : '960px'}">${content(o, 900)}</div>` });
+const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
+const ERR_DENIED = `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Not connected</p><p>Access wasn't allowed on Google's page. Nothing was read.</p></div></div>`;
+K.mount({
+  id: '3a', name: 'Activity', kind: 'page',
+  states: [
+    both('filled', 'Filled (7 days)', {}),
+    both('day', 'Day selected', { sel: 3 }),
+    both('month', '30 days', { month: true }),
+    both('connect', 'Not connected', { connect: true, title: true }),
+    both('denied', 'Consent denied', { connect: true, title: true, err: ERR_DENIED, retry: true }),
+    both('notlisted', 'Not on test list', { notlisted: true, title: true }),
+    both('first', 'First sync', { first: true }),
+    both('nodata', 'No Fitbit data', { nodata: true }),
+    both('expired', 'Expired (reconnect)', { expired: true, stale: true, sel: 3 }),
+    both('syncerr', 'Sync error', { syncerr: true }),
+    both('offline', 'Offline', { off: 0 }),
+    both('loading', 'Loading', { loading: true }),
+  ],
+});
+</script>
+</body>
+</html>

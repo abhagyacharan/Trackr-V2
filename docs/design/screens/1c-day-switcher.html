@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: the sheet slides up (base 200 ms ease-out) with the scrim; picking a day closes it (base 200 ms) and the Today
+  header text swaps in place. The list on Today does not animate.
+- Desktop: the popover fades in under "Change day" (fast 120 ms). Esc or a click outside closes it.
+- Reduced motion: no slide or fade.
+
+Notes:
+- All days of the split in order. "Next up" marks the day after the last one trained; the check marks the day Today shows now.
+- Rest entries are listed for context but are not picked here: rest just means not training.
+- Picking a day changes only today. The split and the rotation do not change.
+- Edit split goes to 4b.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1c Day switcher</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const rows = (cur) => D.split.map((d, i) => d.rest
+  ? `<div class="row" aria-label="Day ${i + 1}, Rest"><span class="lead">${I('moon')}</span><div class="grow"><div class="nm muted">Rest</div><div class="sub">Day ${i + 1} · any day off counts</div></div></div>`
+  : `<button class="row" role="radio" aria-checked="${d.name === cur}"><span class="lead num">${i + 1}</span><div class="grow"><div class="nm">${d.name}${i === 0 ? '<span class="chip chip-xs">Next up</span>' : ''}</div><div class="sub">${d.n} exercises · last ${d.last}</div></div>${d.name === cur ? `<span class="c-good" aria-hidden="true">${I('check')}</span>` : ''}</button>`).join('');
+const body = (cur, v) => `<div class="sh-head"><div class="grow"><h2>Train a different day</h2><p>Only today changes. Your split stays as it is.</p></div>${v === 'desktop' ? '' : '<button class="btn btn-ghost">Close</button>'}</div>
+  <div class="list" role="radiogroup" aria-label="Split days" style="margin-top:14px">${rows(cur)}</div>
+  <a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="4b-split.html">${I('pencil')}Edit split</a>`;
+const empty = () => `<div class="sh-head"><div class="grow"><h2>No split yet</h2><p>Add the days you train, in order. Today will show the next one.</p></div></div>
+  <a class="btn btn-primary btn-pill btn-block" style="margin-top:22px" href="4b-split.html?state=empty">Set up your split</a>`;
+const pop = (html, v) => (v === 'desktop' ? `<div class="popover" role="dialog" aria-label="Change day" style="left:32px;top:268px;padding:var(--space-4)">${html}</div>` : html);
+K.mount({
+  id: '1c', name: 'Day switcher', kind: 'sheet', desktopAs: 'popover', label: 'Change day',
+  backdrop: { phone: () => A.todayPhone(), desktop: () => A.todayDesk() },
+  states: [
+    { key: 'filled', label: 'Filled', content: (v) => pop(body('Push', v), v) },
+    { key: 'picked', label: 'Upper picked', content: (v) => pop(body('Upper', v), v) },
+    { key: 'nosplit', label: 'No split', content: (v) => pop(empty(), v), backdrop: { phone: () => A.todayPhone({ nosplit: true }), desktop: () => A.todayDesk({ nosplit: true }) } },
+  ],
+});
+</script>
+</body>
+</html>

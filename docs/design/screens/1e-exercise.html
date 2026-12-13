@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: sheet slides up (base 200 ms ease-out). Desktop: dialog fades in (fast 120 ms).
+- Switching Weights / Bodyweight: the per-dumbbell row appears or goes in place (no height animation).
+- The switch knob slides (fast 120 ms).
+- Save: the button shows "Saving" with three dots (static, no loop); then this sheet is replaced by 1b (create) or closes (edit).
+- Reduced motion: no slide or fade.
+
+Notes:
+- One form for create (from 1d) and edit (from 4e). Archive appears only when editing; it hides the exercise from 1d and keeps its history.
+- "Log per dumbbell" only for Weights: the unit becomes "kg each".
+- Name must be unique among the user's exercises (case-insensitive). A name that matches a built-in exercise is fine: it becomes the user's own.
+- Muscle group is optional (one of six); it files the exercise under that chip in 1d. From 1d with a chip on, it is filled in.
+- The backdrop here is Today; when editing, the sheet opens over 4e Exercises.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1e New / edit exercise</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const form = (o, v) => {
+  const err = o.err ? `<p class="err" id="name-err">${I('info')}${o.err}</p>` : '';
+  return `<div class="sh-head"><div class="grow"><h2>${o.edit ? 'Edit exercise' : 'New exercise'}</h2></div><button class="btn btn-ghost">Cancel</button></div>
+  <div class="form" style="margin-top:18px">
+    <label class="field${o.err ? ' is-error' : ''}"><span class="lbl">Name</span><input class="input" value="${o.name}" placeholder="e.g. Hip thrust" autocapitalize="sentences" ${o.err ? 'aria-invalid="true" aria-describedby="name-err"' : ''}>${err}</label>
+    <div class="field"><span class="lbl" id="type-l">Type</span><div class="seg block tall" role="radiogroup" aria-labelledby="type-l"><button role="radio" aria-checked="${o.type !== 'bw'}">${I('dumbbell')}&nbsp;Weights</button><button role="radio" aria-checked="${o.type === 'bw'}">${I('body')}&nbsp;Bodyweight</button></div>
+      <span class="hint">${o.type === 'bw' ? 'Logs reps, plus added weight if you wear a belt or vest.' : 'Logs weight × reps.'}</span></div>
+    <div class="field"><span class="lbl" id="mus-l">Muscle group <span class="muted" style="font-weight:600">(optional)</span></span><div class="chips wrap" role="radiogroup" aria-labelledby="mus-l" style="margin-top:0">${A.D.muscles.map((m) => `<button class="chip chip-tap chip-filter" role="radio" aria-checked="${m === o.muscle}" aria-pressed="${m === o.muscle}">${A.MI(m)}${m}</button>`).join('')}</div>
+      <span class="hint">Puts it under that chip in Log an exercise.</span></div>
+    ${o.type === 'bw' ? '' : `<div class="switch${o.perDb ? ' on' : ''}" role="switch" aria-checked="${!!o.perDb}" tabindex="0"><div><p class="b">Log per dumbbell</p><p class="t-sm muted">Enter the weight printed on one dumbbell.</p></div><span class="knob"></span></div>`}
+    ${o.edit ? `<div class="card well"><p class="t-sm muted">Used in</p><p class="b">Push · Upper</p><p class="t-xs muted" style="margin-top:2px">Logged on 14 days since 5 Oct</p></div>` : ''}
+  </div>
+  <div style="display:grid;grid-template-columns:${o.edit ? 'auto 1fr' : '1fr'};gap:var(--space-2);margin-top:24px">
+    ${o.edit ? `<button class="btn btn-secondary btn-pill" style="padding:0 var(--space-5)">${I('archive')}Archive</button>` : ''}
+    <button class="btn btn-primary btn-pill${o.busy ? ' is-busy' : ''}"${o.disabled ? ' disabled' : ''}${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Saving ${A.dots()}` : o.edit ? 'Save' : 'Save and log'}</button>
+  </div>`;
+};
+const st = (key, label, o) => ({ key, label, content: (v) => form({ name: '', ...o }, v) });
+K.mount({
+  id: '1e', name: 'New / edit exercise', kind: 'sheet', label: 'Exercise',
+  backdrop: { phone: () => A.todayPhone({ trained: true }), desktop: () => A.todayDesk({ trained: true }) },
+  states: [
+    st('empty', 'Empty', { disabled: true }),
+    st('prefill', 'From search', { name: 'Viking press', muscle: 'Shoulders' }),
+    st('bw', 'Bodyweight', { name: 'Ring dips', type: 'bw', muscle: 'Chest' }),
+    st('edit', 'Edit', { name: 'Incline dumbbell press', perDb: true, edit: true, muscle: 'Chest' }),
+    st('errempty', 'Name empty', { name: '', err: 'Give it a name.' }),
+    st('errtaken', 'Name taken', { name: 'bench press', err: 'You already have Bench press. Pick it in Log an exercise instead.' }),
+    st('saving', 'Saving', { name: 'Viking press', muscle: 'Shoulders', busy: true }),
+  ],
+});
+</script>
+</body>
+</html>

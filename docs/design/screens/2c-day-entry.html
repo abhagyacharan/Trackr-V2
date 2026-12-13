@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: sheet slides up over 2b (base 200 ms ease-out). Desktop: dialog fades in (fast 120 ms).
+- Tapping a set opens the same dials as 1b in place of the list (no slide: content swaps). Save returns to the list.
+- Delete (swipe left or the trash button while editing): the row folds out (base 200 ms) and an Undo toast appears.
+- Done: sheet slides down; 2b's chart and bests recompute and change in place (NumberFlow on the best number).
+- Reduced motion: no slide or fold.
+
+Notes:
+- Fix a past day: edit, delete (Undo) or add a set. Same steppers as 1b, same PR chip.
+- Editing recomputes PRs, bests and the streak; a set that stops being a PR loses its chip after saving.
+- Offline: changes are queued like logging and say so on the row.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2c Day entry sheet</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .srow { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0 var(--space-2) 0 14px; background: var(--well); border: 0; width: 100%; color: var(--ink); text-align: left; }
+  .srow .num { font-size: 26px; flex: 1; }
+  .srow .ico { color: var(--muted); }
+  .srow .q { color: var(--muted); font-size: var(--text-sm); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+  .sheet .list, .dialog .list { background: var(--surface); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const SETS = [['40 × 10'], ['50 × 8'], ['57.5 × 5'], ['62.5 × 5', 'pr']];
+const head = (o) => `<div class="sh-head"><div class="grow"><h2>Bench press</h2><p>Mon 7 Dec · kg</p></div>${o.editing ? '<button class="btn btn-ghost">Cancel</button>' : ''}</div>`;
+const list = (o) => `<p class="lab" style="margin-top:18px">${o.off ? '4 sets · 1 change waiting to sync' : '4 sets'}</p><div class="list">${SETS.map(([t, f], i) => `<button class="srow"><span class="num">${t}</span>${f === 'pr' ? '<span class="chip-pr chip">PR</span>' : ''}${o.off && i === 2 ? `<span class="q">${I('cloudoff')}waiting</span>` : ''}${I('pencil')}</button>`).join('')}</div>
+  <button class="btn btn-secondary btn-block" style="margin-top:var(--space-3)">${I('plus')}Add set</button>
+  ${o.err ? `<div class="form-error" role="alert" style="margin-top:14px">${I('info')}<div><p>Couldn't save the change</p><p>Check your connection and try again.</p></div></div>` : ''}
+  <button class="btn btn-primary btn-pill btn-block${o.busy ? ' is-busy' : ''}" style="margin-top:20px">${o.busy ? `Saving ${A.dots()}` : o.err ? 'Try again' : 'Done'}</button>`;
+const edit = () => `<p class="lab" style="margin-top:18px">Editing set 3 of 4</p>
+  <div class="dial"><div><label class="dl" for="w">Weight · kg</label><input class="val" id="w" value="57.5" inputmode="decimal"><div class="pm"><button aria-label="Less weight">${I('minus')}</button><button aria-label="More weight">${I('plus')}</button></div></div>
+  <div><label class="dl" for="r">Reps</label><input class="val" id="r" value="6" inputmode="numeric"><div class="pm"><button aria-label="Fewer reps">${I('minus')}</button><button aria-label="More reps">${I('plus')}</button></div></div></div>
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:var(--space-2);margin-top:22px"><button class="btn btn-danger btn-pill" style="padding:0 var(--space-5)">${I('trash')}Delete</button><button class="btn btn-primary btn-pill">Save set</button></div>`;
+const st = (key, label, o, extra = {}) => ({ key, label, content: () => `${head(o)}${o.editing ? edit() : list(o)}`, ...extra });
+K.mount({
+  id: '2c', name: 'Day entry sheet', kind: 'sheet', label: 'Bench press, Mon 7 Dec',
+  backdrop: { phone: () => A.back('2b-lift.html', 'filled', 'phone'), desktop: () => A.back('2b-lift.html', 'filled', 'desktop') },
+  states: [
+    st('filled', 'Filled', {}),
+    st('editing', 'Editing', { editing: true }),
+    st('saving', 'Saving', { busy: true }),
+    st('error', 'Error', { err: true }),
+    st('offline', 'Offline (queued)', { off: true }),
+    st('deleted', 'Deleted, Undo', {}, { after: () => A.toast('Set deleted · 50 × 8', 'Undo', '', 'top') }),
+  ],
+});
+</script>
+</body>
+</html>

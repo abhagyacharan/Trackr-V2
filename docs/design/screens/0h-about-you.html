@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Picking a choice: the outline and radio dot appear (fast 120 ms). Next enables in place.
+- Next: the next step replaces this one with no slide (steps are pages with their own URL); the step bar fills one segment (base 200 ms).
+- Reduced motion: no fill animation.
+
+Notes:
+- Step 1 of 4. Two single-choice groups (radiogroups); Next is disabled until both are picked.
+- Answers are saved on Next; closing the app resumes here.
+- Experience and goal pick the split suggestion on 0j; they change nothing else.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0h About you</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const group = (label, opts, pick) => `<div class="field"><span class="lbl" id="g-${label}">${label}</span><div class="choices" role="radiogroup" aria-labelledby="g-${label}">${opts.map(([n, s]) => `<button class="choice" role="radio" aria-checked="${n === pick}"><span class="radio"></span><span class="grow"><span class="nm">${n}</span><span class="sub" style="display:block">${s}</span></span></button>`).join('')}</div></div>`;
+const page = (o) => `${AU.onbTop(1, false)}
+  <h1>About you</h1>
+  <p class="lede">Two quick questions, so the split we suggest fits.</p>
+  <div class="form" style="margin-top:24px">
+    ${group('Experience', [['New to lifting', 'Under 6 months of training'], ['Coming back', 'Trained before, had a break'], ['Lifting regularly', 'Training most weeks this year']], o.exp)}
+    ${group('Goal', [['Get stronger', 'Heavier numbers on the big lifts'], ['Build muscle', 'More size, more volume'], ['Stay fit', 'Show up and keep moving']], o.goal)}
+  </div>
+  <div class="foot">${o.err || ''}${o.busy ? AU.busy('Saving') : AU.primary('Next', !(o.exp && o.goal))}</div>`;
+K.mount({
+  id: '0h', name: 'About you', kind: 'auth',
+  states: [
+    { key: 'empty', label: 'Empty', content: () => page({}) },
+    { key: 'chosen', label: 'Chosen', content: () => page({ exp: 'Coming back', goal: 'Get stronger' }) },
+    { key: 'saving', label: 'Saving', content: () => page({ exp: 'Coming back', goal: 'Get stronger', busy: true }) },
+    { key: 'error', label: 'Error', content: () => page({ exp: 'Coming back', goal: 'Get stronger', err: AU.formError("Couldn't save", 'Check your connection and try again. Your answers are still here.') }) },
+  ],
+});
+</script>
+</body>
+</html>

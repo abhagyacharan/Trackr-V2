@@ -1,0 +1,13 @@
+/* The screen list, in inventory order, grouped by area. Used by index.html (the canvas) and _check.html. */
+window.SCREENS = [
+  { area: '0 · Sign-up, sign-in, onboarding', flow: 'Welcome → Continue with Google → (new) 0h About you → 0i Your week → 0j Pick a split → 0k Your split → 1a Today, then 1f Install hint. Email: 0a → 0b Sign up → 0h…; 0a → 0d Sign in → 1a. Forgot: 0d → 0e → 0c Check your email → (link) 0f Set new password → 1a. Verify link → 0g → 1a.',
+    items: [['0a', 'welcome', 'Welcome'], ['0b', 'sign-up', 'Sign up'], ['0c', 'check-email', 'Check your email'], ['0d', 'sign-in', 'Sign in'], ['0e', 'forgot-password', 'Forgot password'], ['0f', 'new-password', 'Set new password'], ['0g', 'email-verified', 'Email verified'], ['0h', 'about-you', 'About you'], ['0i', 'your-week', 'Your week'], ['0j', 'pick-split', 'Pick a split'], ['0k', 'your-split', 'Your split']] },
+  { area: '1 · Today and logging', flow: '1a Today → tap a row → 1b Log sheet → Log set (1 tap) → Done → 1a. 1a → Change → 1c Day switcher → pick → 1a. + → 1d Log an exercise (Today, Recent, muscle chips in two rows, search over the built-in library) → pick → 1b, or no match → 1e New exercise → 1b. After onboarding: 1f once.',
+    items: [['1a', 'today', 'Today', true], ['1b', 'log-sheet', 'Log sheet', true], ['1c', 'day-switcher', 'Day switcher', true], ['1d', 'add-exercise', 'Log an exercise', true], ['1e', 'exercise', 'New / edit exercise'], ['1f', 'install-hint', 'Install hint', false, ['phone']]] },
+  { area: '2 · Progress', flow: 'Tab Progress → 2a → tap a lift → 2b Lift → tap a day → 2c Day entry sheet → Done → 2b recomputed. 2b → Log → 1b.',
+    items: [['2a', 'progress', 'Progress'], ['2b', 'lift', 'Lift'], ['2c', 'day-entry', 'Day entry sheet']] },
+  { area: '3 · Activity', flow: 'Tab Activity → 3a: not connected → Connect Fitbit → Google consent → first sync → filled. Every 7 days: reconnect banner (also a dot on the tab and a banner on 1a) → Reconnect.',
+    items: [['3a', 'activity', 'Activity']] },
+  { area: '4 · Settings · 9 · Errors', flow: 'Tab Settings → 4a → Split 4b → a day 4c → Add → 1d. 4a → Habits 4d, Exercises 4e → 1e. 4a → Google and Fitbit 4f → Disconnect 4g. 4a → Export 4h; Delete account 4i → 0a (deleted). Any bad link → 9a → Today.',
+    items: [['4a', 'settings', 'Settings'], ['4b', 'split', 'Split'], ['4c', 'split-day', 'Split day'], ['4d', 'habits', 'Habits'], ['4e', 'exercises', 'Exercises'], ['4f', 'google-fitbit', 'Google and Fitbit'], ['4g', 'disconnect', 'Disconnect dialog'], ['4h', 'export', 'Export sheet'], ['4i', 'delete-account', 'Delete account'], ['9a', 'not-found', 'Not found / error']] },
+];

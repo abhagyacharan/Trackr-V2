@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- None beyond button presses (fast 120 ms). Errors appear in place above the button.
+
+Notes:
+- autocomplete "email" and "current-password" so password managers fill both.
+- "Email or password is wrong" never says which, and never whether the email has an account.
+- After 5 wrong tries the server slows sign-in; the button counts down.
+- After an expired session, a note explains why, and sign-in returns to the page that asked. Queued sets are kept and sync after.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0d Sign in</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const E = AU.email;
+const page = (o) => `${AU.top(true)}
+  <h1>Sign in</h1>
+  <p class="lede">${o.lede || 'Welcome back. Your split is where you left it.'}</p>
+  <div class="form" style="margin-top:28px">
+    ${o.top || ''}
+    ${AU.field({ id: 'em', label: 'Email', type: 'email', auto: 'email', placeholder: 'you@example.com', value: o.em ?? '', dis: o.busy })}
+    ${AU.field({ id: 'pw', label: 'Password', type: 'password', auto: 'current-password', value: o.pw ?? '', dis: o.busy })}
+    <a class="btn btn-link" style="justify-self:start;margin:-12px 0 0 -8px" href="0e-forgot-password.html">Forgot password?</a>
+  </div>
+  <div class="foot">
+    ${o.err || ''}
+    ${o.busy ? AU.busy('Signing in') : o.wait ? `<button class="btn btn-primary btn-pill btn-block" disabled>Try again in ${o.wait} s</button>` : AU.primary('Sign in', o.dis)}
+    <div class="or">or</div>
+    ${AU.google('btn-secondary', 'Continue with Google', o.off)}
+    <p class="alt">New to Trackr? <a href="0b-sign-up.html">Create an account</a></p>
+  </div>`;
+K.mount({
+  id: '0d', name: 'Sign in', kind: 'auth',
+  states: [
+    { key: 'empty', label: 'Empty', content: () => page({ dis: true }) },
+    { key: 'filled', label: 'Filled', content: () => page({ em: E, pw: 'liftheavy2026' }) },
+    { key: 'wrong', label: 'Wrong', content: () => page({ em: E, pw: 'liftheavy2025', err: AU.formError('Email or password is wrong', 'Check both, or reset your password.') }) },
+    { key: 'slowed', label: 'Slowed down', content: () => page({ em: E, pw: 'liftheavy2024', wait: 30, err: AU.formError('Too many tries', 'Wait 30 seconds, then try again. Or reset your password.', 'warn') }) },
+    { key: 'submitting', label: 'Submitting', content: () => page({ em: E, pw: 'liftheavy2026', busy: true }) },
+    { key: 'expired', label: 'Session expired', content: () => page({ em: E, lede: 'Your session ended. Sign in to carry on where you were.', top: AU.formError('3 sets are saved on this phone', 'They sync as soon as you sign in.') }) },
+    { key: 'offline', label: 'Offline', content: () => page({ em: E, pw: 'liftheavy2026', off: true, dis: true, err: AU.offlineNote() }) },
+  ],
+});
+</script>
+</body>
+</html>

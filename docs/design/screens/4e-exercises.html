@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Search filters in place (no animation). Show archived expands in place.
+- Tapping an exercise opens 1e (edit) as a sheet (base 200 ms).
+- Reduced motion: no change.
+
+Notes:
+- The user's exercises A–Z: type icon, number of days logged, last logged date. Archived ones collapsed at the bottom.
+- New exercise (1e, create) is the yellow primary at the bottom.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4e Exercises</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const COUNTS = [11, 9, 14, 6, 8, 10, 4, 9, 7, 5, 6, 7, 5, 4, 6, 12, 13, 6, 5, 7, 0, 4];
+const row = ([n, t, last], i) => `<a class="row" href="1e-exercise.html?state=edit"><span class="lead">${A.MI(A.muscleOf(n))}</span><span class="grow"><span class="nm" style="display:block">${n}</span><span class="sub" style="display:block">${A.muscleOf(n) || 'No muscle group'} · ${last ? `${COUNTS[i]} days · last ${last}` : 'never logged'}</span></span>${I('right')}</a>`;
+const search = (q) => `<div class="search" style="margin-bottom:var(--space-3)">${I('search')}<input class="input" type="search" placeholder="Search your exercises" aria-label="Search exercises" value="${q || ''}">${q ? `<button class="icon-btn clear" aria-label="Clear search">${I('x')}</button>` : ''}</div>`;
+const body = (o) => {
+  if (o.loading) return `${search()}<div class="list" aria-busy="true">${Array.from({ length: 7 }, () => `<div class="row" aria-hidden="true"><span class="sk" style="width:36px;height:36px"></span><div class="grow"><div class="sk-line" style="width:150px"></div><div class="sk-line" style="width:110px;height:11px;margin-top:8px"></div></div></div>`).join('')}</div>`;
+  if (o.empty) return `<div class="empty dashed"><p class="t-base">No exercises yet</p><p class="t-sm muted">Exercises you log or add to your split show up here. The built-in library is in Log an exercise (+).</p></div>`;
+  if (o.nomatch) return `${search('Hip thrust')}<div class="empty"><p class="t-base">No exercise called "Hip thrust"</p><p class="t-sm muted">Check the spelling, or create it.</p><a class="btn btn-secondary btn-sm" href="1e-exercise.html?state=prefill">${I('plus')}Create "Hip thrust"</a></div>`;
+  return `${search()}<div class="list">${D.library.map(row).join('')}</div><button class="row card" style="margin-top:var(--space-3);color:var(--muted)">${I('archive')}<span class="grow">Archived (2)</span>${I(o.archived ? 'up1' : 'down')}</button>
+    ${o.archived ? `<div class="list" style="margin-top:2px">${[['Smith machine squat', 'w', 'Mon 4 May'], ['Pec deck', 'w', 'Thu 12 Mar']].map((e) => row(e, 0).replace(/\d+ days · /, '')).join('')}</div>` : ''}`;
+};
+const page = (o) => A.settingsPage({ title: 'Exercises', body: body(o), foot: o.loading ? '' : `<a class="btn btn-primary btn-pill btn-block" href="1e-exercise.html">${I('plus')}New exercise</a>` });
+const st = (key, label, o) => ({ key, label, phone: () => page(o).phone(), desktop: () => page(o).desktop() });
+K.mount({
+  id: '4e', name: 'Exercises', kind: 'page',
+  states: [st('filled', 'Filled', {}), st('loading', 'Loading', { loading: true }), st('empty', 'Empty', { empty: true }), st('nomatch', 'Search, no match', { nomatch: true }), st('archived', 'Archived open', { archived: true })],
+});
+</script>
+</body>
+</html>

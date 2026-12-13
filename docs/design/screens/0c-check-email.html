@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- None. The resend countdown updates its number once a second (text only, no animation).
+
+Notes:
+- Shown after 0e Send link (and Change password in 4a). It never says whether the account exists: "if it has an account".
+- Open mail app is the primary on phone (mailto: opens the default mail app); on desktop it is not shown.
+- Resend unlocks after 60 s. Rate limited: the server refuses more for 15 minutes.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0c Check your email</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const page = (o, v) => `${AU.top(true)}
+  <div class="big-ico" style="margin-bottom:20px">${I('mail')}</div>
+  <h1>Check your email</h1>
+  <p class="lede">If <span class="mail-addr">${AU.email}</span> has a Trackr account, a link to set a new password is on its way. It works for 1 hour.</p>
+  ${o.note ? `<div style="margin-top:20px">${o.note}</div>` : ''}
+  <div class="foot">
+    ${v === 'desktop' ? '' : `<a class="btn btn-primary btn-pill btn-block" href="mailto:">${I('mail')}Open mail app</a>`}
+    <button class="btn btn-secondary btn-pill btn-block"${o.wait ? ' disabled' : ''}>${o.wait ? `Resend in ${o.wait} s` : 'Resend link'}</button>
+    <p class="alt"><a href="0d-sign-in.html">Back to sign in</a></p>
+  </div>`;
+K.mount({
+  id: '0c', name: 'Check your email', kind: 'auth',
+  states: [
+    { key: 'sent', label: 'Sent', content: (v) => page({ wait: 42 }, v) },
+    { key: 'ready', label: 'Resend ready', content: (v) => page({}, v) },
+    { key: 'resent', label: 'Resent', content: (v) => page({ wait: 60, note: `<div class="form-error" role="status"><span class="c-good">${I('ok')}</span><div><p>Sent again at 18:44</p><p>Check spam if it isn't there in a minute.</p></div></div>` }, v) },
+    { key: 'limited', label: 'Rate limited', content: (v) => page({ wait: 0, note: AU.formError('Too many links asked for', 'Try again in 15 minutes. The last link still works until it expires.', 'warn') }, v).replace('>Resend link<', ' disabled>Resend link<') },
+  ],
+});
+</script>
+</body>
+</html>

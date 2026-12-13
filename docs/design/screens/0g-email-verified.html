@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- The green check appears in place (no draw-on). Nothing else moves.
+
+Notes:
+- From the verification email (/verify?token=…). Continue goes to 1a Today (or to the onboarding step they left).
+- The verify banner on Today disappears once verified.
+- Expired or used: Send a new link sends a fresh verification email to the signed-in address.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0g Email verified</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const ok = (t, l) => `${AU.top(false)}
+  <div class="big-ico" style="margin-bottom:20px;background:var(--good);color:var(--on-good)">${I('check')}</div>
+  <h1>${t}</h1>
+  <p class="lede">${l}</p>
+  <div class="foot">${AU.primary('Continue to Today')}</div>`;
+K.mount({
+  id: '0g', name: 'Email verified', kind: 'auth',
+  states: [
+    { key: 'verified', label: 'Verified', content: () => ok('Email confirmed', `<span class="mail-addr">${AU.email}</span> is confirmed. Password resets and account emails go there.`) },
+    { key: 'already', label: 'Already verified', content: () => ok('Already confirmed', `<span class="mail-addr">${AU.email}</span> was confirmed earlier. Nothing else to do.`) },
+    { key: 'expired', label: 'Expired or used', content: () => `${AU.top(false)}
+      <div class="big-ico" style="margin-bottom:20px">${I('clock')}</div>
+      <h1>This link has expired</h1>
+      <p class="lede">Confirmation links work once, for 24 hours. We'll send a fresh one to <span class="mail-addr">${AU.email}</span>.</p>
+      <div class="foot">${AU.primary('Send a new link')}<p class="alt"><a href="1a-today.html">Go to Today</a></p></div>` },
+  ],
+});
+</script>
+</body>
+</html>

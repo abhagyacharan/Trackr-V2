@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Range 3M / 1Y / All: the line redraws in place (no morph, no draw-on). The best number changes with NumberFlow (base 200 ms).
+- Tapping a point (phone) or hovering (desktop): crosshair and tooltip appear at once; tapping elsewhere clears them.
+- Tapping a history day opens 2c (sheet slides up, base 200 ms).
+- Reduced motion: no change.
+
+Notes:
+- The chart is best estimated 1RM per day (Epley, best set of 12 reps or fewer); red dots mark PR days. Bodyweight lifts
+  with no added weight chart most reps per day.
+- The numbers behind the chart are on the page as text (best by reps, history), so the chart is never the only way to read them.
+- Best by reps lists only rep counts actually done (1 to 12, then 13+).
+- History is by day, newest first, 20 at a time; the day's best set is marked, PR sets carry the PR chip.
+- Header: Log opens 1b for this lift; the pencil opens 1e (edit exercise).
+- Desktop: chart and best by reps side by side, history below.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2b Lift</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .best { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); padding: 0 4px; }
+  .best .num { font-size: var(--text-2xl); line-height: .9; }
+  .best .num small { font-family: var(--font-body); font-size: var(--text-base); font-weight: 700; color: var(--muted); margin-left: 4px; }
+  .best p { font-size: var(--text-sm); color: var(--muted); margin-top: 6px; }
+  .chart-card { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-3) var(--space-3) var(--space-2); }
+  .reps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--background); border-radius: var(--radius-md); overflow: hidden; }
+  .reps div { background: var(--surface); padding: 10px 12px; }
+  .reps .r { font-size: var(--text-xs); color: var(--muted); font-weight: 700; }
+  .reps .num { display: block; font-size: 24px; line-height: 1.1; margin-top: 2px; }
+  .reps .d { font-size: var(--text-xs); color: var(--muted); }
+  .reps .is-pr .d { color: var(--pr); font-weight: 700; }
+  .day { display: block; text-decoration: none; padding: var(--space-3) 14px; background: var(--surface); border: 0; width: 100%; text-align: left; color: var(--ink); }
+  .day .dh { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: var(--text-sm); }
+  .day .dh span { color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
+  .day .setrow { margin-top: var(--space-2); gap: 6px; }
+  .day .set { min-height: 34px; font-size: 18px; padding: 0 10px; }
+  .day .set.best { box-shadow: inset 0 0 0 2px var(--ink); }
+  .day .set.pr { box-shadow: none; }
+  .desk .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-6); align-items: start; }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_charts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const BENCH = [['14 Sep', 57.5], ['17 Sep', 58.3], ['21 Sep', 58.3], ['24 Sep', 60, 1], ['28 Sep', 59.2], ['1 Oct', 61.3, 1], ['5 Oct', 60], ['8 Oct', 62.5, 1], ['12 Oct', 62.5], ['15 Oct', 63.3, 1], ['19 Oct', 62.5], ['26 Oct', 64.2, 1], ['2 Nov', 63.3], ['5 Nov', 65, 1], ['9 Nov', 65], ['16 Nov', 66.7, 1], ['19 Nov', 65.8], ['23 Nov', 67.5, 1], ['30 Nov', 70, 1, '60 × 5'], ['7 Dec', 72.9, 1, '62.5 × 5']].map(([l, y, pr, set]) => ({ l, y, pr: !!pr, set }));
+const PULL = [['16 Oct', 8], ['19 Oct', 8], ['23 Oct', 9, 1], ['30 Oct', 9], ['2 Nov', 10, 1], ['9 Nov', 10], ['13 Nov', 10], ['16 Nov', 11, 1], ['23 Nov', 11], ['27 Nov', 11], ['30 Nov', 12, 1], ['7 Dec', 12]].map(([l, y, pr]) => ({ l, y, pr: !!pr, set: `${y} reps` }));
+const REPS = { bench: [['1 rep', '70', '16 Nov'], ['3 reps', '65', '23 Nov'], ['5 reps', '62.5', 'PR 7 Dec', 1], ['6 reps', '60', '2 Nov'], ['8 reps', '57.5', '9 Nov'], ['10 reps', '50', '26 Oct'], ['12 reps', '40', '14 Sep'], ['13+', '30 × 15', '14 Sep']],
+  pull: [['Most reps', '12', 'PR 30 Nov', 1], ['+5 kg', '8', '23 Nov'], ['+10 kg', '5', '9 Nov'], ['+15 kg', '3', '7 Dec']] };
+const HIST = {
+  bench: [['Mon 7 Dec', ['40 × 10', '50 × 8', '57.5 × 5', ['62.5 × 5', 'pr']]], ['Mon 30 Nov', ['40 × 10', '50 × 8', ['60 × 5', 'pr']]], ['Mon 23 Nov', ['50 × 8', '60 × 3', ['65 × 3', 'pr']]], ['Thu 19 Nov', ['40 × 10', '50 × 8', ['57.5 × 6', 'best']]], ['Mon 16 Nov', ['50 × 5', '60 × 3', ['70 × 1', 'pr']]]],
+  pull: [['Mon 7 Dec', ['10 reps', ['+15 × 3', 'best'], '11 reps']], ['Mon 30 Nov', ['8 reps', ['12 reps', 'pr'], '10 reps']], ['Fri 27 Nov', ['10 reps', ['11 reps', 'best']]]],
+};
+const best = (o) => `<div class="best"><div><span class="num">${o.bw ? '12' : o.one ? '67.1' : '72.9'}<small>${o.bw ? 'reps' : 'kg'}</small></span><p>${o.bw ? 'Most reps · PR Mon 30 Nov' : o.one ? 'Best estimated 1RM · 57.5 × 5 · today, first log' : 'Best estimated 1RM · 62.5 × 5 · PR Mon 7 Dec'}</p></div></div>`;
+const range = () => `<div class="seg" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="true">3M</button><button role="radio" aria-checked="false">1Y</button><button role="radio" aria-checked="false">All</button></div>`;
+const chart = (o, w) => {
+  if (o.one) return `<div class="chart-card" style="padding:var(--space-5) var(--space-4)"><p class="t-base b">The chart needs two days</p><p class="t-sm muted" style="margin-top:4px">Log Bench press on another day and the line starts here. Your first day is below.</p></div>`;
+  const pts = o.bw ? PULL : BENCH;
+  return `<div class="chart-card">${CH.line({ pts, w, h: w > 500 ? 280 : 210, unit: o.bw ? 'reps' : 'kg', sel: o.bw ? 10 : pts.length - 1, xl: o.bw ? null : [[0, 'Sep'], [5, 'Oct'], [12, 'Nov'], [pts.length - 1, 'Dec']], ticks: o.bw ? [8, 10, 12] : null, label: o.bw ? 'Most reps per day, 3 months, rising from 8 to 12' : 'Best estimated 1RM per day, 3 months, rising from 57.5 to 72.9 kg' })}
+    <p class="t-xs muted" style="display:flex;gap:6px;align-items:center;margin:4px 4px 0"><span style="width:10px;height:10px;border-radius:50%;background:var(--pr-fill);display:inline-block"></span>PR day</p></div>`;
+};
+const reps = (o) => `<div class="sec-h"><h2>Best by reps</h2></div><div class="reps">${(o.one ? [['5 reps', '57.5', 'Sun 13 Dec']] : REPS[o.bw ? 'pull' : 'bench']).map(([r, w, d, pr]) => `<div class="${pr ? 'is-pr' : ''}"><span class="r">${r}</span><span class="num">${w}</span><span class="d">${d}</span></div>`).join('')}</div>`;
+const hist = (o) => {
+  const days = o.one ? [['Sun 13 Dec', ['40 × 10', ['57.5 × 5', 'best']]]] : HIST[o.bw ? 'pull' : 'bench'];
+  return `<div class="sec-h"><h2>History</h2><span class="cnt">${o.one ? '1 day' : o.bw ? '12 days' : '20 days'}</span></div><div class="list">${days.map(([d, sets]) => `<a class="day" href="2c-day-entry.html"><div class="dh">${d}<span>${sets.length} sets ${I('right')}</span></div><div class="setrow">${sets.map((s) => { const [t, f] = Array.isArray(s) ? s : [s]; return `<span class="set ${f || ''}"${f === 'pr' ? ` aria-label="${t}, PR"` : f === 'best' ? ` aria-label="${t}, best set"` : ''}>${t}</span>`; }).join('')}</div></a>`).join('')}</div>`;
+};
+const name = (o) => (o.bw ? 'Pull-ups' : 'Bench press');
+const actions = (o) => `<button class="icon-btn" aria-label="Edit exercise">${I('pencil')}</button><a class="btn btn-secondary btn-sm" href="1b-log-sheet.html">${I('plus')}Log</a>`;
+const skel = () => `<div aria-busy="true" aria-label="Loading"><div class="sk" style="width:150px;height:56px;margin:4px"></div><div class="sk-line" style="width:220px;margin:10px 4px 0"></div><div class="sk-block" style="height:230px;margin-top:20px"></div><div class="sk-block" style="height:120px;margin-top:20px"></div></div>`;
+const phone = (o) => {
+  if (o.loading) return A.phoneSub({ title: name(o), nameTitle: true, actions: actions(o), active: 'Progress', body: skel() });
+  if (o.error) return A.phoneSub({ title: name(o), nameTitle: true, active: 'Progress', body: A.errorCard('Bench press') });
+  return A.phoneSub({ title: name(o), nameTitle: true, actions: actions(o), active: 'Progress', off: o.off, body: `${best(o)}<div style="display:flex;justify-content:flex-end;margin:14px 0 10px">${range()}</div>${chart(o, 358)}${reps(o)}${hist(o)}` });
+};
+const desk = (o) => {
+  const panel = `<a class="btn btn-ghost" style="margin:-8px 0 12px -12px;align-self:flex-start" href="2a-progress.html">${I('back')}Progress</a><p class="date">${o.bw ? 'Bodyweight' : 'Barbell · kg'}</p><h1 class="pt" style="font-size:var(--text-xl);line-height:var(--leading-xl);text-transform:none;font-family:var(--font-body)">${name(o)}</h1>${o.loading || o.error ? '' : `<div style="margin-top:24px">${best(o)}</div><div style="display:flex;gap:var(--space-2);margin-top:24px"><a class="btn btn-secondary" href="1b-log-sheet.html?view=desktop">${I('plus')}Log ${name(o)}</a><button class="btn btn-ghost">${I('pencil')}Edit</button></div>`}`;
+  if (o.loading) return A.desk({ active: 'Progress', panel, main: `<div class="sk-block" style="height:320px"></div>` });
+  if (o.error) return A.desk({ active: 'Progress', panel, main: `<div class="col" style="margin-top:88px">${A.errorCard(name(o))}</div>` });
+  return A.desk({ active: 'Progress', panel, off: o.off, main: `<div class="main-head"><h2>Trend</h2>${range()}</div><div class="grid2"><div>${chart(o, 540)}</div><div style="margin-top:-20px">${reps(o)}</div></div><div class="col" style="max-width:none">${hist(o)}</div>` });
+};
+const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
+K.mount({
+  id: '2b', name: 'Lift', kind: 'page',
+  states: [both('filled', 'Filled', {}), both('loading', 'Loading', { loading: true }), both('one', 'One day only', { one: true }), both('bw', 'Bodyweight', { bw: true }), both('offline', 'Offline', { off: 0 }), both('error', 'Error', { error: true })],
+});
+</script>
+</body>
+</html>

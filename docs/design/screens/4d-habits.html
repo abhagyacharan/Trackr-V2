@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Adding: the new row appears at the end in place (base 200 ms fade + 6 px rise). Archive folds the row out (base 200 ms) with Undo.
+- Reorder: as 4b. Suggestion chips: tapping one adds it at once (the chip turns into a row).
+- Reduced motion: rows appear and go in place.
+
+Notes:
+- Active habits in order. The first four show on Today in the 2×2 grid; the rest behind "Show all".
+- Each row: name and ticked days in the last 7 (dots, plus the count in words).
+- At most 10 active. Archived habits sit collapsed at the bottom and keep their ticks.
+- Empty: suggestions Creatine, Protein, Water, Stretch, plus your own.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4d Habits</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .wk { display: flex; gap: 3px; } .wk i { width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--hairline); } .wk i.on { background: var(--good); box-shadow: none; }
+  .divide { height: 2px; background: var(--background); margin: 0; }
+  .on-today { font-size: var(--text-xs); font-weight: 700; color: var(--muted); padding: 8px 14px 6px; background: var(--surface); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const TICKS = [[1, 1, 0, 1, 1, 1, 1], [1, 0, 0, 1, 0, 1, 0], [1, 1, 1, 1, 1, 0, 1], [0, 0, 1, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 1, 1, 0]];
+const row = (h, i) => { const n = TICKS[i].reduce((a, b) => a + b); return `<div class="row"><span class="handle" aria-hidden="true">${I('grip')}</span><span class="grow"><span class="nm" style="display:block">${h.name}</span><span class="sub" style="display:flex;gap:8px;align-items:center"><span class="wk" aria-hidden="true">${TICKS[i].map((t) => `<i class="${t ? 'on' : ''}"></i>`).join('')}</span>${n} of last 7 days</span></span><button class="icon-btn" aria-label="Options for ${h.name}">${I('more')}</button></div>`; };
+const adder = (o) => `<div class="card" style="margin-top:var(--space-3)"><div class="field${o.err ? ' is-error' : ''}"><label class="lbl" for="nh">New habit</label><div style="display:flex;gap:var(--space-2)"><input class="input" id="nh" value="${o.val || ''}" placeholder="e.g. Fish oil" style="flex:1${o.err ? '' : ';outline:3px solid var(--focus);outline-offset:2px'}"${o.err ? ' aria-invalid="true" aria-describedby="nh-e"' : ''}><button class="btn btn-primary${o.busy ? ' is-busy' : ''}">${o.busy ? `Adding ${A.dots()}` : 'Add'}</button></div>${o.err ? `<p class="err" id="nh-e">${I('info')}${o.err}</p>` : ''}</div></div>`;
+const body = (o) => {
+  if (o.empty) return `<div class="empty"><p class="t-base">Pick a few to start</p><p class="t-sm muted">Each one is a tick on Today. Tap to add, or type your own.</p><div style="display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)">${['Creatine', 'Protein', 'Water', 'Stretch'].map((n) => `<button class="chip chip-tap">${I('plus')}${n}</button>`).join('')}</div></div>${adder({})}`;
+  return `<div class="list"><p class="on-today">On Today</p>${D.habits.slice(0, 4).map(row).join('')}<p class="on-today">Behind Show all</p>${D.habits.slice(4).map((h, i) => row(h, i + 4)).join('')}</div>
+    ${o.adding || o.err || o.busy ? adder(o) : ''}
+    <button class="row card" style="margin-top:var(--space-3);color:var(--muted)">${I('archive')}<span class="grow">Archived (2)</span>${I('down')}</button>`;
+};
+const page = (o) => A.settingsPage({ title: 'Habits', lede: '6 of 10 active. The first four show on Today.', body: body(o),
+  foot: o.empty || o.adding || o.err || o.busy ? '' : `<button class="btn btn-primary btn-pill btn-block">${I('plus')}Add habit</button>` });
+const st = (key, label, o) => ({ key, label, phone: () => page(o).phone(), desktop: () => page(o).desktop() });
+K.mount({
+  id: '4d', name: 'Habits', kind: 'page',
+  states: [st('filled', 'Filled', {}), st('empty', 'Empty (suggestions)', { empty: true }), st('adding', 'Adding', { adding: true, val: 'Fish oil' }), st('error', 'Name taken', { val: 'water 3 l', err: 'You already have Water 3 L.' }), st('saving', 'Saving', { val: 'Fish oil', busy: true })],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- Automated look at every screen × state × theme × width: horizontal overflow, clipped text, tap targets under 44 px,
+     text contrast under WCAG AA. Serve the folder over http (file:// iframes are cross-origin) and open _check.html;
+     ?only=1a,1b limits the screens. The report lands in #out (also readable with chrome --dump-dom). -->
+<html lang="en"><head><meta charset="utf-8"><title>Screen checks</title>
+<style>body{font:13px/1.4 system-ui;margin:16px} iframe{border:0;position:absolute;left:-5000px;top:0} pre{white-space:pre-wrap}</style></head>
+<body><pre id="out">running…</pre><iframe id="f"></iframe>
+<script src="_screens.js"></script>
+<script>
+const only = new URLSearchParams(location.search).get('only');
+const lum = (c) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const parse = (s) => { const m = s.match(/[\d.]+/g); return m ? m.map(Number) : null; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const blend = (fg, bg) => { const a = fg[3] ?? 1; return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a)); };
+function bgOf(el, win) {
+  const stack = [];
+  for (let e = el; e; e = e.parentElement) { const c = parse(win.getComputedStyle(e).backgroundColor); if (c && (c[3] ?? 1) > 0) { stack.push(c); if ((c[3] ?? 1) >= 1) break; } }
+  let bg = [255, 255, 255];
+  for (let i = stack.length - 1; i >= 0; i--) bg = blend(stack[i], bg);
+  return bg;
+}
+function check(doc, win, W) {
+  const out = [];
+  const frame = doc.querySelector('.phone, .desk'); if (!frame) return ['no frame'];
+  const fr = frame.getBoundingClientRect();
+  const skip = (e) => e.closest('svg, .scrim, .fade, iframe, [aria-hidden="true"], .sr, .pb, .chips:not(.wrap) > *');
+  const visible = (e, r) => r.width > 0 && r.height > 0 && win.getComputedStyle(e).visibility !== 'hidden';
+  for (const e of frame.querySelectorAll('*')) {
+    if (skip(e)) continue;
+    const r = e.getBoundingClientRect(); if (!visible(e, r)) continue;
+    const name = `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} "${(e.textContent || e.value || '').trim().slice(0, 30)}"`;
+    if (r.right > fr.right + 1 || r.left < fr.left - 1) out.push(`overflow-x ${Math.round(r.left - fr.left)}→${Math.round(r.right - fr.left)}: ${name}`);
+    const cs = win.getComputedStyle(e);
+    if (e.scrollWidth > e.clientWidth + 2 && cs.overflowX !== 'visible' && cs.textOverflow !== 'ellipsis' && !e.matches('.body, .main, .scroll, .auth, .dk-center, .list, .reps, .kv, .gone, input, .sheet, .dialog, .chips')) out.push(`clipped ${e.scrollWidth}>${e.clientWidth}: ${name}`);
+    if (e.matches('button, a, input, [role="checkbox"], [role="radio"], [role="switch"]') && !e.disabled && !e.closest('p, .legal, .alt, .t-xs')) {
+      if (r.height < 43.5 || r.width < 43.5) out.push(`target ${Math.round(r.width)}×${Math.round(r.height)}: ${name}`);
+    }
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own && !e.closest('[disabled], .is-disabled, [aria-disabled="true"], .btn[disabled]') && cs.opacity === '1') {
+      let op = 1; for (let p = e; p; p = p.parentElement) op *= Number(win.getComputedStyle(p).opacity);
+      if (op < 0.99) continue;
+      const fg = parse(cs.color), bg = bgOf(e, win), c = ratio(blend(fg, bg), bg);
+      const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
+      const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
+      if (c < need - 0.05) out.push(`contrast ${c.toFixed(2)} < ${need}: ${name}`);
+    }
+  }
+  return out;
+}
+const load = (f, src) => new Promise((res) => { f.onload = () => setTimeout(res, 120); f.src = src; });
+(async () => {
+  const f = document.getElementById('f'); const log = []; let n = 0, bad = 0;
+  for (const g of SCREENS) for (const [id, slug, , , views] of g.items) {
+    if (only && !only.split(',').includes(id)) continue;
+    const file = `${id}-${slug}.html`;
+    await load(f, `${file}?bare=1`);
+    const def = f.contentWindow.SCREEN; if (!def) { log.push(`${file}: no SCREEN`); continue; }
+    for (const view of def.views || views || ['phone', 'desktop']) for (const theme of ['dark', 'light']) for (const st of def.states) {
+      const [W, H] = view === 'desktop' ? [1440, 900] : [390, 844];
+      f.style.width = W + 'px'; f.style.height = H + 'px';
+      await load(f, `${file}?bare=1&state=${st.key}&theme=${theme}&view=${view}`);
+      await f.contentDocument.fonts.ready;
+      const res = [...new Set(check(f.contentDocument, f.contentWindow, W))]; n++;
+      if (res.length) { bad++; log.push(`\n${id} ${st.key} ${theme} ${view}\n  ${res.join('\n  ')}`); }
+    }
+  }
+  document.getElementById('out').textContent = `DONE ${n} renders, ${bad} with findings\n${log.join('\n')}`;
+})();
+</script></body></html>

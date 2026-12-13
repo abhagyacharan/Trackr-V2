@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Sync now: the button shows "Syncing" with static dots, then "Synced 18:43" updates in place. No spinner over content.
+- Disconnect opens 4g (sheet on phone, dialog on desktop).
+- Reduced motion: no change.
+
+Notes:
+- Status said in words and an icon, never colour alone: Connected (green check), Needs reconnecting (amber warning),
+  Not connected, Invite-only, Sync failed.
+- Shows the Google account email, exactly what is read (four activity numbers), last sync and when access ends in testing mode.
+- Connect / Reconnect are activity actions: the blue button. Disconnect is a red outline (it deletes data).
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4f Google and Fitbit</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .kv { display: grid; gap: 2px; background: var(--background); border-radius: var(--radius-md); overflow: hidden; margin-top: var(--space-3); }
+  .kv div { background: var(--surface); padding: var(--space-3) var(--space-4); display: flex; justify-content: space-between; gap: var(--space-4); font-size: var(--text-sm); }
+  .kv dt { color: var(--muted); font-weight: 600; } .kv dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .stat { display: flex; gap: var(--space-3); align-items: center; }
+  .stat .ico { width: 28px; height: 28px; }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const status = (ico, cls, t, s) => `<div class="card"><div class="stat"><span class="${cls}">${I(ico)}</span><div><p class="t-lg">${t}</p><p class="t-sm muted">${s}</p></div></div></div>`;
+const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const READS = 'Steps, active minutes, calories, distance';
+const B = {
+  connected: (o) => `${status('ok', 'c-good', 'Connected', 'Fitbit data comes in through your Google account.')}${kv([['Google account', D.email], ['Reads', READS], ['Last synced', o.busy ? 'Syncing…' : 'Today 18:20'], ['Access ends', 'Sat 19 Dec · reconnect weekly while Trackr is in testing']])}`,
+  expired: () => `${status('alert', 'c-warn', 'Needs reconnecting', 'Google ended access on Fri 11 Dec. Your synced days are kept.')}${kv([['Google account', D.email], ['Reads', READS], ['Last synced', 'Fri 11 Dec 22:05']])}`,
+  none: () => `${status('activity', 'c-act', 'Not connected', 'Connect to see steps and activity next to your gym days.')}${kv([['Reads', READS], ['Never reads', 'Sleep, heart rate, location, weight, anything else']])}`,
+  notlisted: () => `${status('lock', 'muted', 'Invite-only for now', 'While Google reviews Trackr, only 100 listed accounts can connect.')}${kv([['Ask for access', '<a href="mailto:access@trackr.example">access@trackr.example</a>']])}`,
+  syncerr: () => `${status('info', 'c-bad', 'Last sync failed', "Fitbit didn't answer at 18:20. We'll try again tonight, or try now.")}${kv([['Google account', D.email], ['Reads', READS], ['Last good sync', 'Today 14:02']])}`,
+};
+const FOOT = {
+  connected: (o) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)"><button class="btn btn-danger">Disconnect</button><button class="btn btn-secondary${o.busy ? ' is-busy' : ''}">${o.busy ? `Syncing ${A.dots()}` : `${I('refresh')}Sync now`}</button></div>`,
+  expired: () => `<button class="btn btn-act btn-pill btn-block">Reconnect Fitbit</button><button class="btn btn-ghost btn-block" style="color:var(--bad)">Disconnect and delete data</button>`,
+  none: () => `<button class="btn btn-act btn-pill btn-block">Connect Fitbit</button>`,
+  notlisted: () => `<a class="btn btn-secondary btn-pill btn-block" href="mailto:access@trackr.example">${I('mail')}Request access</a>`,
+  syncerr: () => `<button class="btn btn-secondary btn-pill btn-block">${I('refresh')}Try again</button><button class="btn btn-ghost btn-block" style="color:var(--bad)">Disconnect</button>`,
+};
+const page = (k, o = {}) => A.settingsPage({ title: 'Fitbit', lede: 'Google and Fitbit', body: B[k](o), foot: FOOT[k](o) });
+const st = (key, label, k, o) => ({ key, label, phone: () => page(k, o).phone(), desktop: () => page(k, o).desktop() });
+K.mount({
+  id: '4f', name: 'Google and Fitbit', kind: 'page',
+  states: [st('connected', 'Connected', 'connected'), st('syncing', 'Syncing now', 'connected', { busy: true }), st('expired', 'Expired (reconnect)', 'expired'), st('none', 'Not connected', 'none'), st('notlisted', 'Not on test list', 'notlisted'), st('syncerr', 'Sync error', 'syncerr')],
+});
+</script>
+</body>
+</html>

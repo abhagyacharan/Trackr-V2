@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: a full-screen page slides up (base 200 ms). Desktop: dialog fades in (fast 120 ms).
+- Delete forever enables in place once the typed email matches (no animation beyond the fast opacity change).
+- Working: "Deleting" with static dots; then 0a Welcome with the "account deleted" note.
+- Reduced motion: no slide or fade.
+
+Notes:
+- Full-screen on phone (inventory). Counts of what goes; backups age out within 30 days; a confirmation email follows.
+- Export first is offered before anything is deleted.
+- The email must match exactly (case-insensitive). The button is the filled danger: the one irreversible action in the app.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4i Delete account dialog</title>
+<link rel="stylesheet" href="_base.css">
+<style> .gone { display: grid; gap: 2px; background: var(--background); border-radius: var(--radius-md); overflow: hidden; margin-top: var(--space-4); }
+  .gone div { background: var(--surface); display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-3) var(--space-4); font-size: var(--text-sm); }
+  .gone .num { font-size: 24px; } .dialog .gone div { background: var(--well); } </style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const body = (o) => `<h1 style="font-family:var(--font-display);font-weight:900;font-size:40px;line-height:1;text-transform:uppercase">Delete your account?</h1>
+  <p class="t-base" style="margin-top:var(--space-3)">This deletes your account and everything in it, now. It can't be undone.</p>
+  <div class="gone">${[['1,284', 'sets'], ['96', 'days logged'], ['64', 'Fitbit days'], ['6', 'habits and their ticks']].map(([n, l]) => `<div><span>${l}</span><span class="num">${n}</span></div>`).join('')}</div>
+  <p class="t-sm muted" style="margin-top:var(--space-3)">Encrypted backups age out within 30 days. We'll email ${D.email} when it's done.</p>
+  <a class="btn btn-secondary btn-block" style="margin-top:var(--space-4)" href="4h-export.html">${I('download')}Export first</a>
+  <div style="margin-top:var(--space-5)">${AU.field({ id: 'em', label: 'Type your email to confirm', type: 'email', auto: 'off', placeholder: D.email, value: o.val || '', err: o.mismatch ? "That isn't this account's email." : '' })}</div>
+  ${o.err ? `<div style="margin-top:var(--space-3)">${AU.formError("Couldn't delete your account", 'Nothing was deleted. Check your connection and try again.')}</div>` : ''}
+  <div style="display:grid;gap:var(--space-2);margin-top:var(--space-5)">
+    <button class="btn btn-danger-fill btn-pill btn-block${o.busy ? ' is-busy' : ''}"${o.ok ? '' : ' disabled'}${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Deleting ${A.dots()}` : `${I('trash')}Delete forever`}</button>
+    <button class="btn btn-ghost btn-block">Cancel</button>
+  </div>`;
+const phone = (o) => `<div class="scr rubber">${A.status()}<header class="ph"><a class="icon-btn" href="4a-settings.html" aria-label="Close">${I('x')}</a></header><div class="body no-dock" style="padding-left:24px;padding-right:24px">${body(o)}</div></div>`;
+const desk = (o) => `${A.back('4a-settings.html', 'filled', 'desktop')}<div class="scrim"></div><section class="dialog wide" role="alertdialog" aria-label="Delete your account" style="overflow-y:auto;scrollbar-width:none">${body(o)}</section>`;
+const st = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
+K.mount({
+  id: '4i', name: 'Delete account', kind: 'page',
+  states: [st('default', 'Default', {}), st('mismatch', 'Email mismatch', { val: 'sam.lift@gmail.com', mismatch: true }), st('match', 'Email matches', { val: D.email, ok: true }), st('working', 'Working', { val: D.email, ok: true, busy: true }), st('error', 'Error', { val: D.email, ok: true, err: true })],
+});
+</script>
+</body>
+</html>

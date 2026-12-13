@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: a full-height sheet slides up (base 200 ms ease-out). The muscle chips wrap onto two rows (no sideways scroll).
+  The search field is not focused on open, so Today and Recent
+  stay in view; tapping it raises the keyboard.
+- Typing or tapping a muscle chip filters the list in place, no animation. The chip fill changes at once (no slide).
+- Picking a row swaps this sheet for 1b (base 200 ms cross-fade of the contents).
+- Desktop: a dialog fades in (fast 120 ms) with the search focused; arrow keys move the highlight, Enter picks.
+- Reduced motion: no slide or fade.
+
+Notes (changed 2026-12-14: "Add exercise" becomes "Log an exercise", with a built-in library):
+- The + opens this from any tab. It never guesses an exercise; the likely ones are one tap away instead.
+- Order with no search and All: "Today · <day>" (the day's exercises, in split order), "Recent" (the last 5 logged that are
+  not in today's day), then "All exercises" A–Z.
+- The list is the built-in catalogue (about 150, shipped with the app, works offline) merged with the user's own exercises.
+  Picking a catalogue exercise copies it into the user's list on the first logged set.
+- Muscle chips (All, Chest, Back, Shoulders, Arms, Legs, Core) filter to one group A–Z, sections hidden. One chip at a time;
+  the chip is filled and says so to screen readers (aria-pressed). Search and chip combine.
+- Row: muscle icon (the same icon as its chip; a custom exercise with no muscle shows a dumbbell), name, then muscle,
+  "bodyweight" if it is, and "last <date>" or "today, N sets".
+- Search matches anywhere in the name. When the query is not an exact name, "Create '<query>'" sits at the end (1e, name and
+  the chip's muscle filled in). No result at all → an empty card with Create.
+- From 4c (Add on a split day) the same sheet adds to that day instead of opening 1b; the title says "Add to Push", and
+  Today and Recent are hidden, as are exercises already in that day.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1d Log an exercise</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, D } = A;
+const lastOf = Object.fromEntries(D.library.map(([n, , l]) => [n, l]));
+const todayOf = Object.fromEntries(D.exercises.filter((e) => e.today).map((e) => [e.name, e.today.sets]));
+const byName = Object.fromEntries(D.catalog.map((e) => [e[0], e]));
+const PUSH = D.exercises.map((e) => e.name);
+const RECENT = ['Deadlift', 'Front squat', 'Calf raise', 'Leg extension', 'Walking lunge'];
+
+const row = (name, o = {}) => {
+  const [n, t, m] = byName[name];
+  const when = o.fresh ? '' : todayOf[n] ? ` · today, ${todayOf[n]} sets` : lastOf[n] ? ` · last ${lastOf[n]}` : '';
+  return `<button class="row${o.active ? ' is-active' : ''}"><span class="lead">${A.MI(m)}</span><div class="grow"><div class="nm">${n}</div><div class="sub">${m}${t === 'bw' ? ' · bodyweight' : ''}${when}</div></div></button>`;
+};
+const list = (names, o = {}) => `<div class="list">${names.map((n, i) => row(n, { ...o, active: o.active && i === 0 })).join('')}${o.after || ''}</div>`;
+const az = (filter = () => true) => D.catalog.filter(filter).map((e) => e[0]).sort((a, b) => a.localeCompare(b, 'en-GB'));
+
+const head = (title, v) => `<div class="sh-head"><div class="grow"><h2>${title}</h2></div><button class="btn btn-ghost">${v === 'desktop' ? 'Close' : 'Cancel'}</button></div>`;
+const search = (q, v) => `<div class="search" style="margin-top:14px">${I('search')}<input class="input" type="search" aria-label="Search exercises" placeholder="Search exercises" value="${q}" ${v === 'desktop' && !q ? 'autofocus' : ''} style="${v === 'desktop' && !q ? 'outline:3px solid var(--focus);outline-offset:2px' : ''}">${q ? `<button class="icon-btn clear" aria-label="Clear search">${I('x')}</button>` : ''}</div>`;
+const chips = (on = 'All') => `<div class="chips wrap" role="group" aria-label="Muscle group">${['All', ...D.muscles].map((m) => `<button class="chip chip-tap chip-filter" aria-pressed="${m === on}">${m === 'All' ? '' : A.MI(m)}${m}</button>`).join('')}</div>`;
+const scroll = (html, v) => `<div class="scroll" style="margin-top:6px;${v === 'desktop' ? 'max-height:440px;overflow-y:auto;margin:6px -4px 0;padding:0 4px' : 'flex:1'}">${html}</div>`;
+const create = (q, sub = 'New exercise') => `<button class="row"><span class="lead" style="background:var(--accent);color:var(--on-accent)">${I('plus')}</span><div class="grow"><div class="nm">Create "${q}"</div><div class="sub">${sub}</div></div></button>`;
+const kbd = (v) => (v === 'desktop' ? '<p class="kbd-hint">↑ ↓ to move · Enter to pick · Esc closes</p>' : '');
+const page = (title, q, chip, body, v) => `${head(title, v)}${search(q, v)}${chips(chip, v)}${scroll(body, v)}${kbd(v)}`;
+
+const sections = (v, o = {}) => {
+  const today = `<p class="group-h" style="margin-top:var(--space-3)">Today · Push</p>${list(PUSH, { active: v === 'desktop', fresh: o.fresh })}`;
+  const recent = o.fresh ? '' : `<p class="group-h">Recent</p>${list(RECENT)}`;
+  const all = `<p class="group-h">All exercises</p>${list(az((e) => !PUSH.includes(e[0]) && (o.fresh || !RECENT.includes(e[0]))), { fresh: o.fresh })}`;
+  return today + recent + all;
+};
+
+K.mount({
+  id: '1d', name: 'Log an exercise', kind: 'sheet', full: true, wideDialog: true, label: 'Log an exercise',
+  backdrop: { phone: () => A.todayPhone({ trained: true }), desktop: () => A.todayDesk({ trained: true }) },
+  states: [
+    { key: 'filled', label: 'Filled', content: (v) => page('Log an exercise', '', 'All', sections(v), v) },
+    { key: 'muscle', label: 'Muscle chip (Legs)', content: (v) => page('Log an exercise', '', 'Legs',
+      `<p class="group-h" style="margin-top:var(--space-3)">Legs · ${az((e) => e[2] === 'Legs').length} exercises</p>${list(az((e) => e[2] === 'Legs'), { active: v === 'desktop' })}`, v) },
+    { key: 'search', label: 'Searching', content: (v) => page('Log an exercise', 'row', 'All',
+      `<p class="group-h" style="margin-top:var(--space-3)">5 matches</p>${list(az((e) => /row/i.test(e[0])), { active: v === 'desktop', after: create('row') })}`, v) },
+    { key: 'nomatch', label: 'No match', content: (v) => page('Log an exercise', 'Viking press', 'All',
+      `<div class="empty" style="margin-top:var(--space-3)"><p class="t-base">No exercise called "Viking press"</p><p class="t-sm muted">Create it once and it's in your list from now on.</p><a class="btn btn-primary btn-sm" href="1e-exercise.html?state=prefill">${I('plus')}Create "Viking press"</a></div>`, v) },
+    { key: 'loading', label: 'Loading', content: (v) => page('Log an exercise', '', 'All',
+      `<div style="margin-top:var(--space-3)" aria-busy="true" aria-label="Loading your exercises"><div class="sk" style="width:110px;height:16px;margin:0 4px var(--space-2)"></div><div class="list">${Array.from({ length: 7 }, (_, i) => `<div class="row" aria-hidden="true"><span class="sk" style="width:36px;height:36px"></span><div class="grow"><div class="sk-line" style="width:${140 + (i % 3) * 30}px"></div><div class="sk-line" style="width:110px;height:11px;margin-top:8px"></div></div></div>`).join('')}</div></div>`, v) },
+    { key: 'fresh', label: 'No history yet', content: (v) => page('Log an exercise', '', 'All', sections(v, { fresh: true }), v) },
+    { key: 'split', label: 'From 4c (Add to Push)', content: (v) => page('Add to Push', '', 'All',
+      `<p class="group-h" style="margin-top:var(--space-3)">All exercises · tap to add to Push</p>${list(az((e) => !PUSH.includes(e[0])), { active: v === 'desktop' })}`, v),
+      backdrop: { phone: () => A.back('4c-split-day.html', 'filled', 'phone'), desktop: () => A.back('4c-split-day.html', 'filled', 'desktop') } },
+  ],
+});
+</script>
+</body>
+</html>

@@ -109,6 +109,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
 ## Icons and imagery
 
 - **Icons:** Lucide, stroke 2, at 20 px (24 px in the island).
+- **Muscle icons** (added 2026-12-14): six drawn for Trackr in Lucide's style (24 grid, stroke 2, round ends): chest (a torso with pecs), back (a V torso with a spine), shoulders (a figure with rounded delts), arms (Lucide `biceps-flexed`), legs (two legs with knees), core (a waist with abs). They mark exercises by the muscle they train, on exercise rows (1d, 4c, 4e) and the muscle chips (1d, 1e). A custom exercise with no muscle shows Lucide `dumbbell`. No emoji: only arms and legs have one, and they look different on every phone. Paths: `docs/design/screens/_app.js` (`m-*`).
 - **Custom drawing:** the plate bar is our own SVG.
 - **No photos or illustrations** in the app. The marketing site (later) uses real screens of the app.
 - **Fonts:** both from Google Fonts, SIL OFL.

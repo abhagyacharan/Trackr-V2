@@ -6,7 +6,7 @@
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
 - **Milestone:** none yet (design phases). Next: M0 walking skeleton.
-- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens next. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
+- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 next. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** not deployed yet.
 
 ## What this is
@@ -88,7 +88,7 @@ docs/architecture.md  system diagram, data model, contracts
 
 | #   | Milestone        | Exit criteria                                                                                                       | Status |
 | --- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------ |
-| M0  | Walking skeleton | email + Google sign-in (0a–0g) and the 1a Today shell live over HTTPS on the tunnel; deploy on push; CI with gitleaks; nightly encrypted backup off the VM + one practice restore; installed on the maker's iPhone with Google sign-in tested there; memory limits set from `docker stats`; Health API spike answered | [ ]    |
+| M0  | Walking skeleton | email + Google sign-in (0a–0g) and the 1a Today shell live over HTTPS on the tunnel; the built-in exercise catalogue (about 150, with muscle groups) and 1d Log an exercise (Today, Recent, muscle chips, search, Create); deploy on push; CI with gitleaks; nightly encrypted backup off the VM + one practice restore; installed on the maker's iPhone with Google sign-in tested there; memory limits set from `docker stats`; Health API spike answered | [ ]    |
 | M1  | Core loop        | onboarding 0h–0k, split rotation + next up, exercises, Today 1a–1f, log sheet with PRs, offline queue + sync; e2e: sign up → onboard → log a set → PR shows, and a set logged offline syncs; checked on phone at the gym | [ ]    |
 | M2  | Progress, habits | 2a–2c, streak, habits (4d + ticks on 1a), exercises list 4e; e2e: log over two days → chart and streak; checked on phone | [ ]    |
 | M3  | Activity         | 3a, 4f, 4g, Fitbit connect, nightly + on-open sync, reconnect after expiry, freshness spike done; e2e with a faked Health API; maker's Fitbit connected on the phone | [ ]    |
