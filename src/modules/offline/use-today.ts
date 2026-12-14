@@ -1,0 +1,82 @@
+'use client';
+
+import * as React from 'react';
+import { newId } from '@/lib/id';
+import type { TodayBootstrap } from '@/modules/today/types';
+import type { TodayView } from './engine';
+import { useOfflineEngine } from './provider';
+import type { LogSetInput, LogSetResult, TodayStatus } from './types';
+
+export type UseToday = {
+  /** The cached bootstrap for the date with the queued writes applied on top (null: none yet). */
+  data: TodayBootstrap | null;
+  /**
+   * loading: nothing cached yet and /api/today is on its way. ready: data is current (or
+   * being revalidated). offline: no network (data is the cached copy, or null). error: the
+   * server answered with an error, or the session ended (see `signedOut`).
+   */
+  status: TodayStatus;
+  /** Writes waiting to sync ("N waiting to sync"). */
+  pending: number;
+  /** Sets with a write waiting to sync (the per-set waiting icon). */
+  pendingIds: Set<string>;
+  /** Sets the server rejected (marked "sync failed"; retry() sends them again). */
+  failedIds: Set<string>;
+  /** Added in wp4: the session ended (401). Syncing stopped; the queue is kept. */
+  signedOut: boolean;
+  /** Save a set (new, or an edit when `id` is given). Returns its id and the PR preview. */
+  logSet(input: LogSetInput): LogSetResult;
+  deleteSet(id: string): void;
+  /** Within the Undo toast: bring a deleted set back. */
+  undoDelete(id: string): void;
+  /** Choose the split day for this date (null clears the choice). */
+  chooseDay(dayId: string | null): void;
+  /** Reload, and send the queue and the failed sets again now. */
+  retry(): void;
+};
+
+const LOADING: TodayView = {
+  data: null,
+  status: 'loading',
+  pending: 0,
+  pendingIds: new Set(),
+  failedIds: new Set(),
+  signedOut: false,
+};
+
+const noSubscribe = () => () => {};
+
+/**
+ * Today's data for `date` (floating, YYYY-MM-DD) and the logging writes, from the nearest
+ * OfflineProvider. Works offline from the cache; online it revalidates from /api/today.
+ */
+export function useToday(date: string): UseToday {
+  const engine = useOfflineEngine();
+  const view = React.useSyncExternalStore(
+    engine ? engine.subscribe : noSubscribe,
+    () => (engine ? engine.view(date) : LOADING),
+    () => LOADING,
+  );
+
+  React.useEffect(() => {
+    if (!engine) return;
+    return engine.watch(date);
+  }, [engine, date]);
+
+  const logSet = React.useCallback(
+    (input: LogSetInput): LogSetResult =>
+      engine
+        ? engine.logSet(input)
+        : { id: input.id ?? newId(), preview: { prKind: null, firstLog: false } },
+    [engine],
+  );
+  const deleteSet = React.useCallback((id: string) => engine?.deleteSet(id), [engine]);
+  const undoDelete = React.useCallback((id: string) => engine?.undoDelete(id), [engine]);
+  const chooseDay = React.useCallback(
+    (dayId: string | null) => engine?.chooseDay(date, dayId),
+    [engine, date],
+  );
+  const retry = React.useCallback(() => void engine?.retry(), [engine]);
+
+  return { ...view, logSet, deleteSet, undoDelete, chooseDay, retry };
+}
