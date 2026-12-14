@@ -25,3 +25,22 @@ export function takeEngines(userId?: string): OfflineEngine[] {
   }
   return out;
 }
+
+/** The live engines for `userId` (or all), left in place. */
+export function peekEngines(userId?: string): OfflineEngine[] {
+  return [...engines.entries()]
+    .filter(([id]) => userId === undefined || id === userId)
+    .map(([, e]) => e);
+}
+
+/** Remove and return the engines of every user except `userId`. */
+export function takeOtherEngines(userId: string): OfflineEngine[] {
+  const out: OfflineEngine[] = [];
+  for (const [id, e] of engines) {
+    if (id !== userId) {
+      out.push(e);
+      engines.delete(id);
+    }
+  }
+  return out;
+}

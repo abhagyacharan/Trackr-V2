@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import type { TodayBootstrap } from '@/modules/today/types';
-import { clearOfflineData } from './clear';
-import { MAX_BACKOFF_MS, OfflineEngine } from './engine';
+import { clearOfflineData, clearOtherUsersData } from './clear';
+import { MAX_BACKOFF_MS, OfflineEngine, type EngineOptions } from './engine';
 import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
 import { getEngine } from './registry';
 import { dbName, openStore } from './store';
@@ -47,7 +47,7 @@ function harness(opts: { userId?: string; boot?: TodayBootstrap; online?: boolea
     });
   }) as typeof fetch;
 
-  const make = () =>
+  const make = (extra: Partial<EngineOptions> = {}) =>
     new OfflineEngine({
       userId,
       store: openStore(userId),
@@ -60,6 +60,7 @@ function harness(opts: { userId?: string; boot?: TodayBootstrap; online?: boolea
         return timers.length;
       },
       clearTimer: () => {},
+      ...extra,
     });
   return { userId, server, state, timers, make };
 }
@@ -354,7 +355,7 @@ describe('OfflineEngine adoptions and PRs', () => {
 });
 
 describe('OfflineEngine undo', () => {
-  it('undo before sending drops the queued delete', async () => {
+  it('undo before sending drops the queued delete and writes the set back', async () => {
     const ex = exercise();
     const s = setDto({ exerciseId: ex.id });
     const h = harness({ boot: bootstrap({ exercises: [ex], todaySets: [s] }) });
@@ -365,11 +366,11 @@ describe('OfflineEngine undo', () => {
     expect(e.view(DATE).data?.todaySets).toEqual([]);
     expect(e.view(DATE).pending).toBe(1);
     e.undoDelete(s.id);
-    expect(e.view(DATE).pending).toBe(0);
     expect(e.view(DATE).data?.todaySets.map((x) => x.id)).toEqual([s.id]);
     h.state.online = true;
     await settle(e);
-    expect(h.server.syncCalls).toHaveLength(0);
+    // No delete goes out; the write-back is harmless (another tab may have sent the delete).
+    expect(h.server.syncCalls.map(sentTypes)).toEqual([['set.upsert']]);
     await e.close();
   });
 
@@ -395,7 +396,7 @@ describe('OfflineEngine undo', () => {
 });
 
 describe('clearOfflineData', () => {
-  it("deletes the user's database, queue included", async () => {
+  it('keeps everything while sets are unsynced, and deletes only on force', async () => {
     const userId = vid();
     const e = getEngine(userId);
     await e.ready;
@@ -405,21 +406,144 @@ describe('clearOfflineData', () => {
     const names = async () => (await indexedDB.databases()).map((d) => d.name);
     expect(await names()).toContain(dbName(userId));
 
-    await clearOfflineData(userId);
+    expect(await clearOfflineData(userId)).toEqual({ cleared: false, pending: 1, failed: 0 });
+    expect(await names()).toContain(dbName(userId));
+    expect(getEngine(userId)).toBe(e); // still running
+
+    expect(await clearOfflineData(userId, { force: true })).toMatchObject({ cleared: true });
     expect(await names()).not.toContain(dbName(userId));
     const fresh = await (await openStore(userId)).load();
     expect(fresh.queue).toEqual([]);
     expect(getEngine(userId)).not.toBe(e);
   });
 
-  it('with no user, deletes every user’s database', async () => {
+  it('clears a user with nothing unsynced, and leaves other users alone', async () => {
     const a = vid();
     const b = vid();
     (await openStore(a)).close();
     (await openStore(b)).close();
-    await clearOfflineData();
+    expect(await clearOfflineData(a)).toEqual({ cleared: true, pending: 0, failed: 0 });
     const left = (await indexedDB.databases()).map((d) => d.name);
     expect(left).not.toContain(dbName(a));
-    expect(left).not.toContain(dbName(b));
+    expect(left).toContain(dbName(b));
+    await clearOfflineData(b, { force: true });
+  });
+
+  it('on sign-in, deletes the databases other users left', async () => {
+    const me = vid();
+    const other = vid();
+    (await openStore(me)).close();
+    (await openStore(other)).close();
+    await clearOtherUsersData(me);
+    const left = (await indexedDB.databases()).map((d) => d.name);
+    expect(left).toContain(dbName(me));
+    expect(left).not.toContain(dbName(other));
+    await clearOfflineData(me, { force: true });
+  });
+});
+
+describe('OfflineEngine flush (sign-out)', () => {
+  it('drops a pending backoff and really sends, then reports nothing unsynced', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = () => ({ status: 429, body: { ok: false }, headers: { 'Retry-After': '600' } });
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    await e.sync();
+    expect(e.view(DATE).pending).toBe(1);
+
+    h.server.sync = (muts) => ok(applyAll(muts));
+    const calls = h.server.syncCalls.length;
+    expect(await e.flush(3000)).toEqual({ pending: 0, failed: 0 });
+    expect(h.server.syncCalls.length).toBe(calls + 1);
+    await e.close();
+  });
+
+  it('reports what is left when the last sync fails', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = () => 'network';
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    await e.sync();
+    expect(await e.flush(3000)).toEqual({ pending: 1, failed: 0 });
+    await e.close();
+  });
+});
+
+describe('OfflineEngine across tabs', () => {
+  const upsertsOf = (calls: Mutation[][], id: string) =>
+    calls.flat().filter((m) => m.type === 'set.upsert' && m.set.id === id);
+
+  for (const locks of ['web locks', 'no locks'] as const) {
+    const opts: Partial<EngineOptions> = locks === 'no locks' ? { locks: null } : {};
+
+    it(`never sends a stale upsert another tab has since edited (${locks})`, async () => {
+      const ex = exercise();
+      const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+      const a = h.make(opts);
+      await settle(a);
+      h.state.online = false;
+      const { id } = a.logSet({ exerciseId: ex.id, date: DATE, weightG: 100_000, reps: 5 });
+      await a.flushWrites();
+
+      const b = h.make(opts); // tab B reads "upsert X 100 kg" from storage
+      await b.ready;
+      expect(b.view(DATE).pendingIds.has(id)).toBe(true);
+
+      a.logSet({ id, exerciseId: ex.id, date: DATE, weightG: 110_000, reps: 5 });
+      h.state.online = true;
+      await a.sync();
+      await b.sync();
+      expect(
+        upsertsOf(h.server.syncCalls, id).map((m) => m.type === 'set.upsert' && m.set.weightG),
+      ).toEqual([110_000]);
+      expect(b.view(DATE).pending).toBe(0);
+      await a.close();
+      await b.close();
+    });
+
+    it(`never brings back a set another tab deleted (${locks})`, async () => {
+      const ex = exercise();
+      const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+      const a = h.make(opts);
+      await settle(a);
+      h.state.online = false;
+      const { id } = a.logSet({ exerciseId: ex.id, date: DATE, weightG: 100_000, reps: 5 });
+      await a.flushWrites();
+      const b = h.make(opts);
+      await b.ready;
+
+      a.deleteSet(id);
+      h.state.online = true;
+      await a.sync();
+      await b.sync();
+      expect(upsertsOf(h.server.syncCalls, id)).toEqual([]);
+      expect(h.server.syncCalls.flat().map((m) => m.type)).toEqual(['set.delete']);
+      await a.close();
+      await b.close();
+    });
+  }
+
+  it('two tabs syncing at once send each mutation once (web locks)', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const a = h.make();
+    await settle(a);
+    h.state.online = false;
+    const ids = [1, 2, 3].map(
+      (w) => a.logSet({ exerciseId: ex.id, date: DATE, weightG: w, reps: 5 }).id,
+    );
+    await a.flushWrites();
+    const b = h.make();
+    await b.ready;
+    h.state.online = true;
+    await Promise.all([a.sync(), b.sync()]);
+    const sent = h.server.syncCalls.flat().map((m) => (m.type === 'set.upsert' ? m.set.id : ''));
+    expect(sent).toEqual(ids);
+    await a.close();
+    await b.close();
   });
 });
