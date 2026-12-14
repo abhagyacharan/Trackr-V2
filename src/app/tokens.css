@@ -1,0 +1,122 @@
+/* Trackr design tokens: direction B1 · Calibrated (picked 2026-12-14).
+   Source of truth for every screen, prototype and component. DESIGN.md has the why and the rules.
+   Dark is the home theme. The app sets data-theme from the system setting (or the user's choice in Settings); dark is the default. Contrast measured 2026-12-14 (see DESIGN.md). */
+
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* colour: warm rubber floor, chalk ink */
+  --background: #141312;
+  --surface: #1E1C1A;
+  --well: #292724;
+  --ink: #F3F0E9;
+  --muted: #ABA59B;
+  --hairline: #36332F;
+  --fleck: rgba(243, 240, 233, .05);   /* rubber-floor texture, behind content only */
+  --scrim: rgba(0, 0, 0, .6);
+  --bore: rgba(0, 0, 0, .18);          /* the shadow inside a plate and the wordmark disc (both themes) */
+
+  /* the four plates, one job each */
+  --accent: #F4C430;      /* plate yellow: the primary action (Log set, +) */
+  --accent-ink: #F6CF55;  /* yellow as text and the active tab icon */
+  --on-accent: #141312;
+  --accent-edge: transparent;
+  --pr: #FF5A52;          /* plate red as text: PR */
+  --pr-fill: #D8322C;     /* plate red fill: PR disc, PR set chip */
+  --on-pr: #FFFFFF;
+  --act: #5B8EF0;         /* plate blue as text: activity (Fitbit) */
+  --act-fill: #2F67D8;
+  --on-act: #FFFFFF;
+  --good: #4FC174;        /* plate green: done, ticked, synced */
+  --on-good: #141312;
+
+  --warning: #F4A63A;
+  --bad: #FF7A70;
+  --focus: #F4C430;
+
+  /* type */
+  --font-display: "Big Shoulders Display", system-ui, sans-serif;  /* numbers, day name, section headings */
+  --font-body: "Sofia Sans", system-ui, sans-serif;                /* everything else */
+  --text-xs: 0.8125rem;  --leading-xs: 1.0625rem;   /* 13/17 meta under rows */
+  --text-sm: 0.9375rem;  --leading-sm: 1.25rem;     /* 15/20 secondary */
+  --text-base: 1.0625rem; --leading-base: 1.5rem;   /* 17/24 body, row names */
+  --text-lg: 1.375rem;   --leading-lg: 1.625rem;    /* 22/26 section headings (display, caps) */
+  --text-xl: 2rem;       --leading-xl: 2.125rem;    /* 32/34 row numbers on desktop, cards */
+  --text-2xl: 4rem;      --leading-2xl: 3.5rem;     /* 64/56 day name on phone, sheet dials */
+  --text-3xl: 7rem;      --leading-3xl: 6rem;       /* 112/96 day name on desktop */
+  /* fixed sizes from the frozen specimen, made tokens at M0 (decisions 2026-12-14) */
+  --text-num-row: 1.75rem;     /* 28 weight × reps on a phone row (display) */
+  --text-num-dial: 4.75rem;    /* 76 sheet dials (display) */
+  --text-num-chip: 1.25rem;    /* 20 set chips in the sheet (display) */
+  --text-tab: 0.6875rem;       /* 11 tab labels in the island (body) */
+  --text-day-letter: 0.75rem;  /* 12 day letters beside the streak bar (body) */
+  --text-chart: 0.75rem;       /* 12 chart axis and labels (body) */
+  --text-head-desk: 2.5rem;    /* 40 desktop main-column heading: WORKOUT, REST DAY (display, caps) */
+  --text-head-auth: 2.75rem;   --leading-head-auth: 2.625rem; /* 44/42 sign-in and sign-up headings, 0a–0g (display, caps) */
+
+  /* space (4/8 scale) */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-12: 3rem; --space-16: 4rem;
+
+  /* shape and depth: tone steps, no borders between rows (2 px background gaps instead) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+  --shadow-float: 0 10px 28px rgba(0, 0, 0, .38);   /* only the tab island and the + button float */
+
+  /* sizes */
+  --tap: 44px;          /* minimum target */
+  --tap-big: 52px;      /* steppers in the log sheet */
+  --row: 60px;          /* exercise row min height */
+  --dock: 64px;         /* tab island and + button */
+
+  /* motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* layers */
+  --z-sticky: 10; --z-dock: 20; --z-sheet: 40; --z-toast: 50; --z-tooltip: 60;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* colour: chalked concrete */
+  --background: #E8E6E1;
+  --surface: #F6F5F2;
+  --well: #DAD7D0;
+  --ink: #1A1816;
+  --muted: #5C5750;
+  --hairline: #C7C3BA;
+  --fleck: rgba(26, 24, 22, .045);
+  --scrim: rgba(26, 24, 22, .45);
+
+  --accent: #F4C430;
+  --accent-ink: #7A5800;
+  --on-accent: #1A1816;
+  --accent-edge: #B88A00;  /* 1 px edge on yellow fills: yellow on concrete is 1.3:1 */
+  --pr: #B52521;
+  --pr-fill: #D8322C;
+  --on-pr: #FFFFFF;
+  --act: #1F57C4;
+  --act-fill: #2F67D8;
+  --on-act: #FFFFFF;
+  --good: #1D6B37;
+  --on-good: #FFFFFF;
+
+  --warning: #845000;
+  --bad: #B3261E;
+  --focus: #1A1816;
+
+  --shadow-float: 0 10px 24px rgba(26, 24, 22, .16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-base: 0ms; --duration-slow: 0ms; }
+}

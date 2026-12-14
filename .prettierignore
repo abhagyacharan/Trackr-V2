@@ -1,0 +1,14 @@
+node_modules
+.next
+pnpm-lock.yaml
+drizzle
+docs
+spikes
+.claude
+.impeccable
+graphify-out
+test-results
+playwright-report
+coverage
+src/app/tokens.css
+CLAUDE.md

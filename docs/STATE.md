@@ -13,25 +13,19 @@
 | 3 | System design | done 2026-12-13 | `docs/architecture.md` |
 | 4 | Design system | done 2026-12-14 (B1 · Calibrated) | `docs/design/DESIGN.md` |
 | 5 | Screens | done 2026-12-14 (approved) | `docs/design/screens/` |
-| 6 | Build | next: M0 | milestones in CLAUDE.md (now: M0) |
+| 6 | Build | M0 code built 2026-12-14, not merged or deployed | milestones in CLAUDE.md (now: M0) |
 | 7 | Ship | not started | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
-## Handoff (2026-12-14, screens session)
+## Handoff (2026-12-14, M0 build session)
 
-- **Done:**
-  - Every inventory screen and state drawn in B1, phone and desktop: `docs/design/screens/<id>-<name>.html` (0a–9a). Shared parts are in `_base.css` (tokens only), `_app.js` (icons, sample data, shells), `_auth.js`, `_charts.js` and `_kit.js` (state switcher, theme, view). Each file's first comment holds its motion and notes.
-  - Canvas: `docs/design/screens/index.html`, every screen as a live frame with a state picker, theme and view switches, and the flows under each area.
-  - Automated check (`_check.html`: overflow, clipping, 44 px targets, WCAG AA) passes on every screen × state × theme × width. The only exception is one inline mailto link on 4f.
-  - Blind test on the core loop, run twice. Round 2 read it as "see what you did last time, beat it, and don't break the streak". Fixes between rounds: PR chip says PR, a "Trained today" check replaces the lock, set count, log-sheet copy.
-  - Decisions logged in `decisions.md` (2026-12-14, screens).
-- **Next:** `/build` M0 (walking skeleton). Specs and work packages point at screens by id. The maker runs `spikes/health-api/`.
-- **Approved:** the maker approved all screens on 2026-12-14. Then, at the maker's request, 1d was redrawn as **Log an exercise**, with Today, Recent, muscle chips, search and a built-in library (about 150). 1e gained an optional muscle group. Both are in M0 (see `decisions.md`, CLAUDE.md milestones, `architecture.md` exercise catalogue).
+- **Done:** M0 built with `/build` on `feat/m0-walking-skeleton` (spec and plan: `docs/specs/m0-walking-skeleton.md`). Packages: wp1 scaffold, wp2 auth and data (Opus), wp3 UI kit and shell, wp4 auth screens 0a–0g, wp5 Today shell 1a + tab pages, wp6 Docker/compose/backup/CI. Reviewed; every must-fix and most should-fix items fixed. Local checks: typecheck, lint, format, tokens, 148 unit + integration tests, 52 e2e. Screens compared with the prototypes by screenshot (11 pairs).
+- **Next:** push the branch and open the PR (CI has never run: the first run is the real check of the workflows); merge; then the maker runs `docs/runbook.md` (VM, GHCR public, Cloudflare hostname, Google client, Resend domain, backups, practice restore, `docker stats`, iPhone install + Google sign-in, Health API spike). Then M1.
 - **Open:**
-  - Font sizes: the frozen specimen uses px sizes that are not tokens (row numbers 28, dial 76, set chips 20, tab labels 11, day letters 12, chart text 12). Proposal: add number and label size tokens to `tokens.css` at M0.
-  - The Fitbit access-request address in 3a/4f is a placeholder (`access@trackr.example`).
-  - The phone has no "Skip a day and it waits for you" line; only desktop shows it.
-  - The catalogue's ~150 exercises (names, muscle, type) still need writing at M0; the screens use a 46-exercise sample.
-  - TypeScript 7 vs Next 16.5 (check at M0).
-- **Tools:** serve `docs/design` over http (`python -m http.server 8765 --bind 127.0.0.1` from `docs/design`), then open `screens/index.html` or `screens/_check.html?only=1a,1b`. A screen alone takes `?state=&theme=dark|light&view=phone|desktop&bare=1`.
-- **In flight:** `docs/design/screens/` and these doc edits are not committed yet.
+  - Have I Been Pwned fails closed: if it is down, sign-up and reset show "Something went wrong" (and CI e2e calls it for real). Keep, or let sign-up through when it cannot be reached? The maker's call.
+  - Better Auth hides a failed reset email, so 0c says "on its way" even if Resend refused it.
+  - The app connects as the Postgres container's superuser (a container only Trackr uses); a separate least-privilege role is not done.
+  - `postgres:17-alpine` is not pinned by digest, so the deploy timer can restart the DB on a minor release.
+  - Not checked: Google sign-in end to end, real Resend delivery, the arm64 image and argon2 in it, Cloudflare's `cf-connecting-ip`, CI on GitHub, anything on a real phone.
+- **Tools:** `pnpm db:up` (Postgres on 5434; 5432/5433 are other projects). `test-results/compare/compare.mjs` (gitignored) puts app screens next to prototypes; needs `pnpm dev` on 3000 and `python -m http.server 8765` in `docs/design`.
+- **In flight:** nothing uncommitted on the branch; agent worktrees under `.claude/worktrees/` can be removed.

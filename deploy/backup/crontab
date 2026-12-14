@@ -1,0 +1,2 @@
+# minute hour day month weekday command   (UTC; supercronic passes the container env through)
+30 2 * * * /usr/local/bin/backup.sh

@@ -1,0 +1,6 @@
+# graphify: code only. Design prototypes, generated files and spikes stay out.
+docs/design/
+drizzle/meta/
+public/
+spikes/
+pnpm-lock.yaml

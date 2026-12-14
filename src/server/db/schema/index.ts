@@ -1,0 +1,3 @@
+// Every table, re-exported for Drizzle (queries, drizzle-kit) and the Better Auth adapter.
+export * from './auth';
+export * from './profile';
