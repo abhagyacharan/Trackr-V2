@@ -5,9 +5,9 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M0 walking skeleton: code built on `feat/m0-walking-skeleton` (spec `docs/specs/m0-walking-skeleton.md`); not merged or deployed. The maker's VM, Google, Resend and iPhone steps are in `docs/runbook.md`.
-- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 code done 2026-12-14, waiting on CI and the runbook steps. The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
-- **Live at:** not deployed yet.
+- **Milestone:** M0 walking skeleton: merged (PR #1, spec `docs/specs/m0-walking-skeleton.md`) and deployed 2026-12-14 (runbook B1–B8 done). Left for M0: backup + practice restore (B9), memory limits (B10), iPhone (C1), Health API spike (C2); see `docs/runbook.md`.
+- **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes in `spikes/` not run yet. Not-checked items are GitHub issues labelled `not-checked`.
+- **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
 ## What this is
 
