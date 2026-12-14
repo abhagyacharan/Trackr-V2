@@ -1,0 +1,89 @@
+# Trackr: component plan
+
+> **Status:** draft 2026-12-14, for M1 (the maker reviews it before the M1 build). Every component in the app comes from a maintained library first, restyled to `tokens.css`; we write our own only where no library has it (the plate bar, the charts, the muscle icons). The screens in `docs/design/screens/` stay the spec for how each one looks; this file says where its code comes from.
+
+## Rules
+
+1. **Library first.** Before building a component, look here. If it is listed, install it from its source (the shadcn CLI copies the code into `src/components/ui/`, so we own and restyle it). If it is not listed, find a maintained source (shadcn registry, Base UI, Animate UI, Dice UI, Origin UI) and add a row here before writing code.
+2. **Restyle to tokens only.** Library defaults (shadcn's neutral palette, its radii and shadows) are replaced by our tokens; `pnpm check:tokens` fails on raw values.
+3. **Behaviour stays the library's.** Focus handling, keyboard, ARIA, gestures and animation physics are what we take a library for: do not rewrite them.
+4. **One component per job.** No second button, sheet or toast style. The kit page `/dev/kit` shows every one, in both themes.
+5. **Check it rendered.** Each component is checked in a browser at phone and desktop width, in both themes, next to its prototype, before a screen uses it.
+
+## Foundations (installed in M1's first package)
+
+| Package | Why | Notes |
+| --- | --- | --- |
+| shadcn/ui (CLI, `components.json`) | the base kit: accessible Radix primitives, code we own | Tailwind 4 setup; New York style; tokens mapped in `globals.css` |
+| `motion` | shared-layout and spring animation (tab pill, PR chip, sheet content) | respects reduced motion (`MotionConfig reducedMotion="user"`) |
+| `@base-ui-components/react` | Drawer (sheets) and NumberField (weight and reps) | decided in system design; check the Drawer API at install, fall back to shadcn Drawer (Vaul) if it is not stable |
+| `sonner` | toasts with Undo | via shadcn's `sonner` wrapper |
+| `@number-flow/react` | animated numbers (set values, totals, streak) | |
+| `cmdk` | the exercise search list in 1d | via shadcn `command` |
+| `@dnd-kit/*` | reordering split days (0k, 4b) | via Dice UI `sortable` (shadcn registry) |
+| `lucide-react` | icons | already installed; muscle icons stay our own SVG |
+
+## Components by area
+
+### App shell
+
+| Component | Screens | Source | Notes |
+| --- | --- | --- | --- |
+| Tab island (phone) with sliding pill | all tab roots | **Animate UI** "tabs / highlight" pattern on Motion `layoutId`, or Motion Primitives `AnimatedBackground` | Fixes M0: the shell moves into `(app)/layout.tsx` so the island persists across tabs and the pill slides (base 200 ms, ease-out) instead of re-rendering. Icon 24 px over label, equal columns, label one line |
+| Desktop panel nav | all tab roots | same component, vertical | the pill slides vertically |
+| + button (Log an exercise) | 1a and tab roots | shadcn `button` (icon size), our accent styles | turns on in M1 |
+| Page title, wordmark | all | ours (type tokens only) | already built |
+
+### Actions and inputs
+
+| Component | Screens | Source | Notes |
+| --- | --- | --- | --- |
+| Button (primary, secondary, ghost, danger, pill, small, icon, block, busy) | everywhere | shadcn `button` + `spinner` | replaces our M0 button; one primary per view |
+| Text field with label, hint, error | 0b–0f, 0k, 1e | shadcn `field`, `input`, `label` | replaces our M0 field |
+| Password field | 0b, 0d, 0f | shadcn `input-group` (input + Show/Hide button) | replaces our M0 password field |
+| Search with clear | 1d | shadcn `input-group` inside `command` | |
+| Choice cards (one of several) | 0h units, 0j split | shadcn `radio-group` with the `field` choice-card pattern | |
+| Segmented control | 0i, 1e (kg/lb), 1b | shadcn `toggle-group` (single) + Motion pill | same sliding pill as the tabs |
+| Number picker (days a week) | 0i | shadcn `toggle-group` | |
+| Weight and reps steppers | 1b set row | Base UI `NumberField` (increment, decrement, scrub) | values in grams under the hood; steps 2.5 kg / 5 lb |
+| Switch | 1e | shadcn `switch` | |
+| Muscle chips (filter) | 1d, 1e | shadcn `toggle-group` (multiple), styled as chips | |
+| Keyboard hint | 1b, 1d (desktop) | shadcn `kbd` | |
+
+### Lists and content
+
+| Component | Screens | Source | Notes |
+| --- | --- | --- | --- |
+| Row (lead icon, name, sub, trailing) | 0k, 1a, 1c, 1d | shadcn `item` | the list look in every screen |
+| Group header | 1d | shadcn `item` group / our heading token | |
+| Sortable list with handles | 0k, 4b | Dice UI `sortable` (dnd-kit) | touch and keyboard reordering |
+| Empty state | 0k, 1d | shadcn `empty` | |
+| Skeleton | 0j, 1d, 1a | shadcn `skeleton` | shaped like the real layout |
+| Card / well | 0i, 1a | ours (two classes, tokens) | too small to need a library |
+| Badge, tag, PR tag | 0j, 1b | shadcn `badge` | PR chip pops with Motion (1 → 1.06 → 1, 120 ms) |
+| Step list (install hint) | 1f | ours | an ordered list with icons |
+| Banner, error card, offline note | auth, 1a | shadcn `alert` | replaces our M0 versions |
+
+### Overlays and feedback
+
+| Component | Screens | Source | Notes |
+| --- | --- | --- | --- |
+| Sheet (phone) | 1b, 1c, 1d, 1e, 1f | Base UI `Drawer` (fallback shadcn `drawer`) | drag to dismiss, snap points for 1d |
+| Dialog (desktop) | 1b, 1d, 1e, 1f | shadcn `dialog` | the same content as the sheet; one wrapper picks by width |
+| Popover (desktop day switcher) | 1c | shadcn `popover` | |
+| Toast with Undo | 1b, habits | shadcn `sonner` | sits above the island |
+| Animated numbers | 1b, 1a, 2a | NumberFlow | |
+
+### Ours, by design
+
+| Component | Why ours |
+| --- | --- |
+| Plate bar (streak) | the product's signature, an SVG drawn for Trackr (DESIGN.md) |
+| Charts (2a, 2b) | small SVG charts; no chart library (decisions 2026-12-13) |
+| Muscle icons | six drawn in Lucide's style (DESIGN.md) |
+| Loaded bar | the signature loading indicator, already built |
+
+## Open questions for the maker
+
+- Libraries you want considered as well (paste links or skill names); "Obsidian UI": which library is meant?
+- Any screen whose component you want to see before the build (a quick render of the island options, say)?

@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M0 walking skeleton: merged (PR #1, spec `docs/specs/m0-walking-skeleton.md`) and deployed 2026-12-14 (runbook B1–B8 done). Backup and practice restore done 2026-12-14. Health API spike answered 2026-12-14 (decisions; freshness waits for M3). Left for M0: confirm the first nightly backup (02:30 UTC), memory limits (B10), iPhone (C1); see `docs/runbook.md`.
+- **Milestone:** M0 walking skeleton: merged (PR #1, spec `docs/specs/m0-walking-skeleton.md`) and deployed 2026-12-14 (runbook B1–B8 done). Backup and practice restore done 2026-12-14. Health API spike answered 2026-12-14 (decisions; freshness waits for M3). iPhone install + Google sign-in checked 2026-12-14 (C1). Left for M0: confirm the first nightly backup (02:30 UTC) and memory limits (B10); see `docs/runbook.md`.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
@@ -16,7 +16,7 @@ A phone-first gym tracker (PWA) for people who lift: logging a lift takes second
 ## How we work
 
 1. Start: read this file and `docs/STATE.md`. Search `docs/decisions.md` for the area you are about to touch; do not read it whole. For code questions ask the graph first: `graphify def X`, `callers X`, `importers X`, `tests X` give `file:line`; `graphify query "..."` for how a feature spans files. No `graphify-out/`? Build it with `graphify update .` (code only, no AI, seconds).
-2. **Screens before code.** UI work follows an approved screen prototype (`docs/design/screens/`) and the tokens in `docs/design/DESIGN.md`. No colour, font, radius or shadow that is not a token. If there is no screen, say so and ask (or run `/screens`).
+2. **Screens before code.** UI work follows an approved screen prototype (`docs/design/screens/`) and the tokens in `docs/design/DESIGN.md`. No colour, font, radius or shadow that is not a token. If there is no screen, say so and ask (or run `/screens`). **Components come from a library first** (shadcn/ui, Base UI, Animate UI, Dice UI, ...), restyled to tokens: `docs/design/components.md` says the source of each; add a row there before building one, and write our own only where it says so. The UI matters as much as the logic: check every changed screen in a browser next to its prototype.
 3. **Change requests:** a new idea goes to `docs/backlog.md` (date, one line). It enters the current milestone only if the user says what leaves it, or it starts the next milestone. Say this when an idea arrives mid-milestone. A chat message is not approval of scope.
 4. **Plan before big changes**: list the files you will touch. Features across layers use `/build`; small fixes stay in one session.
 5. **Feedback lists** (several tweaks in one message): write them as a checklist, do them one by one, one commit each.
@@ -88,7 +88,7 @@ deploy/           compose.yaml for the VM, backup image, systemd timer; docs/run
 tests/e2e/        Playwright; helpers.ts gives each test its own client IP (rate limits are per IP)
 docs/brief.md  docs/backlog.md  docs/decisions.md
 docs/specs/       one spec per feature, opening with a Status line
-docs/design/      DESIGN.md + tokens.css, flows/, directions/, screens/ (HTML prototypes), prompts/
+docs/design/      DESIGN.md + tokens.css, components.md (source of every component), flows/, directions/, screens/ (HTML prototypes), prompts/
 docs/STATE.md     phase table and the last session's handoff note
 docs/architecture.md  system diagram, data model, contracts
 ```

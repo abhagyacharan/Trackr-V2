@@ -103,7 +103,8 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
   - this week's plate fills when you log the first set of a day;
   - numbers change with NumberFlow;
   - the PR chip turns red with one 120 ms scale (1 → 1.06 → 1), plus a haptic on Android.
-- **What never moves:** the list, the headings, the island. Nothing loops, and nothing waits behind an entrance animation.
+  - the active tab's pill slides to the new tab (base 200 ms; added 2026-12-14);
+- **What never moves:** the list, the headings, the island itself. Nothing loops, and nothing waits behind an entrance animation.
 - **Reduced motion:** all durations are 0, and changes happen in place.
 
 ## Icons and imagery
@@ -116,6 +117,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
 
 ## Components
 
+- **Sources:** `components.md` lists the library each component comes from (library first, restyled to these tokens).
 - **Library:** shadcn/ui on Radix, restyled to these tokens, plus:
   - Base UI Drawer for the sheets,
   - Sonner for toasts (with Undo),
