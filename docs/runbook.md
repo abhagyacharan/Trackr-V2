@@ -378,7 +378,9 @@ In the Trackr project from A3:
 1. **Google Auth Platform → Data access → Add or remove scopes**: add `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly` (paste it under "Manually add scopes") → Update → Save.
 2. **Clients → Create client**: Web application, name `Trackr Health spike`, redirect URI `http://127.0.0.1:8765/callback` → Create. Copy its ID and secret.
 3. The Fitbit must be paired in the Fitbit / Google Health app on your phone and synced at least once.
-4. Run `spikes/health-api/` as its README says and paste the output back. The answers go into `docs/decisions.md`, then the spike folder is deleted.
+4. Run `spikes/health-api/` on your laptop as its README says (PowerShell; the script listens on `127.0.0.1:8765`, so the redirect URI only answers while it runs) and paste the output back. Sign in with the Google account your Fitbit or Google Health data is on; another account gets `ACCOUNT_NOT_LINKED`. The answers go into `docs/decisions.md`; the folder stays until the M3 freshness re-run.
+
+Done 2026-12-14, except freshness (decisions).
 
 M0 is done when C1 and C2 are answered, B9 has run, and B10's limits are set.
 

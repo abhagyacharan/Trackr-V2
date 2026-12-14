@@ -2,7 +2,7 @@
 
 > Read this first in every session. The **Handoff** section is overwritten at the end of each session (git has the history). Under about 60 lines.
 
-**Depth:** MVP · **Budget:** first public version by 2026-12-27 (part-time) · **Live at:** not deployed
+**Depth:** MVP · **Budget:** first public version by 2026-12-27 (part-time) · **Live at:** https://trackr.abhagyacharan.xyz
 
 ## Phases
 
@@ -13,7 +13,7 @@
 | 3 | System design | done 2026-12-13 | `docs/architecture.md` |
 | 4 | Design system | done 2026-12-14 (B1 · Calibrated) | `docs/design/DESIGN.md` |
 | 5 | Screens | done 2026-12-14 (approved) | `docs/design/screens/` |
-| 6 | Build | M0 code built 2026-12-14, not merged or deployed | milestones in CLAUDE.md (now: M0) |
+| 6 | Build | M0 merged and live 2026-12-14; left: nightly backup check, B10, C1 | milestones in CLAUDE.md (now: M0) |
 | 7 | Ship | not started | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
