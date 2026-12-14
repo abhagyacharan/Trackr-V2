@@ -158,7 +158,7 @@ SSH in again, then `docker compose version` must print a version.
 
 ### B3. The deploy folder
 
-Like Ledge's, Trackr's folder lives in your home directory. Only the four deploy files go there, not the code: the app arrives as images from GHCR, so there is nothing to clone or build. The repository is public, so the VM fetches them directly:
+Like Ledge's, Trackr's folder lives in your home directory. Only the deploy files go there, not the code: the app arrives as images from GHCR, so there is nothing to clone or build. The repository is public, so the VM fetches them directly:
 
 ```bash
 mkdir -p ~/trackr && cd ~/trackr
@@ -166,6 +166,7 @@ base=https://raw.githubusercontent.com/abhagyacharan/Trackr-V2/main/deploy
 curl -fsSLO $base/compose.yaml
 curl -fsSLO $base/systemd/trackr-deploy.service
 curl -fsSLO $base/systemd/trackr-deploy.timer
+curl -fsSLO $base/trackr-restore.sh && chmod +x trackr-restore.sh
 curl -fsSL  $base/env.example -o .env && chmod 600 .env
 ls -la
 ```
@@ -394,6 +395,24 @@ docker compose pull && docker compose up -d
 ```
 
 The SHA is on the commit in GitHub (full 40 characters). While `TRACKR_TAG` is a SHA the timer keeps that version; set it back to `main` to resume deploys. Migrations are not rolled back.
+
+### Restoring a backup into the live database
+
+`~/trackr/trackr-restore.sh` does every step in one command. Fetch it once if the folder predates it:
+
+```bash
+cd ~/trackr && curl -fsSLO https://raw.githubusercontent.com/abhagyacharan/Trackr-V2/main/deploy/trackr-restore.sh && chmod +x trackr-restore.sh
+```
+
+| Command | Does |
+| --- | --- |
+| `./trackr-restore.sh list` | backups in the bucket, oldest first |
+| `./trackr-restore.sh latest` | restore the newest backup |
+| `./trackr-restore.sh 2026-12-14` | restore that day's backup |
+| `./trackr-restore.sh undo` | put back the database the last restore replaced |
+| `./trackr-restore.sh cleanup` | drop the databases earlier restores kept (no undo after this) |
+
+A restore asks you to paste the private key line (`AGE-SECRET-KEY-…`, from your password manager; it is held in memory for the run and shredded, never written to disk), restores into a new database and shows its row counts while the live one is untouched, then asks you to type `RESTORE`. Only then does it pause the deploy timer, stop the app, swap the databases by renaming (the old one is kept as `trackr_before_<time>`), run migrations, start the app, wait until it is healthy and start the timer again. The app is down for about a minute. Data written after the backup was taken (it runs at 02:30 UTC) is in the kept database, not the restored one.
 
 ### When something is wrong
 
