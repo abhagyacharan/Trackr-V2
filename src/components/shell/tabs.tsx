@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { Activity, Calendar, SlidersHorizontal, TrendingUp, ICON_SIZE } from '@/components/icons';
@@ -28,19 +29,31 @@ export function tabFromPath(pathname: string | null): TabKey | null {
  * one per row (desktop). The active tab sits on a pill that slides to the next tab (Motion
  * `layoutId`, base 200 ms ease-out; it snaps under reduced motion). Render it inside a
  * `<nav aria-label="Main">`; it stays mounted across tabs (the (tabs) layout), so the pill moves.
+ *
+ * The pill moves on tap, not when the route commits: a slow page would otherwise hold it still
+ * for a second. `aria-current` stays on the page actually shown. The tapped tab is shown only
+ * while `active` is still the tab it was tapped from, so it never outlives the navigation.
  */
 export function TabNav({ active, layout }: { active: TabKey | null; layout: 'island' | 'panel' }) {
   const island = layout === 'island';
   const transition = usePillTransition();
+  const [tapped, setTapped] = useState<{ from: TabKey | null; to: TabKey } | null>(null);
+  const shown = tapped && tapped.from === active ? tapped.to : active;
+  const onTap = (key: TabKey) => (e: MouseEvent<HTMLAnchorElement>) => {
+    // A new-tab or new-window click leaves this page where it is.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    setTapped(key === active ? null : { from: active, to: key });
+  };
   return (
     <>
       {TABS.map(({ key, label, href, Icon }) => {
-        const on = key === active;
+        const on = key === shown;
         return (
           <Link
             key={key}
             href={href}
-            aria-current={on ? 'page' : undefined}
+            onClick={onTap(key)}
+            aria-current={key === active ? 'page' : undefined}
             data-tab={key}
             className={cn(
               'relative rounded-full font-semibold text-muted no-underline select-none',
