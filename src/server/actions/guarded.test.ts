@@ -5,6 +5,7 @@ const getUser = vi.fn();
 vi.mock('../auth/session', () => ({ getUser: () => getUser() }));
 
 const { ActionError, GUARD_ERRORS, guarded } = await import('./guarded');
+const { createLimiter } = await import('../rate-limit');
 
 const signedIn = {
   id: 'user-a',
@@ -66,5 +67,30 @@ describe('guarded', () => {
     expect(await known({})).toEqual({ ok: false, error: 'That name is taken.' });
     expect(await unknown({})).toEqual({ ok: false, error: GUARD_ERRORS.failed });
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('a@example.com');
+  });
+
+  it('limits each user: 30 a minute by default, shared by every action', async () => {
+    getUser.mockResolvedValue({ ...signedIn, id: 'user-limit' });
+    const one = guarded(z.object({}), async () => 1);
+    const two = guarded(z.object({}), async () => 2);
+    for (let i = 0; i < 15; i++) {
+      expect(await one({})).toEqual({ ok: true, data: 1 });
+      expect(await two({})).toEqual({ ok: true, data: 2 });
+    }
+    expect(await one({})).toEqual({ ok: false, error: GUARD_ERRORS.rateLimited });
+    // Another user still gets through.
+    getUser.mockResolvedValue({ ...signedIn, id: 'user-other' });
+    expect(await two({})).toEqual({ ok: true, data: 2 });
+  });
+
+  it('takes a stricter limiter and does not call the action past it', async () => {
+    getUser.mockResolvedValue({ ...signedIn, id: 'user-strict' });
+    const fn = vi.fn(async () => 'done');
+    const action = guarded(z.object({}), fn, {
+      limiter: createLimiter({ limit: 1, windowMs: 60_000 }),
+    });
+    expect(await action({})).toEqual({ ok: true, data: 'done' });
+    expect(await action({})).toEqual({ ok: false, error: GUARD_ERRORS.rateLimited });
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });
