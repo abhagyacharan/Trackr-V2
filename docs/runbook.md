@@ -107,6 +107,7 @@ It prints `Public key: age1…`. Note it for `.env` as `BACKUP_AGE_RECIPIENT`. P
 
 1. Oracle Cloud console → ☰ → **Storage → Buckets** → pick your compartment → **Create bucket**: name `trackr-backups`, Standard tier, everything else default (buckets are private by default) → **Create**.
 2. Open the bucket → **Lifecycle policy rules → Create rule**: name `delete-after-30-days`, action **Delete**, 30 days → **Create**.
+   - Error `InsufficientServicePermissions` naming `objectstorage-<region>`? Lifecycle rules are run by Oracle's Object Storage service, which needs a one-time IAM policy first. ☰ → **Identity & Security → Policies** → choose the **root compartment** in the compartment picker → **Create policy**: name `objectstorage-lifecycle`, description `Lets Object Storage run lifecycle rules`, **Show manual editor**, paste `Allow service objectstorage-<region> to manage object-family in tenancy` (the service name from the error, for example `objectstorage-ap-hyderabad-1`) → **Create**. Wait a minute, then create the rule again.
 3. On the bucket's details, note the **Namespace** (a short random string). Note your **region identifier** too: the region menu at the top shows its name; its identifier looks like `eu-frankfurt-1` or `ap-mumbai-1` (Governance → Regions lists both).
 4. Profile icon (top right) → **My profile** → **Customer secret keys → Generate secret key**, name `trackr-backup`. Copy the **secret** at once (shown once); the **Access key** is shown in the list afterwards.
 5. Note for `.env`:
