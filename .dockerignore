@@ -17,3 +17,8 @@ graphify-out
 *.tsbuildinfo
 Dockerfile
 .dockerignore
+# Tests and their configs never ship (they import tests/, which is excluded above)
+**/*.test.ts
+**/*.test.tsx
+vitest.config.ts
+playwright.config.ts
