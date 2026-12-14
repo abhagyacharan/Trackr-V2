@@ -4,6 +4,8 @@
 
 What runs where: `deploy/compose.yaml` (project `trackr`) on the VM in `/opt/trackr`: `trackr-db` (Postgres 17, no published port), `trackr-migrate` (one-shot), `trackr-app` (`127.0.0.1:3100`), `trackr-backup` (nightly at 02:30 UTC). Images come from GHCR (`ghcr.io/abhagyacharan/trackr-v2`, `-migrate`, `-backup`), built by `.github/workflows/image.yml` after CI passes on `main`. A systemd timer pulls them every 2 minutes.
 
+**Order:** the app will not start on an `https` `BETTER_AUTH_URL` without `RESEND_API_KEY` and `EMAIL_FROM`. So pick the hostname (step 5) and do Resend (step 7) before the first start (step 4); Google (step 6) can come before or after. Steps 6 and 7 need no VM and can be done first, on the laptop.
+
 ## 1. VM prerequisites (Ubuntu 24.04 arm64)
 
 ```
