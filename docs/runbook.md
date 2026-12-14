@@ -14,11 +14,11 @@
 
 3. On the VM, a systemd timer runs `docker compose pull && docker compose up -d` every 2 minutes. When `:main` changed, compose restarts migrate, then the app. Nothing is built on the VM.
 
-What runs on the VM (compose project `trackr`, folder `~/trackr`, next to `~/ledge`): `trackr-db` (Postgres 17, no published port), `trackr-migrate` (one-shot), `trackr-app` (on `127.0.0.1:3100`, reachable only from the VM itself), `trackr-backup` (nightly at 02:30 UTC). `trackr-tunnel` (Trackr's own cloudflared connector) carries `https://trackr.<domain>` to `trackr-app:3000` on Trackr's compose network; no port is opened on the VM, and Ledge's tunnel is not involved.
+What runs on the VM (compose project `trackr`, folder `~/trackr`, next to `~/ledge`): `trackr-db` (Postgres 17, no published port), `trackr-migrate` (one-shot), `trackr-app` (on `127.0.0.1:3100`, reachable only from the VM itself), `trackr-backup` (nightly at 02:30 UTC). The VM's one Cloudflare tunnel, `oracle`, carries `https://trackr.<domain>` to `localhost:3100`; its connector runs on its own in `~/oracle-tunnel` (B7), not inside any app, and no port is opened on the VM.
 
 ## Order
 
-Part A is on your laptop and needs no VM. Do it first: the VM's `.env` needs its values, and compose refuses to start while any required value is empty (Resend, the backup key, the bucket and the tunnel token included). Then Part B on the VM, then Part C on the phone.
+Part A is on your laptop and needs no VM. Do it first: the VM's `.env` needs its values, and compose refuses to start while any required value is empty (Resend, the backup key and the bucket included). Then Part B on the VM, then Part C on the phone.
 
 | Step                                 | Where                   | Time              |
 | ------------------------------------ | ----------------------- | ----------------- |
@@ -27,9 +27,8 @@ Part A is on your laptop and needs no VM. Do it first: the VM's `.env` needs its
 | A3 Google project and sign-in client | Google Cloud console    | 20 min            |
 | A4 Backup key                        | laptop                  | 5 min             |
 | A5 Backup bucket                     | Oracle console          | 15 min            |
-| A6 Cloudflare tunnel and hostname    | Cloudflare dashboard    | 10 min            |
 | B1–B6 VM, first start, deploy timer  | VM over SSH             | 30 min            |
-| B7 Tunnel check, Cloudflare settings | Cloudflare dashboard    | 5 min             |
+| B7 Shared tunnel, Trackr route       | VM + Cloudflare         | 20 min            |
 | B8 Check from outside                | laptop browser          | 10 min            |
 | B9 First backup and practice restore | VM                      | 15 min            |
 | B10 Memory limits                    | VM, a day later         | 5 min             |
@@ -41,7 +40,7 @@ Part A is on your laptop and needs no VM. Do it first: the VM's `.env` needs its
 
 ### A1. Choose the hostname
 
-A hostname is the address people type, for example `trackr.<domain>` on the domain you already have in Cloudflare. You do **not** create it now: Cloudflare creates its DNS record for you in step A6, when you route it to Trackr's tunnel. You only need to decide the name, because Google (A3) and the VM's `.env` (B4) need it written down.
+A hostname is the address people type, for example `trackr.<domain>` on the domain you already have in Cloudflare. You do **not** create it now: Cloudflare creates its DNS record for you in step B7, when you add it to the `oracle` tunnel. You only need to decide the name, because Google (A3) and the VM's `.env` (B4) need it written down.
 
 - Pick: `trackr.<domain>`. Write it down.
 - Check it is free: Cloudflare dashboard → your domain → DNS → Records: there must be no record named `trackr` yet.
@@ -123,16 +122,6 @@ RCLONE_CONFIG_OCI_SECRET_ACCESS_KEY=<secret>
 
 This key carries your Oracle user's permissions. Tighter later: a separate user whose policy allows only this bucket.
 
-### A6. Cloudflare tunnel for Trackr
-
-Trackr runs its own tunnel connector (container `trackr-tunnel`), separate from Ledge's, so either app can be stopped or redeployed without taking the other offline (decisions 2026-12-14). Here you create the tunnel and its route; the VM starts the connector in B5.
-
-1. Cloudflare dashboard → **Zero Trust** (Cloudflare One) → **Networks → Tunnels → Create a tunnel** → **Cloudflared** → name `trackr` → **Save tunnel**.
-2. The next page shows install commands. **Do not run them.** Pick the **Docker** tab and copy only the long token after `--token` (it starts with `eyJ`) into your password manager: it is `TUNNEL_TOKEN` in `.env`. Anyone with it can serve traffic for this tunnel.
-3. **Next** (the connector list stays empty until B5; that is fine). On **Route traffic** / **Public hostnames**: Subdomain `trackr`, Domain `<domain>`, Path empty; Service Type **HTTP**, URL **`trackr-app:3000`** (the app's name on Trackr's compose network, not `localhost`) → **Save**. Cloudflare creates the `trackr` DNS record itself.
-   - If the dashboard will not go on without a connector, finish the wizard and add this route in B7 instead: open the tunnel → **Public hostnames** (newer dashboards: **Published application routes**) → **Add**.
-4. Note for `.env`: `TUNNEL_TOKEN=<token>`.
-
 ---
 
 ## Part B: on the VM
@@ -155,7 +144,7 @@ docker ps --format '{{.Names}}  {{.Image}}' | grep -i cloudflared
 
 - If port 3100 is taken, tell me: compose then needs another port (and B7 uses it).
 - If `docker compose ls` already lists a project named `trackr` (an old V1 deploy, say), stop and tell me: the deploy timer runs `up --remove-orphans`, which would remove that project's containers. Ledge's project and containers are untouched: everything of Trackr's is named `trackr-…` (containers `trackr-trackr-app-1` and so on, network `trackr_default`, volume `trackr_trackr-db-data`), with its own Postgres.
-- The last two lines show any cloudflared already on the VM (Ledge's runs as the container `ledge-cloudflared-1`). Trackr does not use it: it brings its own (A6), so leave the existing one alone.
+- The last two lines show where the tunnel connector runs today (on this VM: the container `ledge-cloudflared-1`, inside Ledge's project). B7 moves it out on its own, once, so every app can use the `oracle` tunnel.
 
 ### B2. Docker (only if B1 found none)
 
@@ -212,7 +201,6 @@ RCLONE_CONFIG_OCI_ENDPOINT=<from A5>
 RCLONE_CONFIG_OCI_REGION=<from A5>
 RCLONE_CONFIG_OCI_ACCESS_KEY_ID=<from A5>
 RCLONE_CONFIG_OCI_SECRET_ACCESS_KEY=<from A5>
-TUNNEL_TOKEN=<from A6>
 ```
 
 Leave **empty**: `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `TOKEN_ENC_KEY` (all three together arrive in M3; one alone stops the app) and `FITBIT_ACCESS_CONTACT`. Never add `ENABLE_DEV_OUTBOX` (the app refuses to start with it on an https address). Keep `RCLONE_CONFIG_OCI_TYPE` and `_PROVIDER` as they are.
@@ -232,18 +220,16 @@ docker compose up -d
 docker compose ps
 ```
 
-Expect `trackr-db` healthy, `trackr-migrate` exited (0), `trackr-app` healthy (after about 30 s), `trackr-backup` and `trackr-tunnel` running. Then:
+Expect `trackr-db` healthy, `trackr-migrate` exited (0), `trackr-app` healthy (after about 30 s), `trackr-backup` running. Then:
 
 ```bash
 docker compose logs trackr-migrate | tail -5
 docker compose logs trackr-app | grep '\[env\]'
-docker compose logs trackr-tunnel | grep -i 'registered' | tail -2
 curl -s http://127.0.0.1:3100/api/health; echo
 ```
 
 - The `[env]` line should say `Google sign-in on, Resend on, Health API off`.
 - Health should answer `{"ok":true,"db":true,…}`.
-- The tunnel lines should say `Registered tunnel connection` (usually four). Nothing there? `docker compose logs trackr-tunnel | tail -20`; an auth error means the token in `.env` is wrong or cut short.
 - If the app keeps restarting, `docker compose logs trackr-app | head -20` names the missing or wrong value. Paste it back.
 
 ### B6. The deploy timer
@@ -260,9 +246,69 @@ sudo systemctl start trackr-deploy.service && journalctl -u trackr-deploy.servic
 
 From now on every successful build of `main` is live within about 2 minutes.
 
-### B7. Cloudflare: check the tunnel, then two settings
+### B7. One tunnel connector for the whole VM, then Trackr's route
 
-Zero Trust → **Networks → Tunnels**: `trackr` should say **Healthy** with one connector (the VM). Open it: the public hostname `trackr.<domain>` → `http://trackr-app:3000` from A6 should be listed (add it now if A6 could not). Ledge's tunnel is unchanged.
+The `oracle` tunnel's connector runs inside Ledge's compose project today, so the tunnel reaches only Ledge's Docker network and stops whenever Ledge does. This step moves it, once, into a folder of its own with **host networking**: inside it `localhost` is the VM, so every route points at `localhost:<port>`, and each app only publishes its own port on `127.0.0.1` (Ledge 3000, portfolio 3001, Trackr 3100). It is the same tunnel and the same token; only where the connector runs changes. Ledge and portfolio give a 502 for about a minute during step 4.
+
+1. **Write down the current routes** (your way back): Zero Trust → **Networks → Tunnels** → `oracle` → **Public hostnames** (newer dashboards: **Published application routes**). Note each hostname and its service URL.
+
+2. **Make the connector's folder.** The token is copied from Ledge's `.env` without being printed:
+
+   ```bash
+   mkdir -p ~/oracle-tunnel && cd ~/oracle-tunnel
+   grep '^TUNNEL_TOKEN=' ~/ledge/.env > .env; chmod 600 .env
+   grep -c '^TUNNEL_TOKEN=.' .env        # must print 1
+   cat > compose.yaml <<'EOF'
+   # The VM's one Cloudflare Tunnel connector (tunnel "oracle"), outside every app.
+   # Host networking: dashboard routes point at localhost:<port>, one port per app.
+   name: oracle-tunnel
+   services:
+     cloudflared:
+       image: cloudflare/cloudflared:latest
+       restart: unless-stopped
+       network_mode: host
+       command: tunnel --no-autoupdate run
+       environment:
+         TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+       mem_limit: 128m
+   EOF
+   docker compose config -q && echo "ok"
+   ```
+
+   If the count printed `0`: open the `oracle` tunnel in the dashboard → **Configure** → the **Docker** install command, and put the long value after `--token` into `.env` as `TUNNEL_TOKEN=<token>` (`nano .env`).
+
+3. **Find what starts Ledge's connector**, so it does not come back on Ledge's next deploy:
+
+   ```bash
+   grep -rn -e 'profile' -e 'COMPOSE_PROFILES' ~/ledge/.env ~/ledge/*.sh ~/ledge/scripts /etc/systemd/system/*.service 2>/dev/null
+   crontab -l 2>/dev/null
+   ```
+
+   Anything that says `--profile tunnel` or `COMPOSE_PROFILES=tunnel` must lose it (in `.env`: delete the line). If it is in a script or a service you are unsure about, paste it back first.
+
+4. **The switch** (the minute of 502s):
+
+   ```bash
+   cd ~/oracle-tunnel && docker compose up -d
+   cd ~/ledge && docker compose --profile tunnel rm -sf cloudflared
+   ```
+
+   Then in the dashboard, edit each existing route's service to Type **HTTP** and URL **`localhost:3000`** (Ledge) or **`localhost:3001`** (portfolio).
+
+5. **Check:**
+
+   ```bash
+   docker compose -f ~/oracle-tunnel/compose.yaml logs | grep -i registered | tail -2
+   docker ps --format '{{.Names}}' | grep cloudflared    # only oracle-tunnel-cloudflared-1
+   ```
+
+   The dashboard shows `oracle` **Healthy** with one connector (two means Ledge's is still running). Open Ledge's and the portfolio's sites.
+
+6. **Add Trackr:** `oracle` → **Public hostnames** → **Add**: Subdomain `trackr`, Domain `<domain>`, Path empty, Type **HTTP**, URL **`localhost:3100`** → **Save**. Cloudflare creates the `trackr` DNS record itself. Any later app on this VM is the same: publish a free `127.0.0.1` port, add a route.
+
+**Back out** (only if step 5 fails): `cd ~/oracle-tunnel && docker compose down`, then `cd ~/ledge && docker compose --profile tunnel up -d cloudflared`, and put the routes back as written down in step 1.
+
+**Later, in Ledge's and the portfolio's own repositories:** the `cloudflared` service in Ledge's compose and any network the portfolio joins to reach it are no longer used; remove them there when convenient, so nobody starts the old connector again.
 
 **Two Cloudflare settings for Trackr's hostname.** Cloudflare can rewrite pages, which breaks a React app. Rules → **Configuration Rules → Create rule**: name `trackr`, "Hostname equals `trackr.<domain>`", then set **Email Obfuscation: Off** and **Rocket Loader: Off** → Deploy. (Email obfuscation rewrites any address on a page, such as "We sent a link to you@…", and the page then fails to start.)
 
@@ -353,7 +399,7 @@ The SHA is on the commit in GitHub (full 40 characters). While `TRACKR_TAG` is a
 
 | Symptom                                           | Look at                                                                                                               |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `https://trackr.<domain>` gives 502 or 1033       | `curl -s http://127.0.0.1:3100/api/health` on the VM; if that works, `docker compose logs trackr-tunnel \| tail -20` and the route's URL (`trackr-app:3000`, A6) |
+| `https://trackr.<domain>` gives 502 or 1033       | `curl -s http://127.0.0.1:3100/api/health` on the VM; if that works, `docker compose -f ~/oracle-tunnel/compose.yaml logs \| tail -20` and the route's URL (`localhost:3100`, B7) |
 | App container restarting                          | `docker compose logs trackr-app \| head -20`: it lists the bad `.env` values                                          |
 | No verification email                             | Resend dashboard → Emails (shows each send and why it failed); the domain must be Verified                            |
 | Google says `redirect_uri_mismatch`               | A3 step 7: the redirect URI must match `https://trackr.<domain>/api/auth/callback/google` exactly                     |

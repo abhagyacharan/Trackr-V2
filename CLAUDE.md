@@ -41,7 +41,7 @@ Versions in `package.json` are the source of truth (exact pins; npm latest on 20
 - **Email:** Resend over `fetch`; in-memory outbox in dev and tests.
 - **Tests:** Vitest against a real Postgres (`trackr_test`), Playwright + axe.
 - **Jobs:** a tick in `instrumentation.ts` every 60 s with row claims.
-- **Deploy:** Docker Compose on the Oracle A1 VM (arm64): db, migrate (one-shot), app on 127.0.0.1, backup, and Trackr's own Cloudflare Tunnel connector (`trackr-tunnel`); image from GitHub Actions to GHCR, pulled by a timer on the VM.
+- **Deploy:** Docker Compose on the Oracle A1 VM (arm64): db, migrate (one-shot), app on 127.0.0.1, backup; Cloudflare Tunnel; image from GitHub Actions to GHCR, pulled by a timer on the VM.
 - **CI:** GitHub Actions: typecheck, lint, format, unit + integration with a Postgres service, e2e smoke, gitleaks.
 - **Package manager:** pnpm, exact versions.
 
@@ -110,4 +110,4 @@ Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`),
 
 ## Environment variables
 
-See `.env.example` (every variable, with a comment). The env is checked when the server starts (`src/instrumentation.ts`) and optional features log whether they are on. An `https` `BETTER_AUTH_URL` requires `RESEND_API_KEY` and `EMAIL_FROM` and refuses `ENABLE_DEV_OUTBOX` (dev/e2e only: serves emails at `/api/dev/outbox`). On the VM: `deploy/env.example`, which adds `POSTGRES_*`, `TRACKR_TAG` (image tag; a SHA pins a version), `TUNNEL_TOKEN` and the backup variables.
+See `.env.example` (every variable, with a comment). The env is checked when the server starts (`src/instrumentation.ts`) and optional features log whether they are on. An `https` `BETTER_AUTH_URL` requires `RESEND_API_KEY` and `EMAIL_FROM` and refuses `ENABLE_DEV_OUTBOX` (dev/e2e only: serves emails at `/api/dev/outbox`). On the VM: `deploy/env.example`, which adds `POSTGRES_*`, `TRACKR_TAG` (image tag; a SHA pins a version) and the backup variables.
