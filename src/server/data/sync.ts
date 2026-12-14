@@ -13,7 +13,11 @@ import { getProfile } from './profile';
 import { ensureWorkoutDay, recomputePrs, type Q } from './lifts';
 
 class Reject extends Error {
-  constructor(readonly code: SyncError) {
+  /** `after` runs once the mutation's transaction has rolled back (a change the rejection keeps). */
+  constructor(
+    readonly code: SyncError,
+    readonly after?: () => Promise<unknown>,
+  ) {
     super(code);
     this.name = 'Reject';
   }
@@ -124,10 +128,19 @@ async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
       if (mine) return; // replay
       const key = nameKey(entry.name);
       const [sameName] = await q
-        .select({ id: exercise.id })
+        .select({ id: exercise.id, archivedAt: exercise.archivedAt })
         .from(exercise)
         .where(and(eq(exercise.userId, userId), eq(exercise.nameKey, key)));
-      if (sameName) throw new Reject('exercise_exists');
+      if (sameName) {
+        // An archived one is brought back, so the client's reload of /api/today lists it and
+        // the queued sets can be re-pointed to it instead of failing (offline client, wp4).
+        const unarchive = () =>
+          db
+            .update(exercise)
+            .set({ archivedAt: null })
+            .where(and(eq(exercise.id, sameName.id), eq(exercise.userId, userId)));
+        throw new Reject('exercise_exists', sameName.archivedAt ? unarchive : undefined);
+      }
       const created = await q
         .insert(exercise)
         .values({
@@ -189,6 +202,16 @@ export async function applyMutations(
       for (const [id, date] of touched) touch(ctx.touched, id, date);
     } catch (err) {
       if (err instanceof Reject) {
+        try {
+          await err.after?.();
+        } catch (afterErr) {
+          // Stop like any server failure: this mutation is resent and decided again.
+          console.error(
+            '[sync] mutation failed:',
+            afterErr instanceof Error ? afterErr.name : 'unknown error',
+          );
+          break;
+        }
         rejected.push({ id: m.mid, error: err.code });
         continue;
       }

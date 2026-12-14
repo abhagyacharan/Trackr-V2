@@ -262,6 +262,20 @@ describe('exercise.adopt', () => {
       { id: taken.mid, error: 'exercise_exists' },
     ]);
   });
+
+  it('brings back an archived exercise of that name, so /api/today lists it again', async () => {
+    const u = await user();
+    const archived = await addExercise(u.userId, 'Bench press', { archived: true });
+    expect((await getToday(u, today())).body.data?.exercises.map((e) => e.id)).not.toContain(
+      archived,
+    );
+    const adopt = m.adopt('bench-press');
+    const r = await sync(u, [adopt]);
+    expect(r.rejected).toEqual([{ id: adopt.mid, error: 'exercise_exists' }]);
+    const listed = (await getToday(u, today())).body.data?.exercises ?? [];
+    expect(listed.find((e) => e.id === archived)).toMatchObject({ archived: false });
+    expect(await db.select().from(exercise).where(eq(exercise.userId, u.userId))).toHaveLength(1);
+  });
 });
 
 describe('day.choose', () => {
