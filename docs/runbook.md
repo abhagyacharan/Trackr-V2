@@ -14,7 +14,7 @@
 
 3. On the VM, a systemd timer runs `docker compose pull && docker compose up -d` every 2 minutes. When `:main` changed, compose restarts migrate, then the app. Nothing is built on the VM.
 
-What runs on the VM (compose project `trackr`, folder `/opt/trackr`): `trackr-db` (Postgres 17, no published port), `trackr-migrate` (one-shot), `trackr-app` (on `127.0.0.1:3100`, reachable only from the VM itself), `trackr-backup` (nightly at 02:30 UTC). `trackr-tunnel` (Trackr's own cloudflared connector) carries `https://trackr.<domain>` to `trackr-app:3000` on Trackr's compose network; no port is opened on the VM, and Ledge's tunnel is not involved.
+What runs on the VM (compose project `trackr`, folder `~/trackr`, next to `~/ledge`): `trackr-db` (Postgres 17, no published port), `trackr-migrate` (one-shot), `trackr-app` (on `127.0.0.1:3100`, reachable only from the VM itself), `trackr-backup` (nightly at 02:30 UTC). `trackr-tunnel` (Trackr's own cloudflared connector) carries `https://trackr.<domain>` to `trackr-app:3000` on Trackr's compose network; no port is opened on the VM, and Ledge's tunnel is not involved.
 
 ## Order
 
@@ -169,10 +169,10 @@ SSH in again, then `docker compose version` must print a version.
 
 ### B3. The deploy folder
 
-The repository is public, so the VM can fetch the four files directly:
+Like Ledge's, Trackr's folder lives in your home directory. Only the four deploy files go there, not the code: the app arrives as images from GHCR, so there is nothing to clone or build. The repository is public, so the VM fetches them directly:
 
 ```bash
-sudo mkdir -p /opt/trackr && sudo chown $USER: /opt/trackr && cd /opt/trackr
+mkdir -p ~/trackr && cd ~/trackr
 base=https://raw.githubusercontent.com/abhagyacharan/Trackr-V2/main/deploy
 curl -fsSLO $base/compose.yaml
 curl -fsSLO $base/systemd/trackr-deploy.service
@@ -226,7 +226,7 @@ docker compose config -q && echo "env ok"
 ### B5. First start
 
 ```bash
-cd /opt/trackr
+cd ~/trackr
 docker compose pull
 docker compose up -d
 docker compose ps
@@ -248,7 +248,7 @@ curl -s http://127.0.0.1:3100/api/health; echo
 
 ### B6. The deploy timer
 
-The service assumes user `ubuntu` and folder `/opt/trackr`. If `whoami` in B1 said otherwise, `nano trackr-deploy.service` and change `User=` first.
+The service assumes user `ubuntu` and folder `/home/ubuntu/trackr`. If `whoami` in B1 said otherwise, `nano trackr-deploy.service` and change `User=` and `WorkingDirectory=` first.
 
 ```bash
 sudo cp trackr-deploy.service trackr-deploy.timer /etc/systemd/system/
@@ -278,7 +278,7 @@ On your laptop:
 ### B9. First backup and the practice restore
 
 ```bash
-cd /opt/trackr
+cd ~/trackr
 docker compose exec trackr-backup backup.sh
 docker compose exec trackr-backup sh -c 'rclone lsf "$RCLONE_REMOTE"'
 ```
@@ -294,7 +294,7 @@ scp .\trackr-backup.key ubuntu@<vm ip>:/tmp/age.key
 On the VM:
 
 ```bash
-cd /opt/trackr
+cd ~/trackr
 docker run --rm --network trackr_default --env-file .env \
   -v /tmp/age.key:/run/age-identity.txt:ro \
   ghcr.io/abhagyacharan/trackr-v2-backup:main restore.sh trackr_restore_check latest
@@ -342,7 +342,7 @@ M0 is done when C1 and C2 are answered, B9 has run, and B10's limits are set.
 ### Rolling back
 
 ```bash
-cd /opt/trackr
+cd ~/trackr
 sed -i 's/^TRACKR_TAG=.*/TRACKR_TAG=<commit sha>/' .env
 docker compose pull && docker compose up -d
 ```

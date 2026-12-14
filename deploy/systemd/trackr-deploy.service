@@ -7,7 +7,7 @@ After=network-online.target docker.service
 Type=oneshot
 # Adjust User and WorkingDirectory to the VM: the user must be in the docker group; the folder holds compose.yaml and .env.
 User=ubuntu
-WorkingDirectory=/opt/trackr
+WorkingDirectory=/home/ubuntu/trackr
 ExecStart=/usr/bin/docker compose pull --quiet
 ExecStart=/usr/bin/docker compose up -d --remove-orphans
 # Drop unused images older than a week (runs after each pass; cheap when there is nothing to remove).
