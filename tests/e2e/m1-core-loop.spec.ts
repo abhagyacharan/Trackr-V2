@@ -1,21 +1,24 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { signUpViaApi } from './helpers';
+import { signUpOnboarded } from './helpers';
 
 /**
  * M1 core loop on Today (spec m1-core-loop §5–6): + → 1d → search → 1b → log a set on an
  * earlier date, then a heavier one today at the same reps → the PR shows (a red set in 1b,
  * the plate on the row).
  *
- * The account comes from setUp alone, so the onboarded sign-up (wp5, PPL) can replace it
- * in one place. Until then the account has no split, and Bench press is logged from the
- * catalogue (appended to Today as "logged today").
+ * The account is signed up and onboarded through the screens with Push / Pull / Legs
+ * (spec §6: sign up → onboard (PPL) → log a set → PR).
  */
 async function setUp(page: Page, baseURL: string) {
-  await signUpViaApi(page, baseURL);
   // 1f shows once after onboarding on a phone; these tests are not about it.
   await page.addInitScript(() => window.localStorage.setItem('trackr:install-hint', 'seen'));
+  await signUpOnboarded(page, baseURL, { split: /Push \/ Pull \/ Legs/ });
 }
+
+/** Today's day heading (phone and desktop both render one; the visible one counts). */
+const todayHeading = (page: Page, name: RegExp) =>
+  page.getByRole('heading', { level: 1, name }).locator('visible=true');
 
 /** Today and yesterday in the account's time zone (helpers.ts sets Europe/London). */
 function londonDates() {
@@ -77,7 +80,8 @@ for (const scheme of ['dark', 'light'] as const) {
     await setUp(page, baseURL!);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/today');
-    await expect(page.getByText('Set up your split')).toBeVisible();
+    // Day 1 of the PPL split is next up on a new account.
+    await expect(todayHeading(page, /push/i)).toBeVisible();
     await expectAxeClean(page);
 
     const sheet = await openLogAnExercise(page, info);
@@ -135,7 +139,8 @@ test('a typed weight out of range is explained under the dials', async ({
 }, info) => {
   await setUp(page, baseURL!);
   await page.goto('/today');
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  // Day 1 of the PPL split is next up on a new account.
+  await expect(todayHeading(page, /push/i)).toBeVisible();
   const log = await pick(page, 'Bench press', info);
   await log.getByRole('textbox', { name: /^Weight/ }).fill('20');
   await log.getByRole('textbox', { name: 'Reps' }).fill('0');
@@ -161,7 +166,8 @@ test('no match offers Create, and a new exercise opens the log sheet', async ({
 }, info) => {
   await setUp(page, baseURL!);
   await page.goto('/today');
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  // Day 1 of the PPL split is next up on a new account.
+  await expect(todayHeading(page, /push/i)).toBeVisible();
   const sheet = await openLogAnExercise(page, info);
   const name = `Viking press ${Date.now() % 10_000}`;
   await sheet.getByRole('combobox', { name: 'Search exercises' }).fill(name);
@@ -199,10 +205,6 @@ test('1c Day switcher lists the split and changes only today', async ({ page, ba
   await page.goto('/today');
   await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible();
   const change = page.getByRole('button', { name: /^Change/ }).locator('visible=true');
-  test.skip(
-    (await change.count()) === 0,
-    'needs an account with a split: setUp gives one once wp5 onboarding is merged',
-  );
   await change.click();
   const switcher = page.getByRole('dialog', { name: 'Change day' });
   await expect(switcher).toBeVisible();

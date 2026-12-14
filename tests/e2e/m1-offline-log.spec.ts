@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signUpViaApi } from './helpers';
+import { signUpOnboarded } from './helpers';
 
 /**
  * A set logged with no signal (spec m1-core-loop §6): it shows at once with the waiting mark
  * and "1 waiting to sync", syncs when the network is back, and is still there after a reload.
- * The account comes from setUp alone (wp5's onboarded sign-up replaces it in one place).
+ * The account is signed up and onboarded with Push / Pull / Legs.
  */
 async function setUp(page: Page, baseURL: string) {
-  await signUpViaApi(page, baseURL);
   await page.addInitScript(() => window.localStorage.setItem('trackr:install-hint', 'seen'));
+  await signUpOnboarded(page, baseURL, { split: /Push \/ Pull \/ Legs/ });
 }
 
 test('a set logged offline waits, syncs when back online, and survives a reload', async ({
@@ -18,7 +18,9 @@ test('a set logged offline waits, syncs when back online, and survives a reload'
 }, info) => {
   await setUp(page, baseURL!);
   await page.goto('/today');
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /push/i }).locator('visible=true'),
+  ).toBeVisible();
 
   await context.setOffline(true);
   const bar = page.getByRole('status').filter({ hasText: 'Offline' });
