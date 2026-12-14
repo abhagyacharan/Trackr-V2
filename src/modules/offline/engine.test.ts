@@ -1,0 +1,425 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import type { Mutation, SyncResponse } from '@/modules/sync/schema';
+import type { TodayBootstrap } from '@/modules/today/types';
+import { clearOfflineData } from './clear';
+import { MAX_BACKOFF_MS, OfflineEngine } from './engine';
+import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
+import { getEngine } from './registry';
+import { dbName, openStore } from './store';
+
+type Reply = 'network' | { status: number; body?: unknown; headers?: Record<string, string> };
+
+const ok = (data: unknown): Reply => ({ status: 200, body: { ok: true, data } });
+const applyAll = (muts: Mutation[]): SyncResponse => ({
+  applied: muts.map((m) => m.mid),
+  rejected: [],
+  sets: [],
+});
+
+function harness(opts: { userId?: string; boot?: TodayBootstrap; online?: boolean } = {}) {
+  const userId = opts.userId ?? vid();
+  const server = {
+    boot: opts.boot ?? bootstrap(),
+    today: null as null | ((date: string) => Reply),
+    sync: (muts: Mutation[]): Reply => ok(applyAll(muts)),
+    syncCalls: [] as Mutation[][],
+    todayCalls: 0,
+  };
+  const state = { online: opts.online ?? true, clock: Date.parse(`${DATE}T10:00:00Z`) };
+  const timers: { fn: () => void; ms: number }[] = [];
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    let reply: Reply;
+    if (url.startsWith('/api/sync')) {
+      const muts = (JSON.parse(String(init?.body)) as { mutations: Mutation[] }).mutations;
+      server.syncCalls.push(muts);
+      reply = server.sync(muts);
+    } else {
+      server.todayCalls += 1;
+      const date = new URL(url, 'http://x').searchParams.get('date')!;
+      reply = server.today ? server.today(date) : ok({ ...server.boot, date });
+    }
+    if (reply === 'network') throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(reply.body ?? {}), {
+      status: reply.status,
+      headers: reply.headers,
+    });
+  }) as typeof fetch;
+
+  const make = () =>
+    new OfflineEngine({
+      userId,
+      store: openStore(userId),
+      fetch: fetchFn,
+      online: () => state.online,
+      now: () => new Date(state.clock),
+      random: () => 1,
+      setTimer: (fn, ms) => {
+        timers.push({ fn, ms });
+        return timers.length;
+      },
+      clearTimer: () => {},
+    });
+  return { userId, server, state, timers, make };
+}
+
+/** Load the date and wait for the sync loop to settle. */
+async function settle(e: OfflineEngine) {
+  await e.ready;
+  await e.load(DATE);
+  await e.sync();
+  await e.flushWrites();
+}
+
+const sentTypes = (muts: Mutation[]) => muts.map((m) => m.type);
+
+describe('OfflineEngine queue', () => {
+  it('keeps writes in order offline, across a reload, and sends them in order when online', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e1 = h.make();
+    await settle(e1); // caches the bootstrap
+    h.state.online = false;
+
+    const a = e1.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 });
+    const b = e1.logSet({ exerciseId: ex.id, date: DATE, weightG: 62_500, reps: 5 });
+    e1.chooseDay(DATE, null);
+    await settle(e1);
+    expect(h.server.syncCalls).toHaveLength(0);
+    const v = e1.view(DATE);
+    expect(v.status).toBe('offline');
+    expect(v.pending).toBe(3);
+    expect([...v.pendingIds]).toEqual([a.id, b.id]);
+    expect(v.data?.todaySets.map((s) => s.id)).toEqual([a.id, b.id]);
+    await e1.close();
+
+    // A new page load: same queue, same order, and the cached bootstrap.
+    const e2 = h.make();
+    await e2.ready;
+    expect(e2.view(DATE).data?.todaySets.map((s) => s.id)).toEqual([a.id, b.id]);
+    h.state.online = true;
+    await settle(e2);
+    expect(h.server.syncCalls).toHaveLength(1);
+    expect(sentTypes(h.server.syncCalls[0])).toEqual(['set.upsert', 'set.upsert', 'day.choose']);
+    expect(e2.view(DATE).pending).toBe(0);
+    await e2.close();
+  });
+
+  it('sends at most 100 mutations a batch, in order', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }), online: false });
+    const e = h.make();
+    await e.ready;
+    const ids = Array.from(
+      { length: 250 },
+      (_, i) => e.logSet({ exerciseId: ex.id, date: DATE, weightG: i * 1000, reps: 5 }).id,
+    );
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls.map((c) => c.length)).toEqual([100, 100, 50]);
+    const sent = h.server.syncCalls.flat().map((m) => (m.type === 'set.upsert' ? m.set.id : ''));
+    expect(sent).toEqual(ids);
+    await e.close();
+  });
+
+  it('dedupes: a second edit of an unsent set replaces the first; a day choice replaces the last', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }), online: false });
+    const e = h.make();
+    await e.ready;
+    const { id } = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 });
+    e.logSet({ id, exerciseId: ex.id, date: DATE, weightG: 65_000, reps: 5 });
+    e.chooseDay(DATE, vid());
+    e.chooseDay(DATE, null);
+    h.state.online = true;
+    await settle(e);
+    const [batch] = h.server.syncCalls;
+    expect(batch).toHaveLength(2);
+    expect(batch[0]).toMatchObject({ type: 'set.upsert', set: { id, weightG: 65_000 } });
+    expect(batch[1]).toMatchObject({ type: 'day.choose', splitDayId: null });
+    await e.close();
+  });
+});
+
+describe('OfflineEngine failures', () => {
+  it('after the server stops mid-batch, resends only the unreported rest, in order, with backoff', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    const ids = [1, 2, 3, 4].map(
+      (w) => e.logSet({ exerciseId: ex.id, date: DATE, weightG: w * 1000, reps: 5 }).id,
+    );
+    await e.sync();
+    // The server applies two, then fails on the third (neither applied nor rejected).
+    h.server.sync = (muts) =>
+      ok({ applied: muts.slice(0, 2).map((m) => m.mid), rejected: [], sets: [] });
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls).toHaveLength(1);
+    expect(e.view(DATE).pending).toBe(2);
+    expect(e.view(DATE).data?.todaySets.map((s) => s.id)).toEqual(ids); // applied ones stay shown
+    expect(h.timers.at(-1)?.ms).toBe(1000);
+
+    // Second failure: a 500. Backoff doubles.
+    h.server.sync = () => ({ status: 500, body: { ok: false, error: 'failed' } });
+    h.state.clock += h.timers.at(-1)!.ms;
+    h.timers.at(-1)!.fn();
+    await e.sync();
+    expect(h.timers.at(-1)?.ms).toBe(2000);
+
+    h.server.sync = (muts) => ok(applyAll(muts));
+    h.state.clock += h.timers.at(-1)!.ms;
+    h.timers.at(-1)!.fn();
+    await e.sync();
+    await e.flushWrites();
+    const last = h.server.syncCalls.at(-1)!;
+    expect(last.map((m) => (m.type === 'set.upsert' ? m.set.id : ''))).toEqual(ids.slice(2));
+    expect(e.view(DATE).pending).toBe(0);
+    await e.close();
+  });
+
+  it('waits for Retry-After on 429, caps backoff at a minute, and keeps the queue on 401', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }), online: false });
+    const e = h.make();
+    await e.ready;
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    h.server.sync = () => ({ status: 429, body: { ok: false }, headers: { 'Retry-After': '30' } });
+    h.state.online = true;
+    await e.sync();
+    expect(h.timers.at(-1)?.ms).toBe(30_000);
+
+    h.server.sync = () => 'network';
+    for (let i = 0; i < 10; i++) {
+      h.state.clock += 60_000;
+      await e.sync();
+    }
+    expect(h.timers.at(-1)?.ms).toBe(MAX_BACKOFF_MS);
+
+    h.server.sync = () => ({ status: 401, body: { ok: false } });
+    h.state.clock += 120_000;
+    await e.retry();
+    await e.sync();
+    const calls = h.server.syncCalls.length;
+    expect(e.view(DATE)).toMatchObject({ signedOut: true, status: 'error', pending: 1 });
+    await e.sync();
+    expect(h.server.syncCalls.length).toBe(calls); // stopped
+    await e.close();
+  });
+
+  it('moves a rejected set to failed (still shown, marked), and Retry sends it again', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = (muts) =>
+      ok({
+        applied: [],
+        rejected: muts.map((m) => ({ id: m.mid, error: 'invalid_date' })),
+        sets: [],
+      });
+    const { id } = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    await settle(e);
+    let v = e.view(DATE);
+    expect(v.pending).toBe(0);
+    expect([...v.failedIds]).toEqual([id]);
+    expect(v.data?.todaySets.map((s) => s.id)).toEqual([id]);
+
+    // Survives a reload.
+    await e.close();
+    const e2 = h.make();
+    await e2.ready;
+    expect([...e2.view(DATE).failedIds]).toEqual([id]);
+
+    h.server.sync = (muts) => ok(applyAll(muts));
+    h.server.boot = bootstrap({
+      exercises: [ex],
+      todaySets: [setDto({ id, exerciseId: ex.id, weightG: 1000 })],
+    });
+    await e2.retry();
+    await settle(e2);
+    v = e2.view(DATE);
+    expect(v.failedIds.size).toBe(0);
+    expect(h.server.syncCalls.at(-1)).toMatchObject([{ type: 'set.upsert', set: { id } }]);
+    await e2.close();
+  });
+});
+
+describe('OfflineEngine adoptions and PRs', () => {
+  it('re-points sets to the user’s own exercise when adopt is refused with exercise_exists', async () => {
+    const own = exercise({ name: 'Bench Press' }); // made on another device: not cached here
+    const h = harness({ boot: bootstrap() });
+    const e = h.make();
+    await settle(e);
+
+    h.server.sync = (muts) =>
+      ok({
+        applied: muts
+          .filter((m) => m.type === 'set.upsert' && m.set.exerciseId === own.id)
+          .map((m) => m.mid),
+        rejected: muts
+          .filter((m) => !(m.type === 'set.upsert' && m.set.exerciseId === own.id))
+          .map((m) => ({
+            id: m.mid,
+            error: m.type === 'exercise.adopt' ? 'exercise_exists' : 'not_found',
+          })),
+        sets: [],
+      });
+    h.server.boot = bootstrap({ exercises: [own] });
+
+    h.state.online = false;
+    const { id, preview } = e.logSet({
+      catalogKey: 'bench-press',
+      date: DATE,
+      weightG: 60_000,
+      reps: 5,
+    });
+    expect(preview).toEqual({ prKind: null, firstLog: true });
+    expect(e.view(DATE).data?.exercises.map((x) => x.name)).toEqual(['Bench press']);
+    h.state.online = true;
+    await settle(e);
+
+    expect(h.server.syncCalls).toHaveLength(2);
+    expect(sentTypes(h.server.syncCalls[0])).toEqual(['exercise.adopt', 'set.upsert']);
+    expect(h.server.syncCalls[1]).toMatchObject([
+      { type: 'set.upsert', set: { id, exerciseId: own.id } },
+    ]);
+    const v = e.view(DATE);
+    expect(v.pending).toBe(0);
+    expect(v.failedIds.size).toBe(0);
+    expect(v.data?.todaySets).toMatchObject([{ id, exerciseId: own.id }]);
+    await e.close();
+  });
+
+  it('marks the set failed when the existing exercise is not found yet, and Retry re-points it', async () => {
+    const own = exercise({ name: 'Bench press' });
+    const h = harness({ boot: bootstrap() });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = (muts) =>
+      ok({
+        applied: [],
+        rejected: muts.map((m) => ({
+          id: m.mid,
+          error: m.type === 'exercise.adopt' ? 'exercise_exists' : 'not_found',
+        })),
+        sets: [],
+      });
+    const { id } = e.logSet({ catalogKey: 'bench-press', date: DATE, weightG: 60_000, reps: 5 });
+    await settle(e);
+    expect([...e.view(DATE).failedIds]).toEqual([id]);
+    expect(e.view(DATE).data?.exercises.map((x) => x.name)).toEqual(['Bench press']);
+
+    h.server.boot = bootstrap({ exercises: [own] });
+    h.server.sync = (muts) => ok(applyAll(muts));
+    await e.retry();
+    await settle(e);
+    await e.sync();
+    expect(h.server.syncCalls.at(-1)).toMatchObject([
+      { type: 'set.upsert', set: { id, exerciseId: own.id } },
+    ]);
+    expect(e.view(DATE).failedIds.size).toBe(0);
+    await e.close();
+  });
+
+  it("shows the client's PR preview until the server's flags replace it", async () => {
+    const ex = exercise({
+      lastSession: { date: '2026-12-10', sets: [] },
+      bestByReps: { 5: 80_000 },
+      bestE1rmG: 93_333,
+    });
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    const { id, preview } = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 85_000, reps: 5 });
+    expect(preview).toEqual({ prKind: 'both', firstLog: false });
+    expect(e.view(DATE).data?.todaySets[0].prKind).toBe('both');
+
+    // The server says no PR (it knows a heavier set from another device); the reload fails.
+    h.server.sync = (muts) =>
+      ok({ ...applyAll(muts), sets: [{ id, prKind: null, firstLog: false }] });
+    h.server.today = () => 'network';
+    h.state.online = true;
+    await e.sync();
+    await e.flushWrites();
+    const v = e.view(DATE);
+    expect(v.pending).toBe(0);
+    expect(v.data?.todaySets).toMatchObject([{ id, prKind: null }]);
+    await e.close();
+  });
+});
+
+describe('OfflineEngine undo', () => {
+  it('undo before sending drops the queued delete', async () => {
+    const ex = exercise();
+    const s = setDto({ exerciseId: ex.id });
+    const h = harness({ boot: bootstrap({ exercises: [ex], todaySets: [s] }) });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    e.deleteSet(s.id);
+    expect(e.view(DATE).data?.todaySets).toEqual([]);
+    expect(e.view(DATE).pending).toBe(1);
+    e.undoDelete(s.id);
+    expect(e.view(DATE).pending).toBe(0);
+    expect(e.view(DATE).data?.todaySets.map((x) => x.id)).toEqual([s.id]);
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls).toHaveLength(0);
+    await e.close();
+  });
+
+  it('undo after the delete was sent writes the set back with the same id', async () => {
+    const ex = exercise();
+    const s = setDto({ exerciseId: ex.id, weightG: 70_000, reps: 6 });
+    const h = harness({ boot: bootstrap({ exercises: [ex], todaySets: [s] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.today = () => ok(bootstrap({ exercises: [ex] })); // the server forgot it
+    e.deleteSet(s.id);
+    await settle(e);
+    expect(e.view(DATE).data?.todaySets).toEqual([]);
+    e.undoDelete(s.id);
+    expect(e.view(DATE).data?.todaySets.map((x) => x.id)).toEqual([s.id]);
+    await settle(e);
+    expect(h.server.syncCalls.map(sentTypes)).toEqual([['set.delete'], ['set.upsert']]);
+    expect(h.server.syncCalls[1][0]).toMatchObject({
+      set: { id: s.id, exerciseId: ex.id, weightG: 70_000, reps: 6, loggedAt: s.loggedAt },
+    });
+    await e.close();
+  });
+});
+
+describe('clearOfflineData', () => {
+  it("deletes the user's database, queue included", async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    // No network in unit tests: the set stays queued and in the database.
+    e.logSet({ catalogKey: 'bench-press', date: DATE, weightG: 1000, reps: 5 });
+    await e.flushWrites();
+    const names = async () => (await indexedDB.databases()).map((d) => d.name);
+    expect(await names()).toContain(dbName(userId));
+
+    await clearOfflineData(userId);
+    expect(await names()).not.toContain(dbName(userId));
+    const fresh = await (await openStore(userId)).load();
+    expect(fresh.queue).toEqual([]);
+    expect(getEngine(userId)).not.toBe(e);
+  });
+
+  it('with no user, deletes every user’s database', async () => {
+    const a = vid();
+    const b = vid();
+    (await openStore(a)).close();
+    (await openStore(b)).close();
+    await clearOfflineData();
+    const left = (await indexedDB.databases()).map((d) => d.name);
+    expect(left).not.toContain(dbName(a));
+    expect(left).not.toContain(dbName(b));
+  });
+});

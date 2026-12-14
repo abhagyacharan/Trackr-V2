@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { signOut } from '@/lib/auth-client';
+import { clearOfflineData } from '@/modules/offline/clear';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 
@@ -18,6 +19,11 @@ export function SignOutButton() {
     setBusy(true);
     setFailed(false);
     try {
+      // Signing out needs the server; offline, stop here so the unsynced queue is not lost.
+      if (!navigator.onLine) throw new Error('offline');
+      // The cache, the queue and the offline pages hold this user's data: gone before the
+      // session (a last short sync attempt first, inside clearOfflineData).
+      await clearOfflineData();
       const res = await signOut();
       if (res.error) throw new Error('sign out failed');
       router.replace('/');
