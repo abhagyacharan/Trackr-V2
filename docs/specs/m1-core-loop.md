@@ -1,6 +1,6 @@
 # Spec: M1 core loop
 
-> **Status:** approved 2026-12-14 with the recommended answers to the four questions (end of spec); building on `feat/m1-core-loop`.
+> **Status:** approved 2026-12-14 with the recommended answers to the four questions (end of spec). Built on `feat/m1-core-loop` (wp1–wp6), reviewed and fixed 2026-12-15; waiting for the push, CI and the check on the phone at the gym.
 
 ## Goal
 
