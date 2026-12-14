@@ -5,7 +5,7 @@
 ## How deploys work
 
 1. You push or merge to `main`. GitHub Actions runs CI (types, lint, tests, e2e, gitleaks).
-2. If CI passes, `.github/workflows/image.yml` builds three Docker images on GitHub's arm64 machines and pushes them to the GitHub Container Registry (GHCR). Pushes to other branches and pull requests run CI only; they never build or deploy.
+2. If CI passes, `.github/workflows/image.yml` builds three Docker images on GitHub's arm64 machines and pushes them to the GitHub Container Registry (GHCR). Pushes to other branches and pull requests run CI only; they never build or deploy. A push that changes only docs (`docs/`, `.claude/`, `*.md`) since the last build is skipped too, so nothing restarts.
    - `ghcr.io/abhagyacharan/trackr-v2`: the app (Next.js server).
    - `ghcr.io/abhagyacharan/trackr-v2-migrate`: runs the database migrations once, then exits.
    - `ghcr.io/abhagyacharan/trackr-v2-backup`: the nightly encrypted backup and the restore script.
@@ -136,11 +136,13 @@ whoami                                  # the user; the deploy service assumes "
 docker --version && docker compose version
 free -m                                 # memory in use by the other apps
 ss -ltnp | grep -E ':3100\b' || echo "3100 is free"
+docker compose ls                       # projects already running (Ledge's, ...)
 systemctl status cloudflared --no-pager 2>/dev/null | head -3
 docker ps --format '{{.Names}}  {{.Image}}' | grep -i cloudflared
 ```
 
 - If port 3100 is taken, tell me: compose then needs another port (and B7 uses it).
+- If `docker compose ls` already lists a project named `trackr` (an old V1 deploy, say), stop and tell me: the deploy timer runs `up --remove-orphans`, which would remove that project's containers. Ledge's project and containers are untouched: everything of Trackr's is named `trackr-…` (containers `trackr-trackr-app-1` and so on, network `trackr_default`, volume `trackr_trackr-db-data`), with its own Postgres.
 - The last two lines say how cloudflared runs: as a **systemd service** (first shows `active (running)`) or as a **Docker container** (second prints a name). B7 differs between them.
 
 ### B2. Docker (only if B1 found none)
