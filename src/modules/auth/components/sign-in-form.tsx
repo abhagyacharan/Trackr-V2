@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { PasswordField } from '@/components/ui/password-field';
 import { signIn } from '@/lib/auth-client';
 import { authErrorCopy, rateLimitedDetail } from '@/lib/auth-errors';
@@ -64,7 +64,7 @@ export function SignInForm({ google, next }: { google: boolean; next?: string })
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
       <FormBody>
-        <Field
+        <TextField
           label="Email"
           id="email"
           type="email"

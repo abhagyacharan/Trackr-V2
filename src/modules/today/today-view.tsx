@@ -1,5 +1,5 @@
 import { LoadedBar } from '@/components/loaded-bar';
-import { AppShell } from '@/components/shell/app-shell';
+import { ShellPanel } from '@/components/shell/shell-panel';
 import { HabitsArea } from './habits-area';
 import { VerifyBanner } from './verify-banner';
 
@@ -21,16 +21,13 @@ export function TodayView({
   verified: boolean;
 }) {
   return (
-    <AppShell
-      active="today"
-      panel={
-        <>
-          <p className="text-sm text-muted">{date.long}</p>
-          <h1 className={`${H2} text-3xl leading-[.86]`}>Today</h1>
-          <HabitsArea />
-        </>
-      }
-    >
+    <>
+      <ShellPanel>
+        <p className="text-sm text-muted">{date.long}</p>
+        <h1 className={`${H2} text-3xl leading-[.86]`}>Today</h1>
+        <HabitsArea />
+      </ShellPanel>
+
       {/* phone header; on desktop the date and title live in the panel */}
       <div className="flex flex-wrap items-end gap-[10px] px-1 lg:hidden">
         <h1 className={`${H2} min-w-0 text-2xl leading-[.86] tracking-[.005em] break-words`}>
@@ -70,6 +67,6 @@ export function TodayView({
           </p>
         </div>
       </div>
-    </AppShell>
+    </>
   );
 }

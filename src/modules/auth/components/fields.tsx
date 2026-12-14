@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Check } from '@/components/icons';
-import { Field } from '@/components/ui/field';
+import { TextField } from '@/components/ui/text-field';
 import { PasswordField } from '@/components/ui/password-field';
 import { cn } from '@/lib/cn';
 import { emailError, passwordError, passwordGood, PASSWORD_MIN } from '../schemas';
@@ -30,7 +30,7 @@ export function EmailField({
 }: Common & { label?: string; checkFormat?: boolean }) {
   const error = serverError ?? (touched && checkFormat ? emailError(rest.value) : null);
   return (
-    <Field
+    <TextField
       label={label}
       type="email"
       autoComplete="email"

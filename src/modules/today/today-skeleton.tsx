@@ -1,4 +1,4 @@
-import { AppShell } from '@/components/shell/app-shell';
+import { ShellPanel } from '@/components/shell/shell-panel';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const BLOCK = 'rounded-md bg-surface';
@@ -36,9 +36,8 @@ function Rows({ wide }: { wide: boolean }) {
 /** 1a "Loading": static grey shapes in the layout of the filled screen (nothing loops). */
 export function TodaySkeleton() {
   return (
-    <AppShell
-      active="today"
-      panel={
+    <>
+      <ShellPanel>
         <div aria-hidden="true">
           <Skeleton className="h-[14px] w-[140px]" />
           <Skeleton className="mt-3 h-[96px] w-[240px]" />
@@ -46,8 +45,7 @@ export function TodaySkeleton() {
           <Skeleton className="mt-[28px] mb-[10px] h-[20px] w-[80px]" />
           <Tiles />
         </div>
-      }
-    >
+      </ShellPanel>
       <div role="status" aria-busy="true" aria-label="Loading Today">
         {/* phone */}
         <div className="lg:hidden">
@@ -76,6 +74,6 @@ export function TodaySkeleton() {
           </div>
         </div>
       </div>
-    </AppShell>
+    </>
   );
 }

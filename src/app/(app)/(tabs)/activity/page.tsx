@@ -6,5 +6,5 @@ export const metadata: Metadata = { title: 'Activity · Trackr' };
 
 export default async function ActivityPage() {
   await requireUser('/activity');
-  return <TabRootPage title="Activity" active="activity" />;
+  return <TabRootPage title="Activity" />;
 }
