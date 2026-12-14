@@ -1,9 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { latestEmail, newCredentials, prepareContext, signUpViaApi } from './helpers';
+import {
+  latestEmail,
+  newCredentials,
+  prepareContext,
+  signUpOnboarded,
+  signUpViaApi,
+} from './helpers';
 
 test.describe('auth screens 0a-0g', () => {
-  test('sign up by email lands on /today and sends a verification email', async ({
+  test('sign up by email lands on onboarding (0h) and sends a verification email', async ({
     page,
     baseURL,
   }) => {
@@ -13,7 +19,7 @@ test.describe('auth screens 0a-0g', () => {
     await page.getByLabel('Email').fill(email);
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(/\/today/);
+    await expect(page).toHaveURL(/\/onboarding\/about/);
     const mail = await latestEmail(page, email);
     expect(mail.links.some((l) => l.includes('/api/auth/verify-email'))).toBe(true);
   });
@@ -55,7 +61,7 @@ test.describe('auth screens 0a-0g', () => {
     baseURL,
     browser,
   }) => {
-    const creds = await signUpViaApi(page, baseURL!);
+    const creds = await signUpOnboarded(page, baseURL!);
     const ctx = await browser.newContext();
     await prepareContext(ctx, baseURL!);
     const p = await ctx.newPage();
@@ -113,7 +119,7 @@ test.describe('auth screens 0a-0g', () => {
   });
 
   test('sign-in honours ?next', async ({ page, baseURL, browser }) => {
-    const creds = await signUpViaApi(page, baseURL!);
+    const creds = await signUpOnboarded(page, baseURL!);
     const ctx = await browser.newContext();
     await prepareContext(ctx, baseURL!);
     const p = await ctx.newPage();
@@ -126,7 +132,7 @@ test.describe('auth screens 0a-0g', () => {
   });
 
   test('a next that leaves the site is ignored', async ({ page, baseURL, browser }) => {
-    const creds = await signUpViaApi(page, baseURL!);
+    const creds = await signUpOnboarded(page, baseURL!);
     const ctx = await browser.newContext();
     await prepareContext(ctx, baseURL!);
     const p = await ctx.newPage();

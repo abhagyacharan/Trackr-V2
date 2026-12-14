@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { latestEmail, signUpViaApi } from './helpers';
+import { latestEmail, signUpOnboarded } from './helpers';
 
 // The shell shows both layouts in the DOM (one hidden by CSS), so look at visible things only.
 test('Today shows the no-split state, the date and the verify banner; verifying removes it', async ({
   page,
   baseURL,
 }, testInfo) => {
-  const { email } = await signUpViaApi(page, baseURL!);
+  const { email } = await signUpOnboarded(page, baseURL!);
   await page.goto('/today');
 
   // phone: header "No split yet" and the short date; desktop: the long date in the panel
@@ -57,7 +57,7 @@ test('the tabs open Progress, Activity and Settings; Sign out ends the session',
   page,
   baseURL,
 }) => {
-  await signUpViaApi(page, baseURL!);
+  await signUpOnboarded(page, baseURL!);
   await page.goto('/today');
 
   for (const name of ['Progress', 'Activity', 'Settings']) {
@@ -84,7 +84,7 @@ test('the tabs open Progress, Activity and Settings; Sign out ends the session',
 
 for (const scheme of ['dark', 'light'] as const) {
   test(`Today has no serious accessibility violations in ${scheme}`, async ({ page, baseURL }) => {
-    await signUpViaApi(page, baseURL!);
+    await signUpOnboarded(page, baseURL!);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/today');
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
