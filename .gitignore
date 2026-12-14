@@ -10,3 +10,6 @@ playwright-report
 coverage
 .DS_Store
 .claude/worktrees
+
+# graphify code graph (rebuilt locally: graphify update .)
+graphify-out/

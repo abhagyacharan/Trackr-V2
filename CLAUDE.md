@@ -15,7 +15,7 @@ A phone-first gym tracker (PWA) for people who lift: logging a lift takes second
 
 ## How we work
 
-1. Start: read this file and `docs/STATE.md`. Search `docs/decisions.md` for the area you are about to touch; do not read it whole. If `graphify-out/` exists, ask the graph before searching files.
+1. Start: read this file and `docs/STATE.md`. Search `docs/decisions.md` for the area you are about to touch; do not read it whole. For code questions ask the graph first: `graphify def X`, `callers X`, `importers X`, `tests X` give `file:line`; `graphify query "..."` for how a feature spans files. No `graphify-out/`? Build it with `graphify update .` (code only, no AI, seconds).
 2. **Screens before code.** UI work follows an approved screen prototype (`docs/design/screens/`) and the tokens in `docs/design/DESIGN.md`. No colour, font, radius or shadow that is not a token. If there is no screen, say so and ask (or run `/screens`).
 3. **Change requests:** a new idea goes to `docs/backlog.md` (date, one line). It enters the current milestone only if the user says what leaves it, or it starts the next milestone. Say this when an idea arrives mid-milestone. A chat message is not approval of scope.
 4. **Plan before big changes**: list the files you will touch. Features across layers use `/build`; small fixes stay in one session.
@@ -68,6 +68,7 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:tokens && pnpm te
 pnpm test:e2e                      # builds and starts on E2E_PORT (default 3100); needs pnpm db:up
 pnpm db:up | db:generate | db:migrate | db:seed   # dev Postgres on 127.0.0.1:5434
 pnpm format
+graphify update .                  # rebuild the code graph (graphify-out/, gitignored; .graphifyignore keeps prototypes out)
 ```
 
 `pnpm test` runs the unit and integration projects; integration needs `TEST_DATABASE_URL` (a database other than `DATABASE_URL`). The kit page `/dev/kit` (dev only) shows every component.
