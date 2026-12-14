@@ -88,6 +88,12 @@ export function LogSheet({
   today: string;
 }) {
   const [date, setDate] = React.useState(today);
+  // Left open past midnight: a sheet that was on today moves to the new today.
+  const [lastToday, setLastToday] = React.useState(today);
+  if (lastToday !== today) {
+    setLastToday(today);
+    if (date === lastToday) setDate(today);
+  }
   const day = useToday(date);
   const data = day.data;
   const units = data?.profile.units ?? 'kg';
