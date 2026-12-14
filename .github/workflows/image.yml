@@ -15,6 +15,7 @@ concurrency:
 permissions:
   contents: read
   packages: write
+  actions: read # to find the last successful build
 
 env:
   REGISTRY: ghcr.io
@@ -37,13 +38,40 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
 
       - id: vars
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Docs-only pushes build nothing (and so redeploy nothing). Compared with the commit of the
+      # last successful run, not the parent, so a push of several commits is judged as a whole.
+      # A manual run (workflow_dispatch) always builds.
+      - id: changes
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow image.yml --branch main \
+            --status success --limit 20 --json headSha,databaseId \
+            --jq '[.[] | select(.databaseId != ${{ github.run_id }})][0].headSha // empty')
+          if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "No earlier build to compare with: building."
+            echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          code=$(git diff --name-only "$last" HEAD | grep -vE '^(docs/|\.claude/)|\.md$' || true)
+          if [ -z "$code" ]; then
+            echo "::notice::Only docs changed since ${last:0:7}: no image build, no deploy."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changed since ${last:0:7}:"; echo "$code" | head -20
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: docker/setup-buildx-action@v4
+        if: steps.changes.outputs.build != 'false'
 
       - uses: docker/login-action@v4
+        if: steps.changes.outputs.build != 'false'
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -51,6 +79,7 @@ jobs:
 
       # Migrate first, so the migrate image is never older than the app image the VM pulls.
       - name: Migrate image
+        if: steps.changes.outputs.build != 'false'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -64,6 +93,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=migrate
 
       - name: Backup image
+        if: steps.changes.outputs.build != 'false'
         uses: docker/build-push-action@v7
         with:
           context: deploy/backup
@@ -76,6 +106,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backup
 
       - name: App image
+        if: steps.changes.outputs.build != 'false'
         uses: docker/build-push-action@v7
         with:
           context: .
