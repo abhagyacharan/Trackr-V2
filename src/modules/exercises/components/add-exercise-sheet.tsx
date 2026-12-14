@@ -205,9 +205,6 @@ export function AddExerciseSheet({
             value={query}
             onValueChange={setQuery}
             placeholder="Search exercises"
-            // the kit's InputGroup zeroes an input's left padding next to an icon; the
-            // prototype keeps a 10 px gap (kit gap, reported)
-            className="pl-[10px]!"
             autoFocus={desktop === true}
             end={
               query ? (

@@ -155,9 +155,8 @@ export function TodayView({
         variant="bar"
         pending={pending}
         className={cn(
-          // w-auto: the kit's w-full would stop the bleed short by the margins; min-h: the
-          // kit's min-h-9 is not a spacing token, so it does not exist (kit gap, reported)
-          'sticky top-0 z-[var(--z-sticky)] -mx-4 -mt-4 mb-[14px] min-h-[36px] w-auto',
+          // w-auto: the kit's w-full would stop the bleed short by the margins
+          'sticky top-0 z-[var(--z-sticky)] -mx-4 -mt-4 mb-[14px] w-auto',
           'lg:-mx-[calc(var(--space-12)+var(--space-2))] lg:-mt-[calc(var(--space-8)+var(--space-2))] lg:mb-6 lg:justify-center',
         )}
       />

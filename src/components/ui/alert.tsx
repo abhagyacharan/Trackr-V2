@@ -25,7 +25,7 @@ const alertVariants = cva(
         // a card on the surface (the error card: "Couldn't load Today", Try again)
         card: 'grid justify-items-start gap-1 bg-surface py-5 [&>svg]:hidden',
         // the thin full-width bar at the top of a screen ("Offline")
-        bar: 'min-h-9 items-center gap-2 rounded-none py-0 font-bold [&>svg]:mt-0',
+        bar: 'min-h-[36px] items-center gap-2 rounded-none py-0 font-bold [&>svg]:mt-0',
       },
     },
     defaultVariants: { tone: 'neutral', variant: 'default' },

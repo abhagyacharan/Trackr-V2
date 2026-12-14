@@ -17,7 +17,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
         'group/input-group relative flex w-full min-w-0 items-center rounded-md bg-well',
         'has-[[data-slot=input-group-control][aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--bad)]',
         'has-[[data-slot=input-group-control]:focus-visible]:outline-3 has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2 has-[[data-slot=input-group-control]:focus-visible]:outline-focus',
-        'has-[>[data-align=inline-end]]:[&>input]:pr-0 has-[>[data-align=inline-start]]:[&>input]:pl-0',
+        'has-[>[data-align=inline-end]]:[&>input]:pr-0 has-[>[data-align=inline-start]]:[&>input]:pl-[10px]',
         className,
       )}
       {...props}
