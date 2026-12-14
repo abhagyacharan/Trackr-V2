@@ -25,7 +25,7 @@ export function SheetHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('lg:pr-10 flex items-start gap-2', className)}>
+    <div className={cn('flex items-start gap-2 lg:pr-[40px]', className)}>
       <div className="min-w-0 flex-1">
         <h2 className="font-body text-num-chip leading-[1.2] font-extrabold [overflow-wrap:anywhere]">
           {title}

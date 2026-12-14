@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Loading() {
   return (
     <div aria-busy="true" className="flex flex-1 flex-col">
-      <Skeleton className="w-32 mb-4 h-[56px]" />
+      <Skeleton className="mb-4 h-[56px] w-[128px]" />
       <Skeleton className="h-[44px] w-3/4" />
       <Skeleton className="mt-3 h-12 w-full" />
       <div className="mt-auto grid gap-3 pt-6">

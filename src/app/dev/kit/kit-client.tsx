@@ -366,9 +366,9 @@ export function KitClient() {
 
         <Section title="Skeleton">
           <div className="grid gap-2" aria-busy="true">
-            <Skeleton className="w-48 h-12" />
+            <Skeleton className="h-12 w-[192px]" />
             <Skeleton className="h-16 rounded-md bg-surface" />
-            <Skeleton className="w-40 h-4" />
+            <Skeleton className="h-4 w-[160px]" />
           </div>
         </Section>
 

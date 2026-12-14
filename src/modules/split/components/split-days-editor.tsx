@@ -74,7 +74,7 @@ export function TryAgainButton({ editor, pill }: { editor: SplitEditor; pill?: b
 /** "Saving…" then "Saved", in place (4b, 4c header). */
 export function SaveNote({ status }: { status: SplitEditor['status'] }) {
   return (
-    <span role="status" className="min-w-14 text-right text-sm text-muted">
+    <span role="status" className="min-w-[56px] text-right text-sm text-muted">
       {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
     </span>
   );

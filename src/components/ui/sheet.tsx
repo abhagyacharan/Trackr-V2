@@ -82,7 +82,7 @@ export function Sheet({
           >
             <div
               aria-hidden="true"
-              className="w-10 mx-auto mb-3 h-[5px] shrink-0 rounded-full bg-hairline"
+              className="mx-auto mb-3 h-[5px] w-[40px] shrink-0 rounded-full bg-hairline"
             />
             <Drawer.Title
               className={cn(

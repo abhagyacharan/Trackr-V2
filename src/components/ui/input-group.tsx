@@ -110,7 +110,7 @@ function InputGroupTextarea({ className, ...props }: React.ComponentProps<'texta
     <textarea
       data-slot="input-group-control"
       className={cn(
-        'min-h-24 field-sizing-content w-full flex-1 resize-none rounded-md bg-transparent px-4 py-3 text-base text-ink outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-45',
+        'field-sizing-content min-h-[96px] w-full flex-1 resize-none rounded-md bg-transparent px-4 py-3 text-base text-ink outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-45',
         className,
       )}
       {...props}
