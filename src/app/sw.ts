@@ -15,7 +15,7 @@ import {
   type PrecacheEntry,
   type RouteMatchCallbackOptions,
 } from 'serwist';
-import { PAGES_CACHE, WARM_PAGES } from '../modules/offline/constants';
+import { PAGES_CACHE, TAB_ROOTS, WARM_PAGES } from '../modules/offline/constants';
 
 // The worker's global scope, typed only as far as this file needs it (the project's lib is
 // "dom"; adding "webworker" would clash with it).
@@ -55,6 +55,26 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: false,
   runtimeCaching: [
+    {
+      // A tab root with a query (the island's + is /today?add=1): the network, and offline the
+      // cached plain page, which reads its query when it starts. Read-only: a URL with a query
+      // is never written to the cache.
+      matcher: ({ request, url }: RouteMatchCallbackOptions) =>
+        request.mode === 'navigate' &&
+        sameOrigin(url) &&
+        url.search !== '' &&
+        (TAB_ROOTS as readonly string[]).includes(url.pathname),
+      handler: async ({ request, url }) => {
+        try {
+          return await fetch(request);
+        } catch {
+          const cache = await caches.open(PAGES_CACHE);
+          return (
+            (await cache.match(url.origin + url.pathname, { ignoreVary: true })) ?? Response.error()
+          );
+        }
+      },
+    },
     {
       // Plain page URLs only: links with a query (reset and verify tokens, ?next=) are never
       // kept, and go to the network as if there were no worker.

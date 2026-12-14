@@ -62,3 +62,30 @@ test('a set logged offline waits, syncs when back online, and survives a reload'
     '60 × 5',
   );
 });
+
+test('offline, the island’s + on another tab opens Today with Log an exercise', async ({
+  page,
+  context,
+  baseURL,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'the + is on the phone island');
+  await setUp(page, baseURL!);
+  await page.goto('/today');
+  // The worker controls the page and keeps the tab roots (the provider warms them on load).
+  await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, {
+    timeout: 15_000,
+  });
+  await page.waitForFunction(async () => {
+    const cache = await caches.open('trackr-pages');
+    const hits = await Promise.all(
+      ['/today', '/progress'].map((u) => cache.match(u, { ignoreVary: true })),
+    );
+    return hits.every(Boolean);
+  });
+  await page.getByRole('link', { name: 'Progress' }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.getByRole('link', { name: 'Log an exercise' }).click();
+  await expect(page.getByRole('dialog', { name: 'Log an exercise' })).toBeVisible();
+});
