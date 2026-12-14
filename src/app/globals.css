@@ -189,11 +189,13 @@
     background: var(--background);
     color: var(--ink);
     font-family: var(--font-body), 'Sofia Sans', system-ui, sans-serif;
-    font-size: var(--text-base);
-    line-height: var(--leading-base);
     -webkit-text-size-adjust: 100%;
   }
+  /* The root keeps the browser's 16 px: every size token is in rem and assumes it. Body text is
+     17 px on body, as in the prototypes (_base.css). */
   body {
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
     min-height: 100dvh;
     background: var(--background);
     color: var(--ink);
