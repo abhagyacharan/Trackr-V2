@@ -173,6 +173,19 @@ export function TodayView({
     </Banner>
   ) : null;
 
+  // Cached Today on screen but the refresh failed (5xx, 429): say so, with Retry.
+  const staleBanner =
+    data && status === 'error' && !signedOut ? (
+      <Banner
+        tone="warning"
+        action={{ label: 'Retry', onClick: today.retry }}
+        className="mt-[14px] lg:mt-0 lg:mb-5 lg:max-w-[680px]"
+      >
+        <p>Couldn&apos;t refresh Today</p>
+        <p>Showing what this device last saved. Sets you log are kept and sync when it works.</p>
+      </Banner>
+    ) : null;
+
   // ---- no data yet: loading, or the error card -----------------------------------------------
   if (!data) {
     const failed = status === 'error' || (status === 'offline' && graceOver);
@@ -393,6 +406,7 @@ export function TodayView({
       </div>
 
       {signedOutBanner}
+      {staleBanner}
       {verified || signedOut ? null : (
         <VerifyBanner email={email} className="mt-[14px] lg:mt-0 lg:mb-5 lg:max-w-[680px]" />
       )}
