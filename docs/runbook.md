@@ -101,7 +101,7 @@ Open a new terminal, then:
 age-keygen -o trackr-backup.key
 ```
 
-It prints `Public key: age1…`. Note it for `.env` as `BACKUP_AGE_RECIPIENT`. The file `trackr-backup.key` holds three lines: `# created: …`, `# public key: age1…`, and the **private key**, one long line starting `AGE-SECRET-KEY-1`. Check that line is there (`Get-Content .\trackr-backup.key`), put the whole file in your password manager (as an attachment or its text), then delete the file. Without the private key no backup can ever be restored.
+It prints `Public key: age1…`. Note it for `.env` as `BACKUP_AGE_RECIPIENT`. The file `trackr-backup.key` holds three lines: `# created: …`, `# public key: age1…`, and the **private key**, one long line starting `AGE-SECRET-KEY-` (`AGE-SECRET-KEY-PQ-1…` from newer age, whose public keys start `age1pq1`). The terminal shows only the public key; check the private line is in the file (`Get-Content .\trackr-backup.key`), put the whole file in your password manager (as an attachment or its text), then delete the file. Without the private key no backup can ever be restored.
 
 ### A5. Backup bucket on Oracle Object Storage
 
