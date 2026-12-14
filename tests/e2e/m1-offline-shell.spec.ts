@@ -3,11 +3,11 @@ import { signUpOnboarded } from './helpers';
 
 // The service worker (src/app/sw.ts, built by `serwist build` in `pnpm build`) keeps the app
 // shell and visited pages, so Today opens with no network after one online visit.
-// Checks Today's heading only, so it holds whatever Today's content is.
+// Checks that Today's heading renders (the day's name), whatever the content below it.
 test('Today opens offline after one online visit', async ({ page, context, baseURL }) => {
   await signUpOnboarded(page, baseURL!);
   await page.goto('/today');
-  await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible();
 
   // OfflineProvider registers the worker once it is mounted around the app; registering the
   // same URL again is a no-op, so the test does not depend on where that happens.
@@ -20,7 +20,7 @@ test('Today opens offline after one online visit', async ({ page, context, baseU
   // One visit with the worker in control: the page goes through it and is kept.
   const online = await page.reload();
   expect(online?.fromServiceWorker()).toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible();
 
   // The other tab roots are warmed on request (the provider asks on each load).
   await page.evaluate(() =>
@@ -49,7 +49,7 @@ test('Today opens offline after one online visit', async ({ page, context, baseU
     const offline = await page.reload();
     expect(offline?.fromServiceWorker()).toBe(true);
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).locator('visible=true')).toBeVisible();
     await expect(
       page.getByRole('navigation', { name: 'Main' }).locator('visible=true'),
     ).toBeVisible();

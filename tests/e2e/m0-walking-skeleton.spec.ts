@@ -47,5 +47,10 @@ test('M0: sign up, verify, sign out and sign in again, all from the screens', as
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(
+    page
+      .getByText(/^Day 1 of \d+$/)
+      .locator('visible=true')
+      .first(),
+  ).toBeVisible();
 });

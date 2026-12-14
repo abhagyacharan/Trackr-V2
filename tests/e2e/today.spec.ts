@@ -3,14 +3,15 @@ import { expect, test } from '@playwright/test';
 import { latestEmail, signUpOnboarded } from './helpers';
 
 // The shell shows both layouts in the DOM (one hidden by CSS), so look at visible things only.
-test('Today shows the no-split state, the date and the verify banner; verifying removes it', async ({
+// The account is onboarded with the suggested split, so Today opens on Day 1.
+test('Today shows the next-up day, the date and the verify banner; verifying removes it', async ({
   page,
   baseURL,
 }, testInfo) => {
   const { email } = await signUpOnboarded(page, baseURL!);
   await page.goto('/today');
 
-  // phone: header "No split yet" and the short date; desktop: the long date in the panel
+  // phone: the short date beside the day; desktop: the long date in the panel
   const parts = (weekday: 'short' | 'long', month: 'short' | 'long') =>
     Object.fromEntries(
       new Intl.DateTimeFormat('en-GB', {
@@ -26,12 +27,16 @@ test('Today shows the no-split state, the date and the verify banner; verifying 
   const l = parts('long', 'long');
   const phone = testInfo.project.name === 'phone';
   if (phone) {
-    await expect(page.getByText('No split yet')).toBeVisible();
     await expect(page.getByText(`${s.weekday} ${s.day} ${s.month}`)).toBeVisible();
   } else {
     await expect(page.getByText(`${l.weekday} ${l.day} ${l.month}`)).toBeVisible();
   }
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(
+    page
+      .getByText(/^Day 1 of \d+$/)
+      .locator('visible=true')
+      .first(),
+  ).toBeVisible();
 
   const banner = page.getByRole('status').filter({ hasText: 'Confirm your email' });
   await expect(banner).toBeVisible();
@@ -49,7 +54,12 @@ test('Today shows the no-split state, the date and the verify banner; verifying 
   expect(link).toBeTruthy();
   await page.goto(link);
   await page.goto('/today');
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(
+    page
+      .getByText(/^Day 1 of \d+$/)
+      .locator('visible=true')
+      .first(),
+  ).toBeVisible();
   await expect(page.getByText('Confirm your email')).toHaveCount(0);
 });
 
@@ -88,7 +98,12 @@ for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/today');
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-    await expect(page.getByText('Set up your split')).toBeVisible();
+    await expect(
+      page
+        .getByText(/^Day 1 of \d+$/)
+        .locator('visible=true')
+        .first(),
+    ).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     const bad = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual(
