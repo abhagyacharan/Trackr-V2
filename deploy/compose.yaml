@@ -1,7 +1,7 @@
-# Trackr V2 on the VM: db, one-shot migrate, app (127.0.0.1:3100), nightly backup.
+# Trackr V2 on the VM: db, one-shot migrate, app (127.0.0.1:3100), nightly backup, tunnel connector.
 # Lives in the deploy folder on the VM next to a `.env` copied from env.example.
 #
-# Memory limits are STARTING VALUES from docs/architecture.md (app 512m, db 512m, backup 128m).
+# Memory limits are STARTING VALUES from docs/architecture.md (app 512m, db 512m, backup 128m, tunnel 128m).
 # Set them for real from `docker stats` on the VM during M0, then edit mem_limit below.
 #
 # TRACKR_TAG (in .env) picks the image tag for all three images: `main` follows the latest build,
@@ -93,6 +93,17 @@ services:
     depends_on:
       trackr-db:
         condition: service_healthy
+    mem_limit: 128m
+
+  # Trackr's own Cloudflare Tunnel connector (a dashboard-managed tunnel named `trackr`, runbook A6).
+  # Its own tunnel, not another app's, so neither app depends on the other being up.
+  # The dashboard routes trackr.<domain> to http://trackr-app:3000 on this compose network.
+  trackr-tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
     mem_limit: 128m
 
 volumes:
