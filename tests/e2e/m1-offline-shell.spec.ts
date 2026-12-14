@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { signUpViaApi } from './helpers';
+import { signUpOnboarded } from './helpers';
 
 // The service worker (src/app/sw.ts, built by `serwist build` in `pnpm build`) keeps the app
 // shell and visited pages, so Today opens with no network after one online visit.
-// Today's content is still M0's here; wp6 builds the real screen on useToday.
+// Checks Today's heading only, so it holds whatever Today's content is.
 test('Today opens offline after one online visit', async ({ page, context, baseURL }) => {
-  await signUpViaApi(page, baseURL!);
+  await signUpOnboarded(page, baseURL!);
   await page.goto('/today');
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
 
   // OfflineProvider registers the worker once it is mounted around the app; registering the
   // same URL again is a no-op, so the test does not depend on where that happens.
@@ -20,7 +20,7 @@ test('Today opens offline after one online visit', async ({ page, context, baseU
   // One visit with the worker in control: the page goes through it and is kept.
   const online = await page.reload();
   expect(online?.fromServiceWorker()).toBe(true);
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
 
   // The other tab roots are warmed on request (the provider asks on each load).
   await page.evaluate(() =>
@@ -49,7 +49,7 @@ test('Today opens offline after one online visit', async ({ page, context, baseU
     const offline = await page.reload();
     expect(offline?.fromServiceWorker()).toBe(true);
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    await expect(page.getByText('Set up your split')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /today/i })).toBeVisible();
     await expect(
       page.getByRole('navigation', { name: 'Main' }).locator('visible=true'),
     ).toBeVisible();
