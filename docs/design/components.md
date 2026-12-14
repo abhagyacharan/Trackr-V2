@@ -62,6 +62,7 @@
 | Card / well | 0i, 1a | ours (two classes, tokens) | too small to need a library |
 | Badge, tag, PR tag | 0j, 1b | shadcn `badge` | PR chip pops with Motion (1 → 1.06 → 1, 120 ms) |
 | Step list (install hint) | 1f | ours | an ordered list with icons |
+| Set chip (tap to edit, swipe to delete) | 1b | ours on Motion `drag` (`src/modules/lifts/components/set-chip.tsx`) | no library has a swipeable chip; the PR tag and pop follow the PR tag row; a Delete button does the same as the swipe |
 | Banner, error card, offline note | auth, 1a | shadcn `alert` | replaces our M0 versions |
 
 ### Overlays and feedback

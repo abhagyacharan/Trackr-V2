@@ -33,7 +33,8 @@ function Rows({ wide }: { wide: boolean }) {
   );
 }
 
-/** 1a "Loading": static grey shapes in the layout of the filled screen (nothing loops). */
+/** 1a "Loading": static grey shapes in the layout of the filled screen (nothing loops). No
+ * streak card until M2 (spec m1 Q2). */
 export function TodaySkeleton() {
   return (
     <>
@@ -41,7 +42,6 @@ export function TodaySkeleton() {
         <div aria-hidden="true">
           <Skeleton className="h-[14px] w-[140px]" />
           <Skeleton className="mt-3 h-[96px] w-[240px]" />
-          <Skeleton className={`mt-[22px] h-[118px] ${BLOCK}`} />
           <Skeleton className="mt-[28px] mb-[10px] h-[20px] w-[80px]" />
           <Tiles />
         </div>
@@ -53,7 +53,6 @@ export function TodaySkeleton() {
             <Skeleton className="h-[56px] w-[170px]" />
             <Skeleton className="ml-auto h-[44px] w-[96px] rounded-md" />
           </div>
-          <Skeleton className={`mt-4 h-[110px] ${BLOCK}`} />
           <div className="mx-1 mt-5 mb-2">
             <Skeleton className="h-[20px] w-[80px]" />
           </div>
@@ -68,7 +67,7 @@ export function TodaySkeleton() {
           <div className="mb-6 flex min-h-[48px] items-center">
             <Skeleton className="h-[40px] w-[180px]" />
           </div>
-          <div className="gap-10 grid grid-cols-[minmax(0,680px)_340px] items-start">
+          <div className="grid grid-cols-[minmax(0,680px)_340px] items-start gap-[40px]">
             <Rows wide />
             <Skeleton className={`h-[104px] ${BLOCK}`} />
           </div>
