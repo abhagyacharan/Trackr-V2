@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
 import type { SplitEditorDto } from '@/modules/split/types';
 import { db } from '../db';
@@ -19,7 +19,7 @@ export async function lockUser(q: Q, userId: string): Promise<void> {
 
 /** The user's split with each day's exercises in order. Filtered by `userId`. */
 export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEditorDto> {
-  const [days, rows] = await Promise.all([
+  const [days, rows, custom] = await Promise.all([
     splitDaysOf(q, userId),
     q
       .select({
@@ -38,6 +38,20 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
       )
       .where(eq(splitDayExercise.userId, userId))
       .orderBy(asc(splitDayExercise.position), asc(exercise.name)),
+    q
+      .select({
+        id: exercise.id,
+        name: exercise.name,
+        muscle: exercise.muscle,
+        kind: exercise.kind,
+        perDumbbell: exercise.perDumbbell,
+        catalogKey: exercise.catalogKey,
+      })
+      .from(exercise)
+      .where(
+        and(eq(exercise.userId, userId), isNull(exercise.catalogKey), isNull(exercise.archivedAt)),
+      )
+      .orderBy(asc(exercise.nameKey)),
   ]);
   return {
     days: days.map((d) => ({
@@ -53,6 +67,7 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
           catalogKey: r.catalogKey,
         })),
     })),
+    custom,
   };
 }
 

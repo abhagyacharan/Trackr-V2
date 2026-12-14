@@ -44,8 +44,8 @@ type Props = {
 };
 
 /**
- * "Add to <day>" (1d from 4c and 0k): the built-in catalogue plus the user's own exercises that
- * are already in their split, muscle chips and search. Exercises already in the day are left
+ * "Add to <day>" (1d from 4c and 0k): the built-in catalogue plus all the user's own exercises
+ * (`SplitEditorDto.custom`), muscle chips and search. Exercises already in the day are left
  * out. A name that is not in the list can be created (weights, any muscle) and added.
  */
 export function AddExerciseSheet({ open, onOpenChange, dayName, ...rest }: Props) {

@@ -20,12 +20,13 @@ function applied(key: TemplateKey): SplitEditorDto {
         catalogKey: k,
       })),
     })),
+    custom: [],
   };
 }
 
 describe('splitHasEdits', () => {
   it('is false for an empty split and for every untouched template', () => {
-    expect(splitHasEdits({ days: [] })).toBe(false);
+    expect(splitHasEdits({ days: [], custom: [] })).toBe(false);
     for (const key of Object.keys(TEMPLATES) as TemplateKey[]) {
       expect(splitMatchesTemplate(applied(key), TEMPLATES[key])).toBe(true);
       expect(splitHasEdits(applied(key))).toBe(false);

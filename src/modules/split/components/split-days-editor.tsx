@@ -26,7 +26,11 @@ import {
   SortableItemHandle,
 } from '@/components/ui/sortable';
 import { cn } from '@/lib/cn';
-import type { SplitEditorDayDto, SplitEditorExerciseDto } from '@/modules/split/types';
+import type {
+  SplitEditorDayDto,
+  SplitEditorDto,
+  SplitEditorExerciseDto,
+} from '@/modules/split/types';
 import { AddExerciseSheet } from './add-exercise-sheet';
 import { ConfirmDelete, DayMenu } from './day-dialogs';
 import { canMove, moveById } from './editor-state';
@@ -76,10 +80,13 @@ export function SaveNote({ status }: { status: SplitEditor['status'] }) {
   );
 }
 
-/** The user's own (non-catalogue) exercises that appear anywhere in the split. */
-export function customExercises(days: readonly SplitEditorDayDto[]): SplitEditorExerciseDto[] {
-  const seen = new Map<string, SplitEditorExerciseDto>();
-  for (const d of days) for (const e of d.exercises) if (!e.catalogKey) seen.set(e.id, e);
+/**
+ * The user's own (non-catalogue) exercises for the picker: every one the server listed, plus any
+ * custom one still in a day (an archived exercise stays in its days).
+ */
+export function customExercises(dto: SplitEditorDto): SplitEditorExerciseDto[] {
+  const seen = new Map<string, SplitEditorExerciseDto>(dto.custom.map((e) => [e.id, e]));
+  for (const d of dto.days) for (const e of d.exercises) if (!e.catalogKey) seen.set(e.id, e);
   return [...seen.values()];
 }
 
@@ -401,7 +408,7 @@ export function SplitDaysEditor({
           onOpenChange={(o) => !o && setAddForId(null)}
           dayName={addDay.name}
           inDay={addDay.exercises}
-          custom={customExercises(days)}
+          custom={customExercises(editor.data)}
           onAdd={(input) => editor.addExercise(addDay.id, input)}
         />
       ) : null}

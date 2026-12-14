@@ -148,7 +148,7 @@ export function SplitDayEditor({ initial, dayId }: { initial: SplitEditorDto; da
         onOpenChange={setAdding}
         dayName={day.name}
         inDay={day.exercises}
-        custom={customExercises(days)}
+        custom={customExercises(editor.data)}
         onAdd={(input) => editor.addExercise(day.id, input)}
       />
     </SubPage>

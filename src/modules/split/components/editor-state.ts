@@ -34,11 +34,11 @@ const renumber = (days: SplitEditorDto['days']): SplitEditorDto['days'] =>
   days.map((d, position) => ({ ...d, position }));
 
 export function renameDayIn(dto: SplitEditorDto, id: string, name: string): SplitEditorDto {
-  return { days: dto.days.map((d) => (d.id === id ? { ...d, name } : d)) };
+  return { ...dto, days: dto.days.map((d) => (d.id === id ? { ...d, name } : d)) };
 }
 
 export function removeDayIn(dto: SplitEditorDto, id: string): SplitEditorDto {
-  return { days: renumber(dto.days.filter((d) => d.id !== id)) };
+  return { ...dto, days: renumber(dto.days.filter((d) => d.id !== id)) };
 }
 
 /** `ids` is the new order; ids that are not in the split are ignored, missing ones keep their place at the end. */
@@ -49,7 +49,7 @@ export function reorderDaysIn(dto: SplitEditorDto, ids: readonly string[]): Spli
     return d ? [d] : [];
   });
   const rest = dto.days.filter((d) => !ids.includes(d.id));
-  return { days: renumber([...ordered, ...rest]) };
+  return { ...dto, days: renumber([...ordered, ...rest]) };
 }
 
 export function removeExerciseIn(
@@ -58,6 +58,7 @@ export function removeExerciseIn(
   exerciseId: string,
 ): SplitEditorDto {
   return {
+    ...dto,
     days: dto.days.map((d) =>
       d.id === dayId ? { ...d, exercises: d.exercises.filter((e) => e.id !== exerciseId) } : d,
     ),
@@ -70,6 +71,7 @@ export function reorderExercisesIn(
   ids: readonly string[],
 ): SplitEditorDto {
   return {
+    ...dto,
     days: dto.days.map((d) => {
       if (d.id !== dayId) return d;
       const byId = new Map(d.exercises.map((e) => [e.id, e]));

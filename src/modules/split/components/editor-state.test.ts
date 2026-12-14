@@ -28,6 +28,7 @@ const day = (id: string, position: number, exercises: string[] = [], isRest = fa
 });
 const dto: SplitEditorDto = {
   days: [day('a', 0, ['x', 'y', 'z']), day('b', 1), day('r', 2, [], true)],
+  custom: [],
 };
 const ids = (l: { id: string }[]) => l.map((x) => x.id);
 

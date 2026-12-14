@@ -136,6 +136,18 @@ describe('day exercises', () => {
     });
     expect((await getSplitEditor(u.userId)).days.flatMap((d) => d.exercises)).toEqual([]);
   });
+
+  it('lists the user’s own exercises for the picker, in a day or not, never archived ones', async () => {
+    const u = await as();
+    await addSplit(u.userId, [{ name: 'T' }]);
+    const loose = await addExercise(u.userId, 'Zercher carry');
+    const other = await addExercise(u.userId, 'Arm thing');
+    await addExercise(u.userId, 'Old move', { archived: true });
+    const other2 = await as();
+    await addExercise(other2.userId, 'Not mine');
+    const { custom } = await getSplitEditor(u.userId);
+    expect(custom.map((e) => e.id)).toEqual([other, loose]);
+  });
 });
 
 describe('user B against user A', () => {
