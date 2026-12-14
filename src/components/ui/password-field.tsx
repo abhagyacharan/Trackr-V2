@@ -1,29 +1,27 @@
 'use client';
 
 import * as React from 'react';
-import { Field, type FieldProps } from './field';
-import { Button } from './button';
+import { InputGroupButton } from './input-group';
+import { TextField, type TextFieldProps } from './text-field';
 
-export type PasswordFieldProps = Omit<FieldProps, 'type' | 'adornment'>;
+export type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'start' | 'end'>;
 
+/** A password input with Show/Hide inside the well (shadcn `input-group`). */
 export function PasswordField(props: PasswordFieldProps) {
   const [shown, setShown] = React.useState(false);
   return (
-    <Field
+    <TextField
       autoComplete="current-password"
       {...props}
       type={shown ? 'text' : 'password'}
-      adornment={
-        <Button
-          variant="ghost"
-          size="sm"
+      end={
+        <InputGroupButton
           aria-pressed={shown}
           aria-label={shown ? 'Hide password' : 'Show password'}
           onClick={() => setShown((s) => !s)}
-          className="absolute top-1 right-1 h-tap min-h-tap px-3"
         >
           {shown ? 'Hide' : 'Show'}
-        </Button>
+        </InputGroupButton>
       }
     />
   );
