@@ -1,0 +1,217 @@
+import { and, asc, eq, gte } from 'drizzle-orm';
+import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
+import { isAcceptedDate } from '@/modules/today/dates';
+import {
+  MutationSchema,
+  type Mutation,
+  type SyncError,
+  type SyncResponse,
+} from '@/modules/sync/schema';
+import { db } from '../db';
+import { exercise, liftSet, splitDay, workoutDay } from '../db/schema';
+import { getProfile } from './profile';
+import { ensureWorkoutDay, recomputePrs, type Q } from './lifts';
+
+class Reject extends Error {
+  constructor(readonly code: SyncError) {
+    super(code);
+    this.name = 'Reject';
+  }
+}
+
+type Ctx = {
+  userId: string;
+  timeZone: string;
+  now: Date;
+  /** exerciseId → earliest date the mutation touched (PR flags can change from there on). */
+  touched: Map<string, string>;
+};
+
+const touch = (t: Map<string, string>, exerciseId: string, date: string) => {
+  const prev = t.get(exerciseId);
+  if (prev === undefined || date < prev) t.set(exerciseId, date);
+};
+
+function checkDate(ctx: Ctx, date: string) {
+  if (!isAcceptedDate(date, ctx.timeZone, ctx.now)) throw new Reject('invalid_date');
+}
+
+async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
+  const { userId } = ctx;
+  switch (m.type) {
+    case 'set.upsert': {
+      const s = m.set;
+      checkDate(ctx, s.date);
+      const [ex] = await q
+        .select({ id: exercise.id })
+        .from(exercise)
+        .where(and(eq(exercise.id, s.exerciseId), eq(exercise.userId, userId)));
+      if (!ex) throw new Reject('not_found');
+
+      const [old] = await q
+        .select({ exerciseId: liftSet.exerciseId, date: liftSet.date })
+        .from(liftSet)
+        .where(and(eq(liftSet.id, s.id), eq(liftSet.userId, userId)));
+
+      const values = {
+        exerciseId: s.exerciseId,
+        date: s.date,
+        weightG: s.weightG,
+        reps: s.reps,
+        loggedAt: new Date(s.loggedAt),
+      };
+      // Updates only the user's own row: an id that belongs to someone else returns nothing
+      // and is rejected exactly like a missing exercise.
+      const written = await q
+        .insert(liftSet)
+        .values({ id: s.id, userId, ...values })
+        .onConflictDoUpdate({
+          target: liftSet.id,
+          set: values,
+          setWhere: eq(liftSet.userId, userId),
+        })
+        .returning({ id: liftSet.id });
+      if (written.length === 0) throw new Reject('not_found');
+
+      await ensureWorkoutDay(q, userId, s.date);
+      await recomputePrs(q, userId, s.exerciseId);
+      touch(ctx.touched, s.exerciseId, s.date);
+      if (old) {
+        if (old.exerciseId !== s.exerciseId) await recomputePrs(q, userId, old.exerciseId);
+        touch(ctx.touched, old.exerciseId, old.date);
+      }
+      return;
+    }
+
+    case 'set.delete': {
+      const [old] = await q
+        .delete(liftSet)
+        .where(and(eq(liftSet.id, m.id), eq(liftSet.userId, userId)))
+        .returning({ exerciseId: liftSet.exerciseId, date: liftSet.date });
+      // Missing (or not the user's): nothing to do, and a replay is harmless.
+      if (!old) return;
+      await recomputePrs(q, userId, old.exerciseId);
+      touch(ctx.touched, old.exerciseId, old.date);
+      return;
+    }
+
+    case 'day.choose': {
+      checkDate(ctx, m.date);
+      if (m.splitDayId !== null) {
+        const [day] = await q
+          .select({ id: splitDay.id })
+          .from(splitDay)
+          .where(and(eq(splitDay.id, m.splitDayId), eq(splitDay.userId, userId)));
+        if (!day) throw new Reject('not_found');
+      }
+      await q
+        .insert(workoutDay)
+        .values({ userId, date: m.date, splitDayId: m.splitDayId })
+        .onConflictDoUpdate({
+          target: [workoutDay.userId, workoutDay.date],
+          set: { splitDayId: m.splitDayId },
+        });
+      return;
+    }
+
+    case 'exercise.adopt': {
+      const entry = catalogExercise(m.catalogKey);
+      if (!entry) throw new Reject('not_found');
+      const [mine] = await q
+        .select({ id: exercise.id })
+        .from(exercise)
+        .where(and(eq(exercise.id, m.id), eq(exercise.userId, userId)));
+      if (mine) return; // replay
+      const key = nameKey(entry.name);
+      const [sameName] = await q
+        .select({ id: exercise.id })
+        .from(exercise)
+        .where(and(eq(exercise.userId, userId), eq(exercise.nameKey, key)));
+      if (sameName) throw new Reject('exercise_exists');
+      const created = await q
+        .insert(exercise)
+        .values({
+          id: m.id,
+          userId,
+          name: entry.name,
+          nameKey: key,
+          kind: entry.kind,
+          perDumbbell: entry.perDumbbell,
+          muscle: entry.muscle,
+          catalogKey: entry.key,
+        })
+        .onConflictDoNothing()
+        .returning({ id: exercise.id });
+      if (created.length === 0) throw new Reject('id_taken');
+      return;
+    }
+  }
+}
+
+const midOf = (item: unknown): string | null => {
+  const mid = (item as { mid?: unknown } | null)?.mid;
+  return typeof mid === 'string' ? mid : null;
+};
+
+/**
+ * Applies a /api/sync batch for the signed-in user, in order, each mutation in its own
+ * transaction (one rejected mutation does not undo the others).
+ * - Each item is checked against MutationSchema here; a bad one is rejected as 'invalid'.
+ * - Rejections (`rejected`) are final: the client should drop those mutations.
+ * - If the server itself fails on a mutation, processing stops there: that mutation and the
+ *   ones after it are in neither list, so the client keeps them queued and sends them again
+ *   in order (a later set.upsert may need an earlier exercise.adopt).
+ * - `sets`: for each exercise touched, every set dated on or after the earliest touched date,
+ *   with the server's PR flags.
+ */
+export async function applyMutations(
+  userId: string,
+  items: readonly unknown[],
+  now: Date = new Date(),
+): Promise<SyncResponse> {
+  const profile = await getProfile(userId);
+  const ctx: Ctx = { userId, timeZone: profile.timeZone, now, touched: new Map() };
+  const applied: string[] = [];
+  const rejected: SyncResponse['rejected'] = [];
+
+  for (const item of items) {
+    const parsed = MutationSchema.safeParse(item);
+    if (!parsed.success) {
+      const mid = midOf(item);
+      if (mid) rejected.push({ id: mid, error: 'invalid' });
+      continue;
+    }
+    const m = parsed.data;
+    const touched = new Map<string, string>();
+    try {
+      await db.transaction((tx) => apply(tx, { ...ctx, touched }, m));
+      applied.push(m.mid);
+      for (const [id, date] of touched) touch(ctx.touched, id, date);
+    } catch (err) {
+      if (err instanceof Reject) {
+        rejected.push({ id: m.mid, error: err.code });
+        continue;
+      }
+      console.error('[sync] mutation failed:', err instanceof Error ? err.name : 'unknown error');
+      break;
+    }
+  }
+
+  const sets: SyncResponse['sets'] = [];
+  for (const [exerciseId, from] of ctx.touched) {
+    const rows = await db
+      .select({ id: liftSet.id, prKind: liftSet.prKind, firstLog: liftSet.firstLog })
+      .from(liftSet)
+      .where(
+        and(
+          eq(liftSet.userId, userId),
+          eq(liftSet.exerciseId, exerciseId),
+          gte(liftSet.date, from),
+        ),
+      )
+      .orderBy(asc(liftSet.date), asc(liftSet.loggedAt), asc(liftSet.id));
+    sets.push(...rows);
+  }
+
+  return { applied, rejected, sets };
+}
