@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
+import { GUARD_ERRORS } from '@/lib/action-errors';
 import { exercise } from '@/server/db/schema';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import { acting } from '../../../tests/setup/action-kit';
@@ -61,16 +62,33 @@ describe('createExercise', () => {
     expect(b.ok && b.data.perDumbbell).toBe(false);
   });
 
-  it('answers name_taken for the same name key, archived rows included, per user only', async () => {
+  it('answers name_taken for a name in use, per user only', async () => {
     const a = await as();
-    const id = await addExercise(a.userId, 'Zercher squat', { archived: true });
+    await addExercise(a.userId, 'Zercher squat');
     expect(await createExercise({ name: ' zercher  SQUAT', ...base })).toEqual({
       ok: false,
       error: 'name_taken',
     });
-    expect(id).toBeTruthy();
     await as(); // user B may use the same name
     expect((await createExercise({ name: 'Zercher squat', ...base })).ok).toBe(true);
+  });
+
+  it('brings back an archived exercise of that name, keeping its id and history', async () => {
+    const a = await as();
+    const id = await addExercise(a.userId, 'Zercher squat', { archived: true });
+    const r = await createExercise({ name: ' zercher  SQUAT', ...base });
+    expect(r.ok && r.data.id).toBe(id);
+    const [row] = await db.select().from(exercise).where(eq(exercise.id, id));
+    expect(row?.archivedAt).toBeNull();
+    expect(row?.name).toBe('Zercher squat');
+  });
+
+  it('refuses a name whose key would pass 60 characters', async () => {
+    await as();
+    expect(await createExercise({ name: 'İ'.repeat(40), ...base })).toEqual({
+      ok: false,
+      error: GUARD_ERRORS.invalidInput,
+    });
   });
 });
 

@@ -1,6 +1,6 @@
 'use server';
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { ActionError, guarded } from '@/server/actions/guarded';
@@ -18,7 +18,13 @@ export type ExerciseResult = {
 };
 
 const fields = {
-  name: z.string().trim().min(1).max(60),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    // Lowercasing can lengthen a name ("İ"); the key has the same 60 limit.
+    .refine((n) => nameKey(n).length <= 60),
   kind: z.enum(['weights', 'bodyweight']),
   perDumbbell: z.boolean(),
   muscle: z.enum(MUSCLES as [Muscle, ...Muscle[]]).nullable(),
@@ -46,7 +52,10 @@ const isUniqueViolation = (err: unknown): boolean => {
   return false;
 };
 
-/** Creates one of the user's exercises. Name taken (same name key, archived too): 'name_taken'. */
+/**
+ * Creates one of the user's exercises. A name the user archived brings that exercise back (with
+ * the kind and muscle given now), as adopting from the catalogue does; a name in use: 'name_taken'.
+ */
 export const createExercise = guarded(z.object(fields), async ({ userId, input }) => {
   const key = nameKey(input.name);
   try {
@@ -64,8 +73,22 @@ export const createExercise = guarded(z.object(fields), async ({ userId, input }
     revalidate();
     return row!;
   } catch (err) {
-    if (isUniqueViolation(err)) throw new ActionError('name_taken');
-    throw err;
+    if (!isUniqueViolation(err)) throw err;
+    const [back] = await db
+      .update(exercise)
+      .set({
+        archivedAt: null,
+        kind: input.kind,
+        perDumbbell: input.kind === 'weights' && input.perDumbbell,
+        muscle: input.muscle,
+      })
+      .where(
+        and(eq(exercise.userId, userId), eq(exercise.nameKey, key), isNotNull(exercise.archivedAt)),
+      )
+      .returning(returning);
+    if (!back) throw new ActionError('name_taken');
+    revalidate();
+    return back;
   }
 });
 
