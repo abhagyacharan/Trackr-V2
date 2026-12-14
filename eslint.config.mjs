@@ -15,5 +15,7 @@ export default defineConfig([
     'playwright-report/**',
     'test-results/**',
     '.claude/**',
+    // built by `serwist build`
+    'public/sw.js',
   ]),
 ]);

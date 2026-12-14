@@ -13,3 +13,7 @@ coverage
 
 # graphify code graph (rebuilt locally: graphify update .)
 graphify-out/
+
+# service worker built by `serwist build` (pnpm build)
+public/sw.js
+public/sw.js.map
