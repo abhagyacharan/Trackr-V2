@@ -53,7 +53,7 @@ export function OnboardingTop({ step, backHref }: { step: StepNumber; backHref?:
           {([1, 2, 3, 4] as const).map((i) => (
             <i
               key={i}
-              className={cn('h-[6px] flex-1 rounded-[3px] bg-hairline', i <= step && 'bg-ink')}
+              className={cn('h-[6px] flex-1 rounded-full bg-hairline', i <= step && 'bg-ink')}
             />
           ))}
         </div>

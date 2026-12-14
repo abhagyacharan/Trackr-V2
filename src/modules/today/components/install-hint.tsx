@@ -189,7 +189,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
     <li className="flex items-center gap-3 text-base font-semibold">
       <span
         aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-well font-display text-[1.125rem] font-extrabold"
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-well font-display text-num-chip font-extrabold"
       >
         {n}
       </span>

@@ -6,7 +6,7 @@ export default function Loading() {
   return (
     <OnboardingFrame>
       <div className="mb-4 flex min-h-[56px] items-center" aria-hidden="true">
-        <Skeleton className="h-[6px] flex-1 rounded-[3px]" />
+        <Skeleton className="h-[6px] flex-1 rounded-full" />
       </div>
       <div role="status" aria-busy="true" aria-label="Loading">
         <Skeleton className="h-[42px] w-[220px]" />
