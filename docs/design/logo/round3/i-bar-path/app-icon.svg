@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img"><title>Trackr logo, Bar path</title>
+<rect width="256" height="256" rx="57" fill="#141312"/><g transform="translate(40 40) scale(0.6875)"><path fill="#F3F0E9" fill-rule="evenodd" d="M50 221 A7 7 0 1 1 50 235 A7 7 0 1 1 50 221 Z"/>
+<path fill="#F3F0E9" fill-rule="evenodd" d="M56 188 A10 10 0 1 1 56 208 A10 10 0 1 1 56 188 Z"/>
+<path fill="#F3F0E9" fill-rule="evenodd" d="M68 150.5 A13.5 13.5 0 1 1 68 177.5 A13.5 13.5 0 1 1 68 150.5 Z"/>
+<path fill="#F3F0E9" fill-rule="evenodd" d="M90 109 A17 17 0 1 1 90 143 A17 17 0 1 1 90 109 Z"/>
+<path fill="#F4C430" fill-rule="evenodd" d="M158 28 A54 54 0 1 1 158 136 A54 54 0 1 1 158 28 Z M158 65 A17 17 0 1 0 158 99 A17 17 0 1 0 158 65 Z"/></g>
+</svg>
