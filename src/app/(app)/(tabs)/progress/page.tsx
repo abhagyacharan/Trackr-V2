@@ -6,5 +6,5 @@ export const metadata: Metadata = { title: 'Progress · Trackr' };
 
 export default async function ProgressPage() {
   await requireUser('/progress');
-  return <TabRootPage title="Progress" active="progress" />;
+  return <TabRootPage title="Progress" />;
 }

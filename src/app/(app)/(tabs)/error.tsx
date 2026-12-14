@@ -2,25 +2,18 @@
 
 import { usePathname } from 'next/navigation';
 import { TabRootPage } from '@/components/shell/tab-root-page';
-import type { TabKey } from '@/components/shell/tabs';
+import { TABS, tabFromPath } from '@/components/shell/tabs';
 import { ErrorCard } from '@/components/ui/error-card';
 
-const TABS: { key: TabKey; title: string }[] = [
-  { key: 'progress', title: 'Progress' },
-  { key: 'activity', title: 'Activity' },
-  { key: 'settings', title: 'Settings' },
-  { key: 'today', title: 'Today' },
-];
-
-/** The error screen of every signed-in page: the tab's title, then the card with Try again. */
-export default function AppError({ reset }: { error: Error; reset: () => void }) {
-  const pathname = usePathname();
-  const tab = TABS.find((t) => pathname.startsWith(`/${t.key}`)) ?? TABS[3];
+/** The error screen of every tab page, inside the shell: the tab's title, then the card with Try again. */
+export default function TabError({ reset }: { error: Error; reset: () => void }) {
+  const key = tabFromPath(usePathname()) ?? 'today';
+  const title = TABS.find((t) => t.key === key)!.label;
   return (
-    <TabRootPage title={tab.title} active={tab.key}>
+    <TabRootPage title={title}>
       <ErrorCard
         className="mt-4 lg:mt-[88px] lg:max-w-[680px]"
-        title={`Couldn't load ${tab.title}`}
+        title={`Couldn't load ${title}`}
         onRetry={reset}
       />
     </TabRootPage>

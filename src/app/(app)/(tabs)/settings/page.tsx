@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Settings · Trackr' };
 export default async function SettingsPage() {
   await requireUser('/settings');
   return (
-    <TabRootPage title="Settings" active="settings">
+    <TabRootPage title="Settings">
       <div className="mt-6 lg:max-w-[680px]">
         <SignOutButton />
       </div>
