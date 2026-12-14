@@ -22,6 +22,8 @@ interface OfflineDB extends DBSchema {
 export type OfflineStore = {
   load(): Promise<{ queue: QueueItem[]; failed: FailedItem[]; bootstraps: BootstrapRecord[] }>;
   putQueue(items: readonly QueueItem[]): Promise<void>;
+  /** Rewrites queued items that are still stored; ones another tab removed stay removed. */
+  updateQueue(items: readonly QueueItem[]): Promise<void>;
   deleteQueue(mids: readonly string[]): Promise<void>;
   putFailed(items: readonly FailedItem[]): Promise<void>;
   deleteFailed(mids: readonly string[]): Promise<void>;
@@ -60,6 +62,16 @@ export async function openStore(userId: string): Promise<OfflineStore> {
       if (items.length === 0) return;
       const tx = db.transaction('queue', 'readwrite');
       await Promise.all([...items.map((i) => tx.store.put(i)), tx.done]);
+    },
+    async updateQueue(items) {
+      if (items.length === 0) return;
+      const tx = db.transaction('queue', 'readwrite');
+      await Promise.all([
+        ...items.map(async (i) => {
+          if ((await tx.store.getKey(i.mid)) !== undefined) await tx.store.put(i);
+        }),
+        tx.done,
+      ]);
     },
     async deleteQueue(mids) {
       if (mids.length === 0) return;
@@ -128,6 +140,31 @@ export async function deleteStores(userId?: string): Promise<void> {
     }
     names = [...found];
   }
+  await Promise.all(names.map((n) => deleteDB(n)));
+  try {
+    const keep = knownDbs().filter((n) => !names.includes(n));
+    if (keep.length) storage()?.setItem(KNOWN_KEY, JSON.stringify(keep));
+    else storage()?.removeItem(KNOWN_KEY);
+  } catch {
+    // nothing to tidy
+  }
+}
+
+/**
+ * The offline databases of users other than `userId`, from indexedDB.databases(); null when
+ * this browser cannot list databases (then nothing is cleared).
+ */
+export async function otherUserStores(userId: string): Promise<string[] | null> {
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return null;
+  const mine = dbName(userId);
+  const all = await indexedDB.databases();
+  return all
+    .map((d) => d.name)
+    .filter((n): n is string => !!n && n.startsWith(DB_PREFIX) && n !== mine);
+}
+
+/** Deletes these offline databases by name. */
+export async function deleteStoresByName(names: readonly string[]): Promise<void> {
   await Promise.all(names.map((n) => deleteDB(n)));
   try {
     const keep = knownDbs().filter((n) => !names.includes(n));

@@ -49,7 +49,20 @@ export type EngineOptions = {
   random?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
+  /**
+   * Web Locks, so only one tab of the user sends the queue at a time (default
+   * `navigator.locks`; without it each tab sends on its own, as before).
+   */
+  locks?: LockManagerLike | null;
 };
+
+/** The part of the Web Locks API the engine uses. */
+export type LockManagerLike = {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+};
+
+/** Unsynced work: queued writes (not counting adoptions) and sets the server rejected. */
+export type Unsynced = { pending: number; failed: number };
 
 /** Longest wait between automatic retries. */
 export const MAX_BACKOFF_MS = 60_000;
@@ -97,6 +110,9 @@ export class OfflineEngine {
   private signedOut = false;
   private closed = false;
   private writes: Promise<void> = Promise.resolve();
+  private readonly locks: LockManagerLike | null;
+  /** The database opened: the queue in IndexedDB is the one source of truth for sending. */
+  private storeOk = false;
   readonly ready: Promise<void>;
 
   constructor(opts: EngineOptions) {
@@ -109,6 +125,10 @@ export class OfflineEngine {
     this.random = opts.random ?? Math.random;
     this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = opts.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+    this.locks =
+      opts.locks !== undefined
+        ? opts.locks
+        : ((globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks ?? null);
     this.ready = this.storePromise
       .then((s) => s.load())
       .then(({ queue, failed, bootstraps }) => {
@@ -120,6 +140,7 @@ export class OfflineEngine {
         const failedKnown = new Set(this.failed.map((f) => f.mid));
         this.failed = [...failed.filter((f) => !failedKnown.has(f.mid)), ...this.failed];
         for (const b of bootstraps) if (!this.boots.has(b.date)) this.boots.set(b.date, b.data);
+        this.storeOk = true;
         this.bump();
       })
       .catch(() => {
@@ -282,14 +303,16 @@ export class OfflineEngine {
     this.enqueue([{ type: 'set.delete', mid: newId(), id }]);
   }
 
-  /** Undo a delete: drop the queued delete if not sent yet, else write the set back (same id). */
+  /**
+   * Undo a delete: drop the queued delete if not sent yet, and write the set back (same id).
+   * The write-back is harmless when the delete never left, and needed when it did (from this
+   * tab or another one holding the sync lock).
+   */
   undoDelete(id: string): void {
     const snap = this.deleted.get(id);
     this.dropQueued((q) => q.mutation.type === 'set.delete' && q.mutation.id === id);
     if (!snap) return;
     this.deleted.delete(id);
-    const visible = this.view(snap.date).data?.todaySets.some((s) => s.id === id);
-    if (visible) return;
     const { id: sid, exerciseId, date, weightG, reps, loggedAt } = snap;
     this.enqueue([
       {
@@ -415,9 +438,43 @@ export class OfflineEngine {
       });
   }
 
-  /** Waits for the pending IndexedDB writes (tests, sign-out). */
-  flushWrites(): Promise<void> {
-    return this.writes;
+  /** Waits for every pending IndexedDB write, including ones queued while waiting. */
+  async flushWrites(): Promise<void> {
+    let w: Promise<void>;
+    do {
+      w = this.writes;
+      await w;
+    } while (w !== this.writes);
+  }
+
+  /** What has not reached the server, as this tab holds it in memory. */
+  unsyncedNow(): Unsynced {
+    return {
+      pending: this.queue.filter((q) => q.mutation.type !== 'exercise.adopt').length,
+      failed: this.failed.length,
+    };
+  }
+
+  /**
+   * What has not reached the server, read from IndexedDB (it also holds other tabs' writes);
+   * from memory when the database is not available.
+   */
+  async unsynced(): Promise<Unsynced> {
+    await this.ready;
+    await this.flushWrites();
+    let queue = this.queue;
+    let failed = this.failed;
+    if (this.storeOk) {
+      try {
+        ({ queue, failed } = await (await this.storePromise).load());
+      } catch {
+        // closed or gone: memory is all there is
+      }
+    }
+    return {
+      pending: queue.filter((q) => q.mutation.type !== 'exercise.adopt').length,
+      failed: failed.length,
+    };
   }
 
   // ---- loading /api/today ----------------------------------------------------------------
@@ -506,28 +563,79 @@ export class OfflineEngine {
     return this.syncing;
   }
 
-  /** Sync, but give up waiting after `timeoutMs` (sign-out: last chance to send the queue). */
-  async flush(timeoutMs: number): Promise<void> {
+  /**
+   * Sign-out's last chance: wait for a running sync, drop any backoff (a 429's included) and
+   * really send the queue, giving up after `timeoutMs`. Returns what is still unsynced.
+   */
+  async flush(timeoutMs: number): Promise<Unsynced> {
     let t: unknown;
+    const attempt = (async () => {
+      if (this.syncing) await this.syncing;
+      this.retryAt = 0;
+      this.hardUntil = 0;
+      this.cancelTimer();
+      await this.sync();
+    })();
     await Promise.race([
-      this.sync(),
+      attempt,
       new Promise<void>((r) => {
         t = this.setTimer(r, timeoutMs);
       }),
     ]);
     this.clearTimer(t);
+    return this.unsynced();
+  }
+
+  /**
+   * The queue as IndexedDB holds it now. Other tabs write there too, so a batch is always
+   * taken from storage, never from a copy this tab read earlier (which may hold an upsert
+   * another tab has since edited or deleted).
+   */
+  private async reloadQueue(): Promise<void> {
+    if (!this.storeOk) return;
+    await this.flushWrites();
+    try {
+      const { queue, failed } = await (await this.storePromise).load();
+      this.queue = queue;
+      this.failed = failed;
+      this.bump();
+    } catch {
+      // the database went away: keep sending what memory holds
+    }
   }
 
   private async drain(): Promise<void> {
     await this.ready;
+    // One tab of the user sends at a time; the others wait and then find the queue sent.
+    const run = async () => {
+      try {
+        return await this.drainLocked();
+      } finally {
+        // Removals and dedupes reach storage before the next tab reads it.
+        await this.flushWrites();
+      }
+    };
+    const appliedAny = this.locks
+      ? await this.locks.request(`trackr-sync-${this.userId}`, run)
+      : await run();
+    if (appliedAny) {
+      await Promise.all([...this.watched.keys()].map((d) => this.load(d)));
+    }
+  }
+
+  /** Sends the queue batch by batch; true when anything was applied. */
+  private async drainLocked(): Promise<boolean> {
     let appliedAny = false;
-    while (this.queue.length && !this.signedOut && !this.closed) {
+    for (;;) {
+      if (this.signedOut || this.closed) return appliedAny;
       const wait = Math.max(this.retryAt, this.hardUntil) - this.now().getTime();
       if (wait > 0) {
-        this.schedule(wait);
-        return;
+        if (this.queue.length) this.schedule(wait);
+        return appliedAny;
       }
-      if (!this.online()) return; // `online` starts it again
+      if (!this.online()) return appliedAny; // `online` starts it again
+      await this.reloadQueue();
+      if (this.queue.length === 0) return appliedAny;
 
       const batch = this.queue.slice(0, MAX_MUTATIONS);
       for (const b of batch) this.inFlight.add(b.mid);
@@ -543,13 +651,13 @@ export class OfflineEngine {
       } catch {
         this.clearInFlight(batch);
         this.failBatch(batch);
-        return;
+        return appliedAny;
       }
       if (res.status === 401) {
         this.clearInFlight(batch);
         this.signedOut = true;
         this.bump();
-        return;
+        return appliedAny;
       }
       let data: SyncResponse | null = null;
       if (res.ok) {
@@ -563,7 +671,7 @@ export class OfflineEngine {
       this.clearInFlight(batch);
       if (!data) {
         this.failBatch(batch, res.status === 429 ? retryAfterMs(res) : null);
-        return;
+        return appliedAny;
       }
 
       const outcome = await this.handle(batch, data);
@@ -574,12 +682,9 @@ export class OfflineEngine {
       if (outcome.unreported.length) {
         // The server stopped on its own failure: send the rest again later, in order.
         this.failBatch(outcome.unreported);
-        break;
+        return appliedAny;
       }
       this.failures = 0;
-    }
-    if (appliedAny) {
-      await Promise.all([...this.watched.keys()].map((d) => this.load(d)));
     }
   }
 
@@ -590,7 +695,8 @@ export class OfflineEngine {
   private failBatch(items: readonly QueueItem[], retryAfter: number | null = null) {
     this.failures += 1;
     for (const i of items) i.attempts += 1;
-    this.persist((s) => s.putQueue(items));
+    // Only records still in storage: another tab may have dropped one meanwhile.
+    this.persist((s) => s.updateQueue(items));
     const now = this.now().getTime();
     if (retryAfter !== null) {
       this.hardUntil = now + retryAfter;
@@ -746,7 +852,7 @@ export class OfflineEngine {
       changed.push(next);
       return next;
     });
-    if (changed.length) this.persist((s) => s.putQueue(changed));
+    if (changed.length) this.persist((s) => s.updateQueue(changed));
 
     if (front.length) {
       let seq = (this.queue[0]?.seq ?? this.nextSeq()) - front.length - 1;

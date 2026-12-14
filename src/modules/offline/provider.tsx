@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { clearOtherUsersData } from './clear';
 import type { OfflineEngine } from './engine';
 import { registerServiceWorker } from './register-sw';
 import { getEngine } from './registry';
@@ -29,6 +30,11 @@ export function OfflineProvider({
     if (!engine) return;
     return engine.start();
   }, [engine]);
+
+  // Signed in as this user: what another user left on this browser goes.
+  React.useEffect(() => {
+    void clearOtherUsersData(userId);
+  }, [userId]);
 
   return <OfflineContext.Provider value={engine}>{children}</OfflineContext.Provider>;
 }
