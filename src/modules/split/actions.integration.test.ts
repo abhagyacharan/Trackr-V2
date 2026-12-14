@@ -73,6 +73,20 @@ describe('split days', () => {
   });
 });
 
+describe('day cap', () => {
+  it('refuses a 32nd day', async () => {
+    const u = await as();
+    await addSplit(
+      u.userId,
+      Array.from({ length: 31 }, (_, i) => ({ name: `D${i + 1}` })),
+    );
+    expect(await a.createSplitDay({ name: 'One more', isRest: false })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+  });
+});
+
 describe('day exercises', () => {
   it('adds own exercises and catalogue keys, appends, ignores duplicates, removes, reorders', async () => {
     const u = await as();

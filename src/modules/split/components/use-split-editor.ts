@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { toast } from '@/components/ui/sonner';
+import { GUARD_ERRORS } from '@/lib/action-errors';
 import {
   addDayExercise,
   createSplitDay,
@@ -79,6 +80,13 @@ export function useSplitEditor(initial: SplitEditorDto) {
         running.current = false;
         setStatus('idle');
         setError({ title: op.failTitle, detail: OFFLINE });
+        return;
+      }
+      if (!res.ok && res.error === GUARD_ERRORS.rateLimited) {
+        // Too many changes at once: nothing was refused, so keep the edits and wait for Try again.
+        running.current = false;
+        setStatus('idle');
+        setError({ title: op.failTitle, detail: res.error });
         return;
       }
       queue.current.shift();

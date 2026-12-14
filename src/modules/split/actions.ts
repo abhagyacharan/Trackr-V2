@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { ActionError, guarded } from '@/server/actions/guarded';
+import { createLimiter } from '@/server/rate-limit';
 import { db } from '@/server/db';
 import { exercise, splitDay, splitDayExercise } from '@/server/db/schema';
 import {
@@ -58,12 +59,21 @@ async function dayExerciseIds(q: Q, userId: string, dayId: string): Promise<stri
 const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && new Set(a).size === a.length && b.every((x) => a.includes(x));
 
+// Editing a split is many small changes (0k after a template, 4b, 4c): its actions share their
+// own limit, higher than the default 30 a minute.
+const MAX_SPLIT_DAYS = 31;
+const SPLIT_LIMITER = createLimiter({ limit: 120, windowMs: 60_000 });
+const guardedSplit: typeof guarded = (schema, fn) =>
+  guarded(schema, fn, { limiter: SPLIT_LIMITER });
+
 /** Appends a day to the end of the rotation. */
-export const createSplitDay = guarded(
+export const createSplitDay = guardedSplit(
   z.object({ name: dayName, isRest: z.boolean() }),
   ({ userId, input }) =>
     edit(userId, async (tx) => {
       const days = await splitDaysOf(tx, userId);
+      // A rotation longer than a month is a mistake, and keeps positions small.
+      if (days.length >= MAX_SPLIT_DAYS) throw new ActionError('invalid');
       await tx.insert(splitDay).values({
         userId,
         position: days.length,
@@ -73,7 +83,7 @@ export const createSplitDay = guarded(
     }),
 );
 
-export const renameSplitDay = guarded(
+export const renameSplitDay = guardedSplit(
   z.object({ id: z.uuid(), name: dayName }),
   ({ userId, input }) =>
     edit(userId, async (tx) => {
@@ -86,7 +96,7 @@ export const renameSplitDay = guarded(
 );
 
 /** Deletes a day (its exercise links go too; workout days that pointed at it lose the link). */
-export const deleteSplitDay = guarded(z.object({ id: z.uuid() }), ({ userId, input }) =>
+export const deleteSplitDay = guardedSplit(z.object({ id: z.uuid() }), ({ userId, input }) =>
   edit(userId, async (tx) => {
     await ownedDay(tx, userId, input.id);
     await tx.delete(splitDay).where(and(eq(splitDay.id, input.id), eq(splitDay.userId, userId)));
@@ -100,7 +110,7 @@ export const deleteSplitDay = guarded(z.object({ id: z.uuid() }), ({ userId, inp
 );
 
 /** `ids` must be exactly the user's day ids, each once. */
-export const reorderSplitDays = guarded(
+export const reorderSplitDays = guardedSplit(
   z.object({ ids: z.array(z.uuid()).max(50) }),
   ({ userId, input }) =>
     edit(userId, async (tx) => {
@@ -117,7 +127,7 @@ export const reorderSplitDays = guarded(
 );
 
 /** Adds an exercise (the user's own, or a catalogue key to adopt) to a day, at the end. */
-export const addDayExercise = guarded(
+export const addDayExercise = guardedSplit(
   z.union([
     z.object({ dayId: z.uuid(), exerciseId: z.uuid() }),
     z.object({ dayId: z.uuid(), catalogKey: z.string().min(1).max(80) }),
@@ -148,7 +158,7 @@ export const addDayExercise = guarded(
 );
 
 /** Removing an exercise that is not in the day does nothing. */
-export const removeDayExercise = guarded(
+export const removeDayExercise = guardedSplit(
   z.object({ dayId: z.uuid(), exerciseId: z.uuid() }),
   ({ userId, input }) =>
     edit(userId, async (tx) => {
@@ -172,7 +182,7 @@ export const removeDayExercise = guarded(
 );
 
 /** `exerciseIds` must be exactly the day's exercises, each once. */
-export const reorderDayExercises = guarded(
+export const reorderDayExercises = guardedSplit(
   z.object({ dayId: z.uuid(), exerciseIds: z.array(z.uuid()).max(100) }),
   ({ userId, input }) =>
     edit(userId, async (tx) => {

@@ -1,17 +1,13 @@
 import { unstable_rethrow } from 'next/navigation';
 import type { z } from 'zod';
+import { GUARD_ERRORS } from '@/lib/action-errors';
 import { getUser } from '../auth/session';
 import { createLimiter, type Limiter } from '../rate-limit';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-/** Error strings a guarded action can return besides its own. */
-export const GUARD_ERRORS = {
-  unauthenticated: 'Sign in to carry on.',
-  invalidInput: 'Check the details and try again.',
-  failed: 'Something went wrong. Try again.',
-  rateLimited: 'That was a lot at once. Wait a minute and try again.',
-} as const;
+/** Error strings a guarded action can return besides its own (client-safe copy). */
+export { GUARD_ERRORS };
 
 /** Architecture: every action shares one default limit, 30 a minute per user. */
 const defaultLimiter = createLimiter({ limit: 30, windowMs: 60_000 });
