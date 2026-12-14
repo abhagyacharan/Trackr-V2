@@ -83,7 +83,13 @@
 | Muscle icons | six drawn in Lucide's style (DESIGN.md) |
 | Loaded bar | the signature loading indicator, already built |
 
+## Considered, not used in the app
+
+| Library | What it is | Verdict |
+| --- | --- | --- |
+| [ObsidianUI](https://www.obsidianui.dev) (looked at 2026-12-14) | about 11 animated showcase pieces on Motion + Tailwind, copy or CLI: text effects (flip text, text reel), a draggable marquee, hover image, art gallery, parallax slider, dashboard and status showcases | Made for landing pages, not app controls: none of its pieces is a tab bar, field, stepper, sheet or list. Keep for the marketing site (later); the app's animated numbers stay NumberFlow |
+
 ## Open questions for the maker
 
-- Libraries you want considered as well (paste links or skill names); "Obsidian UI": which library is meant?
+- Libraries you want considered as well (paste links or skill names).
 - Any screen whose component you want to see before the build (a quick render of the island options, say)?
