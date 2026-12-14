@@ -23,6 +23,7 @@ export type SplitEditorDayDto = {
 
 export type SplitEditorDto = {
   days: SplitEditorDayDto[];
-  /** The user's own exercises (not from the catalogue, not archived), A–Z, for the picker. */
+  /** The user's own exercises for the picker, A–Z: made by them, or adopted from the catalogue and
+   * renamed; never archived. */
   custom: SplitEditorExerciseDto[];
 };

@@ -19,7 +19,7 @@ export async function lockUser(q: Q, userId: string): Promise<void> {
 
 /** The user's split with each day's exercises in order. Filtered by `userId`. */
 export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEditorDto> {
-  const [days, rows, custom] = await Promise.all([
+  const [days, rows, own] = await Promise.all([
     splitDaysOf(q, userId),
     q
       .select({
@@ -48,11 +48,14 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
         catalogKey: exercise.catalogKey,
       })
       .from(exercise)
-      .where(
-        and(eq(exercise.userId, userId), isNull(exercise.catalogKey), isNull(exercise.archivedAt)),
-      )
+      .where(and(eq(exercise.userId, userId), isNull(exercise.archivedAt)))
       .orderBy(asc(exercise.nameKey)),
   ]);
+  // The picker lists the catalogue by its own names; a catalogue exercise the user renamed is
+  // only findable by its new name, so it counts as one of theirs.
+  const custom = own.filter(
+    (e) => !e.catalogKey || nameKey(catalogExercise(e.catalogKey)?.name ?? '') !== nameKey(e.name),
+  );
   return {
     days: days.map((d) => ({
       ...d,

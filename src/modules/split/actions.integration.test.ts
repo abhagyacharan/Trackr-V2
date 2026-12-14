@@ -159,8 +159,28 @@ describe('day exercises', () => {
     await addExercise(u.userId, 'Old move', { archived: true });
     const other2 = await as();
     await addExercise(other2.userId, 'Not mine');
+    // Adopted from the catalogue: only a renamed one is listed (the catalogue row covers the rest).
+    const [renamed, plain] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(exercise).values([
+      {
+        id: renamed,
+        userId: u.userId,
+        name: 'My bench',
+        nameKey: 'my bench',
+        kind: 'weights',
+        catalogKey: 'bench-press',
+      },
+      {
+        id: plain,
+        userId: u.userId,
+        name: 'Pull-up',
+        nameKey: 'pull-up',
+        kind: 'bodyweight',
+        catalogKey: 'pull-up',
+      },
+    ]);
     const { custom } = await getSplitEditor(u.userId);
-    expect(custom.map((e) => e.id)).toEqual([other, loose]);
+    expect(custom.map((e) => e.id)).toEqual([other, renamed, loose]);
   });
 });
 
