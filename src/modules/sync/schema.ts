@@ -79,7 +79,9 @@ export type SyncError =
   /** exercise.adopt: the user already has an exercise with that name. */
   | 'exercise_exists'
   /** exercise.adopt: the id is already used by another row. */
-  | 'id_taken';
+  | 'id_taken'
+  /** day.choose: the date already has sets under another split day (the trained-day lock). */
+  | 'day_trained';
 
 /**
  * A mutation in neither `applied` nor `rejected` was not applied because the server failed:

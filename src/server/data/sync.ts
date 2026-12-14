@@ -108,6 +108,19 @@ async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
           .where(and(eq(splitDay.id, m.splitDayId), eq(splitDay.userId, userId)));
         if (!day) throw new Reject('not_found');
       }
+      // The trained-day lock (flows 01): once a date has sets under a split day, that day stays.
+      const [current] = await q
+        .select({ splitDayId: workoutDay.splitDayId })
+        .from(workoutDay)
+        .where(and(eq(workoutDay.userId, userId), eq(workoutDay.date, m.date)));
+      if (current?.splitDayId != null && current.splitDayId !== m.splitDayId) {
+        const [trained] = await q
+          .select({ id: liftSet.id })
+          .from(liftSet)
+          .where(and(eq(liftSet.userId, userId), eq(liftSet.date, m.date)))
+          .limit(1);
+        if (trained) throw new Reject('day_trained');
+      }
       await q
         .insert(workoutDay)
         .values({ userId, date: m.date, splitDayId: m.splitDayId })

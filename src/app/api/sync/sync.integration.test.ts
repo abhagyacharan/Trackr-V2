@@ -290,6 +290,26 @@ describe('day.choose', () => {
     await sync(u, [m.choose(today(), null)]);
     expect((await workoutDayOf(u, today()))?.splitDayId).toBeNull();
   });
+
+  it('keeps a trained day: another day for a date with sets is rejected', async () => {
+    const u = await user();
+    const [a, b] = await addSplit(u.userId, [{ name: 'Upper' }, { name: 'Lower' }]);
+    const ex = await addExercise(u.userId, 'Bench press');
+    await sync(u, [
+      m.choose(today(), a),
+      m.upsert({ exerciseId: ex, date: today(), weightG: 60_000, reps: 5 }),
+    ]);
+    const same = m.choose(today(), a);
+    const other = m.choose(today(), b);
+    const r = await sync(u, [same, other]);
+    expect(r.applied).toEqual([same.mid]);
+    expect(r.rejected).toEqual([{ id: other.mid, error: 'day_trained' }]);
+    expect((await workoutDayOf(u, today()))?.splitDayId).toBe(a);
+    // A date with no sets can still change.
+    await sync(u, [m.choose(day(-1), a)]);
+    await sync(u, [m.choose(day(-1), b)]);
+    expect((await workoutDayOf(u, day(-1)))?.splitDayId).toBe(b);
+  });
 });
 
 describe('ownership: user B against user A', () => {
