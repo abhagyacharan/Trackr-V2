@@ -69,6 +69,18 @@ describe('checkSet', () => {
     });
   });
 
+  it('snaps a typed weight to what is shown: 0.25 kg, 0.5 lb', () => {
+    expect(checkSet({ kind: 'weights', weight: 82.3, reps: 5, units: 'kg' })).toMatchObject({
+      weightG: 82_250,
+    });
+    expect(checkSet({ kind: 'weights', weight: 82.4, reps: 5, units: 'kg' })).toMatchObject({
+      weightG: 82_500,
+    });
+    expect(checkSet({ kind: 'weights', weight: 135.2, reps: 5, units: 'lb' })).toMatchObject({
+      weightG: 61_235,
+    });
+  });
+
   it('treats an empty added weight as 0 for bodyweight', () => {
     expect(checkSet({ kind: 'bodyweight', weight: null, reps: 25, units: 'kg' })).toEqual({
       ok: true,

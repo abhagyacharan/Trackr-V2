@@ -55,6 +55,9 @@ export type CheckedSet =
  * weight 0..1000 kg (or the same in lb; bodyweight: added weight, empty = 0), reps a whole
  * number 1..100. Errors are words for under the field.
  */
+/** The finest weight each unit shows (gToDisplay rounds to these). */
+const DISPLAY_STEP = { kg: 0.25, lb: 0.5 } as const;
+
 export function checkSet(input: {
   kind: ExerciseKind;
   weight: number | null;
@@ -87,6 +90,9 @@ export function checkSet(input: {
     }
     return { ok: false, errors };
   }
-  const weightG = Math.min(displayToG(parsed.data.weight, units), MAX_WEIGHT_G);
+  // Snap to what can be shown (0.25 kg, 0.5 lb): 82.3 kg is kept as 82.25, so a stored weight
+  // never differs from the one on screen (a hidden 82.3 could make or block a PR).
+  const shown = Math.round(parsed.data.weight / DISPLAY_STEP[units]) * DISPLAY_STEP[units];
+  const weightG = Math.min(displayToG(shown, units), MAX_WEIGHT_G);
   return { ok: true, weightG, reps: parsed.data.reps };
 }
