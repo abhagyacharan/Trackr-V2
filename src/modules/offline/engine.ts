@@ -14,6 +14,8 @@
 // - A habit tick replaces an unsent tick of the same habit and date; a rejected tick (habit
 //   archived or gone) leaves the queue like any other rejection, so the view falls back to
 //   the server's state.
+// - Reads kept for offline (2a, 2b; use-progress.ts) live in the same database, through
+//   readCache / writeCache / deleteCache, and refetch when a batch applies (onSynced).
 // - 401 stops syncing and keeps the queue (signed out); 429 waits for Retry-After.
 import { newId } from '@/lib/id';
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
@@ -98,6 +100,9 @@ export class OfflineEngine {
   private refusedAdoptions = new Map<string, string>();
   private watched = new Map<string, number>();
   private listeners = new Set<() => void>();
+  private syncedListeners = new Set<() => void>();
+  /** Cached reads (use-progress.ts) as last read or written on this page. */
+  private cache = new Map<string, unknown>();
   private version = 0;
   private views = new Map<string, { version: number; view: TodayView }>();
   private seqCounter = 0;
@@ -491,6 +496,53 @@ export class OfflineEngine {
     };
   }
 
+  // ---- cached reads (use-progress.ts) ----------------------------------------------------
+
+  /** Whether the browser (or the test's clock) says it is online. */
+  isOnline(): boolean {
+    return this.online();
+  }
+
+  /** GET a same-origin JSON route, never from the HTTP cache. Throws on a network error. */
+  get(path: string): Promise<Response> {
+    return this.fetchFn(path, { cache: 'no-store', credentials: 'same-origin' });
+  }
+
+  /** Call `fn` each time a sync batch applied something (the server's data changed). */
+  onSynced(fn: () => void): () => void {
+    this.syncedListeners.add(fn);
+    return () => this.syncedListeners.delete(fn);
+  }
+
+  /** The last copy kept under `key`: from memory, else from IndexedDB; undefined if none. */
+  async readCache<T>(key: string): Promise<T | undefined> {
+    if (this.cache.has(key)) return this.cache.get(key) as T;
+    await this.ready;
+    if (!this.storeOk || this.closed) return undefined;
+    try {
+      const rec = await (await this.storePromise).getCache(key);
+      // A write may have landed while reading: the newer copy wins.
+      if (this.cache.has(key)) return this.cache.get(key) as T;
+      return rec ? (rec.data as T) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Keep `data` under `key` (memory now, IndexedDB in the background). */
+  writeCache(key: string, data: unknown): void {
+    if (this.closed) return;
+    this.cache.set(key, data);
+    const record = { key, data, fetchedAt: this.now().toISOString() };
+    this.persist((s) => s.putCache(record));
+  }
+
+  /** Forget the copy under `key` (the server says it no longer exists). */
+  deleteCache(key: string): void {
+    this.cache.delete(key);
+    this.persist((s) => s.deleteCache(key));
+  }
+
   // ---- loading /api/today ----------------------------------------------------------------
 
   /** Fetch /api/today for `date` and store it. Concurrent calls share one request. */
@@ -633,6 +685,7 @@ export class OfflineEngine {
       ? await this.locks.request(`trackr-sync-${this.userId}`, run)
       : await run();
     if (appliedAny) {
+      for (const fn of this.syncedListeners) fn();
       await Promise.all([...this.watched.keys()].map((d) => this.load(d)));
     }
   }
@@ -893,6 +946,8 @@ export class OfflineEngine {
     this.closed = true;
     this.cancelTimer();
     this.listeners.clear();
+    this.syncedListeners.clear();
+    this.cache.clear();
     await this.writes;
     try {
       (await this.storePromise).close();

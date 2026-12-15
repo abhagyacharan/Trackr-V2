@@ -664,3 +664,65 @@ describe('OfflineEngine week (streak)', () => {
     await e.close();
   });
 });
+
+describe('OfflineEngine cached reads', () => {
+  it('keeps a copy per key in the user database, deletes it, and loses it with the database', async () => {
+    const h = harness();
+    const e = h.make();
+    await e.ready;
+    expect(await e.readCache('progress')).toBeUndefined();
+    e.writeCache('progress', { a: 1 });
+    e.writeCache('lift:x:3m', { b: 2 });
+    expect(await e.readCache('progress')).toEqual({ a: 1 });
+    await e.flushWrites();
+    await e.close();
+
+    const e2 = h.make(); // a new page load reads it from IndexedDB
+    expect(await e2.readCache('progress')).toEqual({ a: 1 });
+    e2.deleteCache('lift:x:3m');
+    await e2.flushWrites();
+    await e2.close();
+    const e3 = h.make();
+    expect(await e3.readCache('lift:x:3m')).toBeUndefined();
+    await e3.close();
+
+    // Another user's database does not have it.
+    const other = harness().make();
+    expect(await other.readCache('progress')).toBeUndefined();
+    await other.close();
+  });
+
+  it('tells onSynced listeners when a batch applied, not when nothing did', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    let n = 0;
+    const off = e.onSynced(() => (n += 1));
+    await e.sync();
+    expect(n).toBe(0);
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    await settle(e);
+    expect(n).toBe(1);
+    off();
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 2000, reps: 5 });
+    await settle(e);
+    expect(n).toBe(1);
+    await e.close();
+  });
+});
+
+describe('clearOfflineData and the progress cache', () => {
+  it('sign-out deletes the cached progress with the rest', async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    e.writeCache('progress', { a: 1 });
+    await e.flushWrites();
+    expect(await clearOfflineData(userId)).toMatchObject({ cleared: true });
+    const fresh = getEngine(userId);
+    expect(fresh).not.toBe(e);
+    expect(await fresh.readCache('progress')).toBeUndefined();
+    await clearOfflineData(userId, { force: true });
+  });
+});

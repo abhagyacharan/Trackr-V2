@@ -2,13 +2,14 @@
 // - bootstrap: the last /api/today answer per date
 // - queue: mutations waiting for POST /api/sync, in order (seq), with their attempt count
 // - failed: set.upserts the server rejected, for the "sync failed" mark and Retry
+// - progress: the last /api/progress and /api/progress/[id] answers (version 2, M2), by key
 // Writes are per record (never "clear and rewrite"), so two tabs of the same user cannot
 // erase each other's queued mutations.
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { BootstrapRecord, FailedItem, QueueItem } from './types';
+import type { BootstrapRecord, CacheRecord, FailedItem, QueueItem } from './types';
 
 export const DB_PREFIX = 'trackr-offline-';
-const VERSION = 1;
+const VERSION = 2;
 
 /** The database name for a user. */
 export const dbName = (userId: string) => `${DB_PREFIX}${userId}`;
@@ -17,6 +18,7 @@ interface OfflineDB extends DBSchema {
   bootstrap: { key: string; value: BootstrapRecord };
   queue: { key: string; value: QueueItem };
   failed: { key: string; value: FailedItem };
+  progress: { key: string; value: CacheRecord };
 }
 
 export type OfflineStore = {
@@ -28,16 +30,26 @@ export type OfflineStore = {
   putFailed(items: readonly FailedItem[]): Promise<void>;
   deleteFailed(mids: readonly string[]): Promise<void>;
   putBootstrap(record: BootstrapRecord): Promise<void>;
+  getCache(key: string): Promise<CacheRecord | undefined>;
+  putCache(record: CacheRecord): Promise<void>;
+  deleteCache(key: string): Promise<void>;
   close(): void;
 };
 
 /** Opens (and creates on first use) the user's offline database. */
 export async function openStore(userId: string): Promise<OfflineStore> {
   const db: IDBPDatabase<OfflineDB> = await openDB<OfflineDB>(dbName(userId), VERSION, {
-    upgrade(d) {
-      d.createObjectStore('bootstrap', { keyPath: 'date' });
-      d.createObjectStore('queue', { keyPath: 'mid' });
-      d.createObjectStore('failed', { keyPath: 'mid' });
+    upgrade(d, oldVersion, _newVersion, tx) {
+      if (oldVersion < 1) {
+        d.createObjectStore('bootstrap', { keyPath: 'date' });
+        d.createObjectStore('queue', { keyPath: 'mid' });
+        d.createObjectStore('failed', { keyPath: 'mid' });
+      } else if (oldVersion < 2) {
+        // M1 bootstraps have no habits or week: drop them (the next /api/today refills them)
+        // rather than draw Today from half a bootstrap. The queue and failed sets are kept.
+        void tx.objectStore('bootstrap').clear();
+      }
+      if (oldVersion < 2) d.createObjectStore('progress', { keyPath: 'key' });
     },
     // Another tab wants to delete or upgrade the database (sign-out): let it.
     blocking() {
@@ -90,6 +102,15 @@ export async function openStore(userId: string): Promise<OfflineStore> {
     },
     async putBootstrap(record) {
       await db.put('bootstrap', record);
+    },
+    async getCache(key) {
+      return db.get('progress', key);
+    },
+    async putCache(record) {
+      await db.put('progress', record);
+    },
+    async deleteCache(key) {
+      await db.delete('progress', key);
     },
     close() {
       db.close();
