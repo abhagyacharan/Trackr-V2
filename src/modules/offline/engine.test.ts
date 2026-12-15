@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import type { TodayBootstrap } from '@/modules/today/types';
-import { clearOfflineData, clearOtherUsersData } from './clear';
+import { clearOfflineData, clearOtherUsersData, syncBeforeSignOut } from './clear';
 import { MAX_BACKOFF_MS, OfflineEngine, type EngineOptions } from './engine';
 import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
 import { getEngine } from './registry';
@@ -545,5 +545,210 @@ describe('OfflineEngine across tabs', () => {
     expect(sent).toEqual(ids);
     await a.close();
     await b.close();
+  });
+});
+
+describe('OfflineEngine habit ticks', () => {
+  const habit = (id = vid()) => ({ id, name: 'Water', position: 0, doneToday: false });
+  const ticks = (calls: Mutation[][]) =>
+    calls.flat().flatMap((m) => (m.type === 'habit.tick' ? [[m.habitId, m.done]] : []));
+
+  it('shows a tick at once offline, across a reload, and sends it when online', async () => {
+    const h1 = habit();
+    const h = harness({ boot: bootstrap({ habits: [h1] }) });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    e.tickHabit(DATE, h1.id, true);
+    expect(e.view(DATE).data?.habits[0].doneToday).toBe(true);
+    expect(e.view(DATE).pending).toBe(1);
+    expect(e.view(DATE).pendingIds.size).toBe(0); // not a set
+    await e.flushWrites();
+    await e.close();
+
+    const e2 = h.make();
+    await e2.ready;
+    expect(e2.view(DATE).data?.habits[0].doneToday).toBe(true);
+    h.state.online = true;
+    h.server.boot = bootstrap({ habits: [{ ...h1, doneToday: true }] });
+    await settle(e2);
+    expect(ticks(h.server.syncCalls)).toEqual([[h1.id, true]]);
+    expect(e2.view(DATE).pending).toBe(0);
+    expect(e2.view(DATE).data?.habits[0].doneToday).toBe(true);
+    await e2.close();
+  });
+
+  it('a later tick of the same habit and date replaces the unsent one; others keep their order', async () => {
+    const a = habit();
+    const b = habit();
+    const h = harness({ boot: bootstrap({ habits: [a, b] }), online: false });
+    const e = h.make();
+    await e.ready;
+    e.tickHabit(DATE, a.id, true);
+    e.tickHabit(DATE, b.id, true);
+    e.tickHabit(DATE, a.id, false);
+    e.tickHabit(DATE, a.id, true);
+    e.tickHabit('2026-12-13', a.id, true); // another date: its own tick
+    expect(e.view(DATE).pending).toBe(3);
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls).toHaveLength(1);
+    expect(h.server.syncCalls[0]).toMatchObject([
+      { type: 'habit.tick', habitId: b.id, date: DATE, done: true },
+      { type: 'habit.tick', habitId: a.id, date: DATE, done: true },
+      { type: 'habit.tick', habitId: a.id, date: '2026-12-13', done: true },
+    ]);
+    await e.close();
+  });
+
+  it('a tick sent while another is in flight is queued after it and both replay in order', async () => {
+    const a = habit();
+    const h = harness({ boot: bootstrap({ habits: [a] }) });
+    const e = h.make();
+    await settle(e);
+    let tickedDuring = false;
+    h.server.sync = (muts) => {
+      if (!tickedDuring) {
+        tickedDuring = true;
+        e.tickHabit(DATE, a.id, false); // the first is in flight: it cannot be dropped
+      }
+      return ok(applyAll(muts));
+    };
+    e.tickHabit(DATE, a.id, true);
+    await settle(e);
+    await e.sync();
+    expect(ticks(h.server.syncCalls)).toEqual([
+      [a.id, true],
+      [a.id, false],
+    ]);
+    expect(e.view(DATE).pending).toBe(0);
+    await e.close();
+  });
+
+  it('a rejected tick (habit archived) leaves the queue, is not retried, and the view falls back', async () => {
+    const a = habit();
+    const h = harness({ boot: bootstrap({ habits: [a] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = (muts) =>
+      ok({ applied: [], rejected: muts.map((m) => ({ id: m.mid, error: 'not_found' })), sets: [] });
+    h.server.boot = bootstrap({ habits: [] }); // archived on another device
+    e.tickHabit(DATE, a.id, true);
+    await settle(e);
+    const calls = h.server.syncCalls.length;
+    expect(calls).toBe(1);
+    const v = e.view(DATE);
+    expect(v.pending).toBe(0);
+    expect(v.failedIds.size).toBe(0);
+    expect(v.data?.habits).toEqual([]);
+    expect(await e.unsynced()).toEqual({ pending: 0, failed: 0 });
+    await e.sync();
+    expect(h.server.syncCalls.length).toBe(calls); // no loop
+    expect(h.timers).toEqual([]); // and no backoff retry
+    await e.close();
+  });
+});
+
+describe('OfflineEngine week (streak)', () => {
+  it('a set logged offline adds its date to the week once', async () => {
+    const ex = exercise();
+    const h = harness({
+      boot: bootstrap({ exercises: [ex], week: { start: DATE, gymDates: [], streakBefore: 1 } }),
+    });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 });
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 62_500, reps: 5 });
+    expect(e.view(DATE).data?.week).toEqual({ start: DATE, gymDates: [DATE], streakBefore: 1 });
+    await e.close();
+  });
+});
+
+describe('OfflineEngine cached reads', () => {
+  it('keeps a copy per key in the user database, deletes it, and loses it with the database', async () => {
+    const h = harness();
+    const e = h.make();
+    await e.ready;
+    expect(await e.readCache('progress')).toBeUndefined();
+    e.writeCache('progress', { a: 1 });
+    e.writeCache('lift:x:3m', { b: 2 });
+    expect(await e.readCache('progress')).toEqual({ a: 1 });
+    await e.flushWrites();
+    await e.close();
+
+    const e2 = h.make(); // a new page load reads it from IndexedDB
+    expect(await e2.readCache('progress')).toEqual({ a: 1 });
+    e2.deleteCache('lift:x:3m');
+    await e2.flushWrites();
+    await e2.close();
+    const e3 = h.make();
+    expect(await e3.readCache('lift:x:3m')).toBeUndefined();
+    await e3.close();
+
+    // Another user's database does not have it.
+    const other = harness().make();
+    expect(await other.readCache('progress')).toBeUndefined();
+    await other.close();
+  });
+
+  it('tells onSynced listeners when a batch applied, not when nothing did', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const e = h.make();
+    await settle(e);
+    let n = 0;
+    const off = e.onSynced(() => (n += 1));
+    await e.sync();
+    expect(n).toBe(0);
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000, reps: 5 });
+    await settle(e);
+    expect(n).toBe(1);
+    off();
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 2000, reps: 5 });
+    await settle(e);
+    expect(n).toBe(1);
+    await e.close();
+  });
+});
+
+describe('clearOfflineData and the progress cache', () => {
+  it('sign-out deletes the cached progress with the rest', async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    e.writeCache('progress', { a: 1 });
+    await e.flushWrites();
+    expect(await clearOfflineData(userId)).toMatchObject({ cleared: true });
+    const fresh = getEngine(userId);
+    expect(fresh).not.toBe(e);
+    expect(await fresh.readCache('progress')).toBeUndefined();
+    await clearOfflineData(userId, { force: true });
+  });
+});
+
+describe('syncBeforeSignOut', () => {
+  it('counts every waiting mutation (ticks and day choices too) and deletes nothing', async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    // No network in unit tests: everything stays queued.
+    e.tickHabit(DATE, vid(), true);
+    e.chooseDay(DATE, null);
+    await e.flushWrites();
+    expect(await syncBeforeSignOut(userId)).toEqual({ pending: 2, failed: 0 });
+    expect((await indexedDB.databases()).map((d) => d.name)).toContain(dbName(userId));
+    expect(getEngine(userId)).toBe(e);
+    await clearOfflineData(userId, { force: true });
+  });
+
+  it('reads a user with no live engine from their database', async () => {
+    const userId = vid();
+    const store = await openStore(userId);
+    const m: Mutation = { type: 'habit.tick', mid: vid(), habitId: vid(), date: DATE, done: true };
+    await store.putQueue([{ mid: m.mid, seq: 1, mutation: m, attempts: 0 }]);
+    store.close();
+    expect(await syncBeforeSignOut(userId)).toEqual({ pending: 1, failed: 0 });
+    await clearOfflineData(userId, { force: true });
   });
 });

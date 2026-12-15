@@ -4,25 +4,34 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { signOut } from '@/lib/auth-client';
-import { clearOfflineData } from '@/modules/offline/clear';
+import { useOnline } from '@/lib/use-online';
+import { clearOfflineData, syncBeforeSignOut } from '@/modules/offline/clear';
 import { useOfflineEngine } from '@/modules/offline/provider';
 import { Button } from '@/components/ui/button';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 
-/** "N sets haven't synced yet." */
+/**
+ * "N sets haven't synced yet." Only sets the server rejected can be left at this point (a
+ * rejected day choice or habit tick is dropped when it is rejected; nothing is kept to lose).
+ */
 function unsyncedTitle(n: number): string {
   return n === 1 ? "1 set hasn't synced yet" : `${n} sets haven't synced yet`;
 }
 
 /**
- * The Sign out row of 4a: a plain row (not red), then home. Sign-out clears this user's offline
- * data, after a last sync; if sets are still waiting (or failed), it asks before losing them.
+ * The Sign out row of 4a: a plain row (not red), then home (spec m2-progress-habits Q2).
+ * - Offline: disabled, "Needs a connection" (signing out needs the server).
+ * - Online: a last sync of everything waiting (sets, day choices, habit ticks). Anything still
+ *   waiting stops it ("Couldn't sign out…") and nothing is deleted. Sets the server rejected
+ *   can only be dropped behind "Sign out anyway?".
+ * - The offline data is deleted only after the server signed out.
  */
 export function SignOutButton() {
   const router = useRouter();
   const userId = useOfflineEngine()?.userId;
+  const online = useOnline();
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [unsynced, setUnsynced] = React.useState(0);
@@ -37,22 +46,26 @@ export function SignOutButton() {
     router.refresh();
   }
 
+  /** A last sync; throws while anything is still waiting. Returns the rejected sets. */
+  async function lastSync(): Promise<number> {
+    if (!navigator.onLine) throw new Error('offline');
+    if (!userId) return 0;
+    const r = await syncBeforeSignOut(userId);
+    if (r.pending > 0) throw new Error('still waiting');
+    return r.failed;
+  }
+
   async function run() {
-    if (busy) return;
+    if (busy || !online) return;
     setBusy(true);
     setFailed(false);
     try {
-      // Signing out needs the server; offline, stop here and keep everything.
-      if (!navigator.onLine) throw new Error('offline');
-      if (userId) {
-        // A last sync; nothing is deleted while sets are still waiting or failed.
-        const r = await clearOfflineData(userId);
-        if (!r.cleared) {
-          setUnsynced(r.pending + r.failed);
-          setAsking(true);
-          setBusy(false);
-          return;
-        }
+      const rejected = await lastSync();
+      if (rejected > 0) {
+        setUnsynced(rejected);
+        setAsking(true);
+        setBusy(false);
+        return;
       }
       await finish();
     } catch {
@@ -66,6 +79,8 @@ export function SignOutButton() {
     setBusy(true);
     setFailed(false);
     try {
+      // Again: something may have been queued while the question was open.
+      await lastSync();
       await finish();
     } catch {
       setFailed(true);
@@ -73,25 +88,33 @@ export function SignOutButton() {
     }
   }
 
+  const disabled = busy || !online;
+
   return (
     <>
       <div className="grid gap-[2px] overflow-hidden rounded-md bg-background [&>*]:bg-surface">
         <button
           type="button"
           onClick={run}
-          disabled={busy}
+          disabled={disabled}
           aria-busy={busy || undefined}
           className={cn(
             'flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left text-base text-ink',
             busy && 'cursor-progress',
+            !online && !busy && 'cursor-not-allowed opacity-45',
             FOCUS,
           )}
         >
           <span className="grid size-[36px] shrink-0 place-items-center rounded-sm bg-well text-muted">
             <LogOut aria-hidden="true" size={20} strokeWidth={2} />
           </span>
-          <span className="min-w-0 flex-1 leading-[1.25] font-bold">
-            {busy ? 'Signing out…' : 'Sign out'}
+          <span className="min-w-0 flex-1">
+            <span className="block leading-[1.25] font-bold">
+              {busy ? 'Signing out…' : 'Sign out'}
+            </span>
+            {!online && !busy ? (
+              <span className="mt-[2px] block text-sm text-muted">Needs a connection</span>
+            ) : null}
           </span>
         </button>
       </div>

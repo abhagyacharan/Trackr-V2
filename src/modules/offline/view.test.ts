@@ -207,3 +207,113 @@ describe('applyMutations', () => {
     ).toBeNull();
   });
 });
+
+describe('applyMutations: habit ticks', () => {
+  const habit = (over: { id?: string; doneToday?: boolean } = {}) => ({
+    id: over.id ?? vid(),
+    name: 'Creatine',
+    position: 0,
+    doneToday: over.doneToday ?? false,
+  });
+  const tick = (habitId: string, done: boolean, date = DATE): Mutation => ({
+    type: 'habit.tick',
+    mid: vid(),
+    habitId,
+    date,
+    done,
+  });
+
+  it("ticks and unticks the date's habit, the last tick winning", () => {
+    const a = habit();
+    const b = habit({ doneToday: true });
+    const boot = bootstrap({ habits: [a, b] });
+    const out = applyMutations(boot, [tick(a.id, true), tick(b.id, false)]);
+    expect(out.habits.map((h) => h.doneToday)).toEqual([true, false]);
+    expect(applyMutations(boot, [tick(a.id, true), tick(a.id, false)]).habits[0].doneToday).toBe(
+      false,
+    );
+    expect(boot.habits[0].doneToday).toBe(false); // input untouched
+  });
+
+  it('ignores ticks of another date and of habits the bootstrap does not list', () => {
+    const a = habit();
+    const boot = bootstrap({ habits: [a] });
+    const out = applyMutations(boot, [tick(a.id, true, '2026-12-13'), tick(vid(), true)]);
+    expect(out.habits).toBe(boot.habits);
+  });
+});
+
+describe('applyMutations: the week (streak)', () => {
+  const MON = DATE; // 2026-12-14 is a Monday: the fixture week starts on it
+  const at10 = (date: string) => `${date}T10:00:00.000Z`;
+  const newSet = (exerciseId: string, date: string) => ({
+    id: vid(),
+    exerciseId,
+    date,
+    weightG: 60_000,
+    reps: 5,
+    loggedAt: at10(date),
+  });
+
+  it("adds the bootstrap's date once, however many sets it gets", () => {
+    const ex = exercise();
+    const boot = bootstrap({
+      exercises: [ex],
+      week: { start: MON, gymDates: [], streakBefore: 2 },
+    });
+    const out = applyMutations(boot, [upsert(newSet(ex.id, MON)), upsert(newSet(ex.id, MON))]);
+    expect(out.week).toEqual({ start: MON, gymDates: [MON], streakBefore: 2 });
+  });
+
+  it('adds another date of the week (a past day logged from 2c), sorted, but not other weeks', () => {
+    const ex = exercise();
+    const wed = '2026-12-16';
+    const boot = bootstrap({
+      date: wed,
+      exercises: [ex],
+      week: { start: MON, gymDates: [wed], streakBefore: 0 },
+    });
+    const out = applyMutations(boot, [
+      upsert(newSet(ex.id, '2026-12-15')),
+      upsert(newSet(ex.id, '2026-12-13')), // last week's Sunday
+      upsert(newSet(ex.id, '2026-12-21')), // next week's Monday
+    ]);
+    expect(out.week.gymDates).toEqual(['2026-12-15', wed]);
+  });
+
+  it("removes the bootstrap's date when its last set is deleted or moved away", () => {
+    const ex = exercise();
+    const a = setDto({ exerciseId: ex.id, date: MON });
+    const b = setDto({ exerciseId: ex.id, date: MON });
+    const boot = bootstrap({
+      exercises: [ex],
+      todaySets: [a, b],
+      trainedToday: true,
+      week: { start: MON, gymDates: [MON], streakBefore: 0 },
+    });
+    const one = applyMutations(boot, [{ type: 'set.delete', mid: vid(), id: a.id }]);
+    expect(one.week.gymDates).toEqual([MON]);
+    const none = applyMutations(boot, [
+      { type: 'set.delete', mid: vid(), id: a.id },
+      upsert({ ...b, date: '2026-12-15' }),
+    ]);
+    expect(none.week.gymDates).toEqual(['2026-12-15']);
+  });
+
+  it('removes another date only when this overlay added it and its set went', () => {
+    const ex = exercise();
+    const tue = '2026-12-15';
+    const wed = '2026-12-16';
+    const boot = bootstrap({
+      date: wed,
+      exercises: [ex],
+      week: { start: MON, gymDates: [MON], streakBefore: 0 },
+    });
+    const s = newSet(ex.id, tue);
+    const out = applyMutations(boot, [upsert(s), { type: 'set.delete', mid: vid(), id: s.id }]);
+    expect(out.week).toBe(boot.week); // unchanged: Tuesday came and went
+    // Monday came from the server: its other sets are not known here, so it stays.
+    const kept = applyMutations(boot, [{ type: 'set.delete', mid: vid(), id: vid() }]);
+    expect(kept.week.gymDates).toEqual([MON]);
+  });
+});
