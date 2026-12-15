@@ -225,12 +225,14 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
                             <>
                               <ItemContent>
                                 <ItemTitle>{h.name}</ItemTitle>
-                                <ItemDescription className="flex items-center gap-2">
-                                  <Week days={h.last7} />
-                                  <span>
-                                    {ticked(h)} of last 7 days
-                                    {i >= ON_TODAY ? ' · behind Show all' : ''}
+                                <ItemDescription>
+                                  <span className="flex items-center gap-2">
+                                    <Week days={h.last7} />
+                                    <span>{ticked(h)} of last 7 days</span>
                                   </span>
+                                  {i >= ON_TODAY ? (
+                                    <span className="block">Behind Show all</span>
+                                  ) : null}
                                 </ItemDescription>
                               </ItemContent>
                               <ItemActions>
