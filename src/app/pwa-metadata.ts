@@ -3,7 +3,11 @@ import type { Metadata, Viewport } from 'next';
 /** Merge into the root layout's `metadata`: installed-app behaviour on iOS and the home-screen icon. */
 export const pwaMetadata: Metadata = {
   appleWebApp: { capable: true, title: 'Trackr', statusBarStyle: 'black-translucent' },
-  icons: { apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }] },
+  // favicon.ico (16/32/48) comes from src/app/favicon.ico; the SVG is the same small-size cut of the logo.
+  icons: {
+    icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 /**

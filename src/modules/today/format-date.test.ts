@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTodayDate } from './format-date';
+import { formatDay, formatTodayDate } from './format-date';
 
 describe('formatTodayDate', () => {
   // 23:30 UTC on Mon 14 Dec 2026: already Tue 15 Dec in Auckland, still Mon 14 in London and LA
@@ -30,5 +30,21 @@ describe('formatTodayDate', () => {
     expect(formatTodayDate(new Date('2026-06-30T23:30:00Z'), 'Europe/London').short).toBe(
       'Wed 1 Jul',
     );
+  });
+});
+
+describe('formatDay', () => {
+  it('prints a floating date in the short and long forms', () => {
+    expect(formatDay('2026-11-30')).toBe('Mon 30 Nov');
+    expect(formatDay('2026-11-30', 'long')).toBe('Monday 30 November');
+  });
+
+  it('adds the year when it is not the current one', () => {
+    expect(formatDay('2025-11-30', 'short', '2026-12-14')).toBe('Sun 30 Nov 2025');
+    expect(formatDay('2026-11-30', 'short', '2026-12-14')).toBe('Mon 30 Nov');
+  });
+
+  it('leaves anything that is not a date as it is', () => {
+    expect(formatDay('soon')).toBe('soon');
   });
 });

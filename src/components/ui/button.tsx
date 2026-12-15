@@ -1,54 +1,96 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { Slot } from 'radix-ui';
 import { cn } from '@/lib/cn';
+import { Spinner } from './spinner';
 import { FOCUS } from './styles';
 
+// shadcn/ui button (radix-vega), restyled to Trackr's tokens (DESIGN.md "Buttons", _base.css .btn).
+const buttonVariants = cva(
+  [
+    'group/button inline-flex shrink-0 items-center justify-center gap-2 font-bold whitespace-nowrap no-underline select-none',
+    'transition-[transform,opacity] duration-fast ease-out active:scale-[.98]',
+    'disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45',
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+    FOCUS,
+  ],
+  {
+    variants: {
+      variant: {
+        // yellow: the one primary action per view; the edge is transparent in dark, a 1 px line in light
+        primary: 'bg-accent text-on-accent shadow-[inset_0_0_0_1px_var(--accent-edge)]',
+        secondary: 'bg-well text-ink',
+        ghost: 'text-ink',
+        danger: 'text-bad shadow-[inset_0_0_0_2px_var(--bad)]',
+        // activity's own action (Connect / Reconnect Fitbit)
+        act: 'bg-act-fill text-on-act',
+        // yellow as text: "Show all" and other text actions
+        link: 'text-accent-ink',
+      },
+      size: {
+        md: 'min-h-12 rounded-md px-5 text-base',
+        sm: 'min-h-tap rounded-md px-4 text-sm',
+        // the tall rounded button of the auth and onboarding screens
+        pill: 'min-h-[calc(var(--tap-big)+var(--space-1))] rounded-full px-5 text-lg font-extrabold',
+        // round, 44 px: back, close
+        icon: 'size-tap rounded-full p-0',
+        // round, 52 px: the sheet's steppers
+        'icon-lg': 'size-tap-big rounded-full p-0',
+      },
+      block: { true: 'w-full', false: '' },
+    },
+    compoundVariants: [
+      { variant: 'ghost', size: ['md', 'sm'], className: 'px-3' },
+      { variant: 'link', size: ['md', 'sm'], className: 'px-2' },
+    ],
+    defaultVariants: { variant: 'primary', size: 'md', block: false },
+  },
+);
+
+type Variants = VariantProps<typeof buttonVariants>;
+
 export type ButtonProps = React.ComponentProps<'button'> & {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-  size?: 'md' | 'sm';
+  variant?: NonNullable<Variants['variant']>;
+  size?: NonNullable<Variants['size']>;
+  /** Full width. */
+  block?: boolean;
+  /** The tall rounded button of the auth and onboarding screens (the same as `size="pill"`). */
+  pill?: boolean;
   /** Render the child (a Link or anchor) with the button's styles. */
   asChild?: boolean;
-  /** Disabled and aria-busy; the label stays and three dots follow it. */
+  /** Busy: disabled and aria-busy; the label stays and the busy mark follows it. */
   loading?: boolean;
-  /** The tall rounded button of the auth and onboarding screens. */
-  pill?: boolean;
+  /** The busy mark: three dots after the label (default, as in the prototypes) or a spinner before it. */
+  busyStyle?: 'dots' | 'spinner';
 };
-
-const VARIANT = {
-  // yellow: the one primary action per view; the edge is transparent in dark, a 1 px line in light
-  primary: 'bg-accent text-on-accent shadow-[inset_0_0_0_1px_var(--accent-edge)]',
-  secondary: 'bg-well text-ink',
-  ghost: 'text-ink px-3',
-  danger: 'text-bad shadow-[inset_0_0_0_2px_var(--bad)]',
-} as const;
 
 export function Button({
   variant = 'primary',
-  size = 'md',
+  size,
+  block = false,
+  pill = false,
   asChild = false,
   loading = false,
-  pill = false,
+  busyStyle = 'dots',
   className,
   children,
   disabled,
   type,
   ...rest
 }: ButtonProps) {
-  const Comp = asChild ? Slot : 'button';
+  const Comp = asChild ? Slot.Root : 'button';
   const off = Boolean(disabled || loading);
+  const resolved = size ?? (pill ? 'pill' : 'md');
   return (
     <Comp
+      data-slot="button"
+      data-variant={variant}
+      data-size={resolved}
       {...(asChild ? {} : { type: type ?? 'button', disabled: off })}
       aria-busy={loading || undefined}
       aria-disabled={asChild && off ? true : undefined}
       className={cn(
-        'inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-5 text-base font-bold whitespace-nowrap no-underline',
-        'transition-[transform,opacity] duration-fast ease-out active:scale-[.98]',
-        'disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-not-allowed aria-disabled:opacity-45',
-        FOCUS,
-        VARIANT[variant],
-        size === 'sm' && 'min-h-tap px-4 text-sm',
-        pill && 'min-h-[calc(var(--tap-big)+var(--space-1))] rounded-full text-lg font-extrabold',
+        buttonVariants({ variant, size: resolved, block }),
         loading && 'cursor-progress',
         className,
       )}
@@ -58,8 +100,9 @@ export function Button({
         children
       ) : (
         <>
+          {loading && busyStyle === 'spinner' ? <Spinner /> : null}
           {children}
-          {loading ? <Dots /> : null}
+          {loading && busyStyle === 'dots' ? <Dots /> : null}
         </>
       )}
     </Comp>
@@ -75,3 +118,5 @@ function Dots() {
     </span>
   );
 }
+
+export { buttonVariants };

@@ -1,0 +1,44 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowLeftRight } from 'lucide-react';
+import { ChevronRight } from '@/components/icons';
+import { TabRootPage } from '@/components/shell/tab-root-page';
+import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { SignOutButton } from '@/modules/settings/sign-out-button';
+import { requireUser } from '@/server/auth/session';
+import { getSplitEditor } from '@/server/data/split';
+
+export const metadata: Metadata = { title: 'Settings · Trackr' };
+
+export default async function SettingsPage() {
+  const user = await requireUser('/settings');
+  const { days } = await getSplitEditor(user.id);
+  return (
+    <TabRootPage title="Settings">
+      <div className="lg:max-w-[680px]">
+        <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Your plan</p>
+        <ItemGroup>
+          <div role="listitem">
+            <Item asChild>
+              <Link href="/settings/split">
+                <ItemMedia variant="icon">
+                  <ArrowLeftRight aria-hidden="true" size={20} />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle>Split</ItemTitle>
+                </ItemContent>
+                <span className="text-sm font-semibold text-muted">
+                  {days.length} {days.length === 1 ? 'day' : 'days'}
+                </span>
+                <ChevronRight aria-hidden="true" className="text-muted" />
+              </Link>
+            </Item>
+          </div>
+        </ItemGroup>
+        <div className="mt-6">
+          <SignOutButton />
+        </div>
+      </div>
+    </TabRootPage>
+  );
+}

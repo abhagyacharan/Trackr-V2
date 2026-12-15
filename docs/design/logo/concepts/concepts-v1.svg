@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1786" viewBox="0 0 1600 1786"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="1786" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" fill-rule="evenodd" d="M128 14 A114 114 0 1 1 128 242 A114 114 0 1 1 128 14 Z M80 84 H176 V116 H144 V176 H112 V116 H80 Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" x="90" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+<defs><style>@font-face{font-family:BS;src:url("../../directions/fonts/bigshoulders.woff2")}</style></defs>
+<g><path fill="#000" fill-rule="evenodd" d="M128 14 A114 114 0 1 1 128 242 A114 114 0 1 1 128 14 Z M80 84 H176 V116 H144 V176 H112 V116 H80 Z"/></g>
+<text x="300" y="206" font-family="BS" font-weight="800" font-size="210" letter-spacing="4">TRACKR</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" fill-rule="evenodd" d="M128 14 A114 114 0 1 1 128 242 A114 114 0 1 1 128 14 Z M80 84 H176 V116 H144 V176 H112 V116 H80 Z"/>
+</svg>
+</g><text x="122" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" fill-rule="evenodd" d="M128 14 A114 114 0 1 1 128 242 A114 114 0 1 1 128 14 Z M80 84 H176 V116 H144 V176 H112 V116 H80 Z"/>
+</svg>
+</g><text x="196" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" fill-rule="evenodd" d="M128 14 A114 114 0 1 1 128 242 A114 114 0 1 1 128 14 Z M80 84 H176 V116 H144 V176 H112 V116 H80 Z"/>
+</svg>
+</g><text x="246" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · A · Plate T</text><text x="90.0" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">The plate you already have, with a T for a</text><text x="90.0" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">hole</text><rect x="562.667" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+<rect x="18" y="119" width="220" height="18" rx="9" fill="#000"/>
+<rect x="62" y="86" width="34" height="84" rx="9" fill="#000"/>
+<rect x="110" y="59" width="34" height="138" rx="9" fill="#000"/>
+<rect x="158" y="30" width="34" height="196" rx="9" fill="#000"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" x="592.667" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+<defs><style>@font-face{font-family:BS;src:url("../../directions/fonts/bigshoulders.woff2")}</style></defs>
+<g><rect x="18" y="119" width="220" height="18" rx="9" fill="#000"/>
+<rect x="62" y="86" width="34" height="84" rx="9" fill="#000"/>
+<rect x="110" y="59" width="34" height="138" rx="9" fill="#000"/>
+<rect x="158" y="30" width="34" height="196" rx="9" fill="#000"/></g>
+<text x="300" y="206" font-family="BS" font-weight="800" font-size="210" letter-spacing="4">TRACKR</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+<rect x="18" y="119" width="220" height="18" rx="9" fill="#000"/>
+<rect x="62" y="86" width="34" height="84" rx="9" fill="#000"/>
+<rect x="110" y="59" width="34" height="138" rx="9" fill="#000"/>
+<rect x="158" y="30" width="34" height="196" rx="9" fill="#000"/>
+</svg>
+</g><text x="624.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+<rect x="18" y="119" width="220" height="18" rx="9" fill="#000"/>
+<rect x="62" y="86" width="34" height="84" rx="9" fill="#000"/>
+<rect x="110" y="59" width="34" height="138" rx="9" fill="#000"/>
+<rect x="158" y="30" width="34" height="196" rx="9" fill="#000"/>
+</svg>
+</g><text x="698.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+<rect x="18" y="119" width="220" height="18" rx="9" fill="#000"/>
+<rect x="62" y="86" width="34" height="84" rx="9" fill="#000"/>
+<rect x="110" y="59" width="34" height="138" rx="9" fill="#000"/>
+<rect x="158" y="30" width="34" height="196" rx="9" fill="#000"/>
+</svg>
+</g><text x="748.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · B · Loaded</text><text x="592.6666666666667" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A loaded sleeve whose plates rise like a</text><text x="592.6666666666667" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">chart</text><rect x="1065.33" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M135 98.83 L135 14.22 A114 114 0 0 1 241.78 121 L157.17 121 A30 30 0 0 0 135 98.83 Z M135 157.17 L135 241.78 A114 114 0 0 0 241.78 135 L157.17 135 A30 30 0 0 1 135 157.17 Z M121 157.17 L121 241.78 A114 114 0 0 1 14.22 135 L98.83 135 A30 30 0 0 0 121 157.17 Z"/>
+<path fill="#000" fill-rule="evenodd" d="M121 98.83 L121 14.22 A114 114 0 0 0 14.22 121 L98.83 121 A30 30 0 0 1 121 98.83 Z M110 91.16 L110 26.59 A103 103 0 0 0 26.59 110 L91.16 110 A41 41 0 0 1 110 91.16 Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" x="1095.33" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+<defs><style>@font-face{font-family:BS;src:url("../../directions/fonts/bigshoulders.woff2")}</style></defs>
+<g><path fill="#000" d="M135 98.83 L135 14.22 A114 114 0 0 1 241.78 121 L157.17 121 A30 30 0 0 0 135 98.83 Z M135 157.17 L135 241.78 A114 114 0 0 0 241.78 135 L157.17 135 A30 30 0 0 1 135 157.17 Z M121 157.17 L121 241.78 A114 114 0 0 1 14.22 135 L98.83 135 A30 30 0 0 0 121 157.17 Z"/>
+<path fill="#000" fill-rule="evenodd" d="M121 98.83 L121 14.22 A114 114 0 0 0 14.22 121 L98.83 121 A30 30 0 0 1 121 98.83 Z M110 91.16 L110 26.59 A103 103 0 0 0 26.59 110 L91.16 110 A41 41 0 0 1 110 91.16 Z"/></g>
+<text x="300" y="206" font-family="BS" font-weight="800" font-size="210" letter-spacing="4">TRACKR</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M135 98.83 L135 14.22 A114 114 0 0 1 241.78 121 L157.17 121 A30 30 0 0 0 135 98.83 Z M135 157.17 L135 241.78 A114 114 0 0 0 241.78 135 L157.17 135 A30 30 0 0 1 135 157.17 Z M121 157.17 L121 241.78 A114 114 0 0 1 14.22 135 L98.83 135 A30 30 0 0 0 121 157.17 Z"/>
+<path fill="#000" fill-rule="evenodd" d="M121 98.83 L121 14.22 A114 114 0 0 0 14.22 121 L98.83 121 A30 30 0 0 1 121 98.83 Z M110 91.16 L110 26.59 A103 103 0 0 0 26.59 110 L91.16 110 A41 41 0 0 1 110 91.16 Z"/>
+</svg>
+</g><text x="1127.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M135 98.83 L135 14.22 A114 114 0 0 1 241.78 121 L157.17 121 A30 30 0 0 0 135 98.83 Z M135 157.17 L135 241.78 A114 114 0 0 0 241.78 135 L157.17 135 A30 30 0 0 1 135 157.17 Z M121 157.17 L121 241.78 A114 114 0 0 1 14.22 135 L98.83 135 A30 30 0 0 0 121 157.17 Z"/>
+<path fill="#000" fill-rule="evenodd" d="M121 98.83 L121 14.22 A114 114 0 0 0 14.22 121 L98.83 121 A30 30 0 0 1 121 98.83 Z M110 91.16 L110 26.59 A103 103 0 0 0 26.59 110 L91.16 110 A41 41 0 0 1 110 91.16 Z"/>
+</svg>
+</g><text x="1201.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M135 98.83 L135 14.22 A114 114 0 0 1 241.78 121 L157.17 121 A30 30 0 0 0 135 98.83 Z M135 157.17 L135 241.78 A114 114 0 0 0 241.78 135 L157.17 135 A30 30 0 0 1 135 157.17 Z M121 157.17 L121 241.78 A114 114 0 0 1 14.22 135 L98.83 135 A30 30 0 0 0 121 157.17 Z"/>
+<path fill="#000" fill-rule="evenodd" d="M121 98.83 L121 14.22 A114 114 0 0 0 14.22 121 L98.83 121 A30 30 0 0 1 121 98.83 Z M110 91.16 L110 26.59 A103 103 0 0 0 26.59 110 L91.16 110 A41 41 0 0 1 110 91.16 Z"/>
+</svg>
+</g><text x="1251.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · C · This week</text><text x="1095.3333333333335" y="808" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="1095.3333333333335" y="842" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A plate in four quarters: three earned, one</text><text x="1095.3333333333335" y="868" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">to go</text><rect x="60" y="952" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="992" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M50 52 L76 52 L76 138.62 L50 153.63 Z M50 204.44 L76 189.43 L76 204 L50 204 Z M92 52 L118 52 L118 114.37 L92 129.38 Z M92 180.19 L118 165.18 L118 204 L92 204 Z M134 52 L160 52 L160 90.12 L134 105.13 Z M134 155.94 L160 140.93 L160 204 L134 204 Z M176 52 L202 52 L202 65.87 L176 80.88 Z M176 131.69 L202 116.68 L202 204 L176 204 Z"/>
+<line x1="31.01" y1="190" x2="224.99" y2="78" stroke="#000" stroke-width="26" stroke-linecap="round"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" x="90" y="1316" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+<defs><style>@font-face{font-family:BS;src:url("../../directions/fonts/bigshoulders.woff2")}</style></defs>
+<g><path fill="#000" d="M50 52 L76 52 L76 138.62 L50 153.63 Z M50 204.44 L76 189.43 L76 204 L50 204 Z M92 52 L118 52 L118 114.37 L92 129.38 Z M92 180.19 L118 165.18 L118 204 L92 204 Z M134 52 L160 52 L160 90.12 L134 105.13 Z M134 155.94 L160 140.93 L160 204 L134 204 Z M176 52 L202 52 L202 65.87 L176 80.88 Z M176 131.69 L202 116.68 L202 204 L176 204 Z"/>
+<line x1="31.01" y1="190" x2="224.99" y2="78" stroke="#000" stroke-width="26" stroke-linecap="round"/></g>
+<text x="300" y="206" font-family="BS" font-weight="800" font-size="210" letter-spacing="4">TRACKR</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="1462" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M50 52 L76 52 L76 138.62 L50 153.63 Z M50 204.44 L76 189.43 L76 204 L50 204 Z M92 52 L118 52 L118 114.37 L92 129.38 Z M92 180.19 L118 165.18 L118 204 L92 204 Z M134 52 L160 52 L160 90.12 L134 105.13 Z M134 155.94 L160 140.93 L160 204 L134 204 Z M176 52 L202 52 L202 65.87 L176 80.88 Z M176 131.69 L202 116.68 L202 204 L176 204 Z"/>
+<line x1="31.01" y1="190" x2="224.99" y2="78" stroke="#000" stroke-width="26" stroke-linecap="round"/>
+</svg>
+</g><text x="122" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="1494" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M50 52 L76 52 L76 138.62 L50 153.63 Z M50 204.44 L76 189.43 L76 204 L50 204 Z M92 52 L118 52 L118 114.37 L92 129.38 Z M92 180.19 L118 165.18 L118 204 L92 204 Z M134 52 L160 52 L160 90.12 L134 105.13 Z M134 155.94 L160 140.93 L160 204 L134 204 Z M176 52 L202 52 L202 65.87 L176 80.88 Z M176 131.69 L202 116.68 L202 204 L176 204 Z"/>
+<line x1="31.01" y1="190" x2="224.99" y2="78" stroke="#000" stroke-width="26" stroke-linecap="round"/>
+</svg>
+</g><text x="196" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="1510" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+<path fill="#000" d="M50 52 L76 52 L76 138.62 L50 153.63 Z M50 204.44 L76 189.43 L76 204 L50 204 Z M92 52 L118 52 L118 114.37 L92 129.38 Z M92 180.19 L118 165.18 L118 204 L92 204 Z M134 52 L160 52 L160 90.12 L134 105.13 Z M134 155.94 L160 140.93 L160 204 L134 204 Z M176 52 L202 52 L202 65.87 L176 80.88 Z M176 131.69 L202 116.68 L202 204 L176 204 Z"/>
+<line x1="31.01" y1="190" x2="224.99" y2="78" stroke="#000" stroke-width="26" stroke-linecap="round"/>
+</svg>
+</g><text x="246" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="1582" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">D · D · Beat mark</text><text x="90.0" y="1616" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Four tally strokes, the fifth crosses them</text><text x="90.0" y="1642" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">going up</text></svg>

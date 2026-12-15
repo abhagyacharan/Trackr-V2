@@ -55,3 +55,33 @@ export async function latestEmail(page: Page, to: string) {
   if (!body.ok || body.data.length === 0) throw new Error('no email in the outbox');
   return body.data[0];
 }
+
+/**
+ * Goes through onboarding 0h to 0k from /onboarding/about the way a person does: picks answers,
+ * takes the suggested split (the first card on 0j), then Start training. Ends on /today.
+ * The page must be signed in and not yet onboarded.
+ */
+export async function completeOnboarding(page: Page, opts: { split?: RegExp } = {}) {
+  await page.goto('/onboarding/about');
+  await page.getByRole('radio', { name: /Coming back/ }).click();
+  await page.getByRole('radio', { name: /Get stronger/ }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.waitForURL(/\/onboarding\/week$/);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.waitForURL(/\/onboarding\/split$/);
+  // The suggested split, or the one named (e.g. /Push \/ Pull \/ Legs/).
+  await page.getByRole('button', { name: opts.split ?? /Suggested for/ }).click();
+  await page.waitForURL(/\/onboarding\/edit$/);
+  await page.getByRole('button', { name: 'Start training' }).click();
+  await page.waitForURL(/\/today$/);
+}
+
+/**
+ * Sign up through the API (as `signUpViaApi`), then finish onboarding through the screens, so the
+ * test starts on a normal account: signed in, onboarded, split in place. No database shortcut.
+ */
+export async function signUpOnboarded(page: Page, baseURL: string, opts: { split?: RegExp } = {}) {
+  const creds = await signUpViaApi(page, baseURL);
+  await completeOnboarding(page, opts);
+  return creds;
+}

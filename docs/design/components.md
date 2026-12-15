@@ -14,13 +14,13 @@
 
 | Package | Why | Notes |
 | --- | --- | --- |
-| shadcn/ui (CLI, `components.json`) | the base kit: accessible Radix primitives, code we own | Tailwind 4 setup; New York style; tokens mapped in `globals.css` |
+| shadcn/ui (CLI, `components.json`) | the base kit: accessible Radix primitives, code we own | Tailwind 4 setup; style `radix-vega` (shadcn 4's name for the classic New York look); its colour names mapped onto our tokens in `globals.css` (not `muted`, `accent`, `background`: ours mean other things); `utils` alias points at `@/lib/cn` |
 | `motion` | shared-layout and spring animation (tab pill, PR chip, sheet content) | respects reduced motion (`MotionConfig reducedMotion="user"`) |
-| `@base-ui-components/react` | Drawer (sheets) and NumberField (weight and reps) | decided in system design; check the Drawer API at install, fall back to shadcn Drawer (Vaul) if it is not stable |
+| `@base-ui/react` (renamed from `@base-ui-components/react`) | Drawer (sheets) and NumberField (weight and reps) | 1.9.0: Drawer is stable (swipe to dismiss, snap points), so no Vaul fallback (checked 2026-12-14). `src/components/ui/sheet.tsx` wraps it; `responsive-sheet.tsx` picks sheet, dialog or popover by width |
 | `sonner` | toasts with Undo | via shadcn's `sonner` wrapper |
 | `@number-flow/react` | animated numbers (set values, totals, streak) | |
 | `cmdk` | the exercise search list in 1d | via shadcn `command` |
-| `@dnd-kit/*` | reordering split days (0k, 4b) | via Dice UI `sortable` (shadcn registry) |
+| `@dnd-kit/*` | reordering split days (0k, 4b) | via Dice UI `sortable`, registry URL `https://diceui.com/r/styles/radix-vega/sortable.json` (the old `/r/sortable` is gone); brings `@base-ui/utils` |
 | `lucide-react` | icons | already installed; muscle icons stay our own SVG |
 
 ## Components by area
@@ -62,6 +62,7 @@
 | Card / well | 0i, 1a | ours (two classes, tokens) | too small to need a library |
 | Badge, tag, PR tag | 0j, 1b | shadcn `badge` | PR chip pops with Motion (1 → 1.06 → 1, 120 ms) |
 | Step list (install hint) | 1f | ours | an ordered list with icons |
+| Set chip (tap to edit, swipe to delete) | 1b | ours on Motion `drag` (`src/modules/lifts/components/set-chip.tsx`) | no library has a swipeable chip; the PR tag and pop follow the PR tag row; a Delete button does the same as the swipe |
 | Banner, error card, offline note | auth, 1a | shadcn `alert` | replaces our M0 versions |
 
 ### Overlays and feedback

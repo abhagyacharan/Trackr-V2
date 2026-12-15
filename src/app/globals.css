@@ -41,6 +41,25 @@
   --color-bad: var(--bad);
   --color-focus: var(--focus);
 
+  /* shadcn/ui's colour names, mapped onto ours so library code comes out in Trackr's colours.
+     Not mapped on purpose: shadcn's background-muted and accent (our muted is text, our accent
+     is plate yellow); restyled components use well instead. */
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--well);
+  --color-secondary-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --color-border: var(--hairline);
+  --color-input: var(--hairline);
+  --color-ring: var(--focus);
+
   /* next/font/local exposes --font-bigshoulders and --font-sofiasans on <html> */
   --font-display: var(--font-bigshoulders), 'Big Shoulders Display', system-ui, sans-serif;
   --font-body: var(--font-sofiasans), 'Sofia Sans', system-ui, sans-serif;
@@ -96,6 +115,64 @@
   --ease-in-out: var(--ease-in-out);
 }
 
+/* Radix and Base UI state attributes, as shadcn/ui's own tailwind.css defines them */
+@custom-variant data-open {
+  &:where([data-state='open']),
+  &:where([data-open]:not([data-open='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-closed {
+  &:where([data-state='closed']),
+  &:where([data-closed]:not([data-closed='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-checked {
+  &:where([data-state='checked']),
+  &:where([data-checked]:not([data-checked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-state='unchecked']),
+  &:where([data-unchecked]:not([data-unchecked='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-on {
+  &:where([data-state='on']) {
+    @slot;
+  }
+}
+@custom-variant data-selected {
+  &:where([data-selected='true']) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled='true']),
+  &:where([data-disabled]:not([data-disabled='false'])) {
+    @slot;
+  }
+}
+@custom-variant data-horizontal {
+  &:where([data-orientation='horizontal']) {
+    @slot;
+  }
+}
+@custom-variant data-vertical {
+  &:where([data-orientation='vertical']) {
+    @slot;
+  }
+}
+/* the light theme, for the few places a tone steps the other way (island, panel) */
+@custom-variant light {
+  &:where([data-theme='light'], [data-theme='light'] *) {
+    @slot;
+  }
+}
+
 /* duration-fast | duration-base | duration-slow (Tailwind has no theme namespace for these) */
 @utility duration-fast {
   transition-duration: var(--duration-fast);
@@ -112,11 +189,13 @@
     background: var(--background);
     color: var(--ink);
     font-family: var(--font-body), 'Sofia Sans', system-ui, sans-serif;
-    font-size: var(--text-base);
-    line-height: var(--leading-base);
     -webkit-text-size-adjust: 100%;
   }
+  /* The root keeps the browser's 16 px: every size token is in rem and assumes it. Body text is
+     17 px on body, as in the prototypes (_base.css). */
   body {
+    font-size: var(--text-base);
+    line-height: var(--leading-base);
     min-height: 100dvh;
     background: var(--background);
     color: var(--ink);
@@ -125,6 +204,43 @@
     outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
+}
+
+/* Enter and exit of overlays (dialog, popover, scrim). Radix waits for animationend before it
+   unmounts, so exits play; reduced motion makes them instant (tokens.css and the rule below). */
+@keyframes trackr-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes trackr-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes trackr-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes trackr-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@utility animate-fade-in {
+  animation: trackr-fade-in var(--duration-base) var(--ease-out);
+}
+@utility animate-fade-out {
+  animation: trackr-fade-out var(--duration-fast) var(--ease-out) forwards;
+}
+@utility animate-pop-in {
+  animation: trackr-pop-in var(--duration-base) var(--ease-out);
+}
+@utility animate-pop-out {
+  animation: trackr-pop-out var(--duration-fast) var(--ease-out) forwards;
 }
 
 /* tokens.css zeroes the duration tokens; this also stops anything not using them */

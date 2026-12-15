@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M0 walking skeleton: merged (PR #1, spec `docs/specs/m0-walking-skeleton.md`) and deployed 2026-12-14 (runbook B1–B8 done). Backup and practice restore done 2026-12-14. Health API spike answered 2026-12-14 (decisions; freshness waits for M3). iPhone install + Google sign-in checked 2026-12-14 (C1). Left for M0: confirm the first nightly backup (02:30 UTC) and memory limits (B10); see `docs/runbook.md`.
+- **Milestone:** M1 core loop: built on `feat/m1-core-loop` (spec `docs/specs/m1-core-loop.md`), reviewed and fixed 2026-12-15; next: PR, CI, then checked on the phone at the gym. M0 merged and live 2026-12-14 (PR #1); left for M0: confirm the first nightly backup (02:30 UTC) and memory limits (B10), see `docs/runbook.md`.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
@@ -65,6 +65,7 @@ Works at phone width and desktop, in each theme; empty, loading and error states
 ```
 pnpm dev
 pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:tokens && pnpm test   # before every commit
+                                   # check:tokens also fails on spacing classes the token scale does not define
 pnpm test:e2e                      # builds and starts on E2E_PORT (default 3100); needs pnpm db:up
 pnpm db:up | db:generate | db:migrate | db:seed   # dev Postgres on 127.0.0.1:5434
 pnpm format

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { latestEmail, newCredentials, prepareContext } from './helpers';
+import { completeOnboarding, latestEmail, newCredentials, prepareContext } from './helpers';
 
 /**
  * The M0 exit path through every package, only through the UI:
- * 0a → 0b sign up → 1a (No split, verify banner) → verify link → 0g → 1a without the banner
+ * 0a → 0b sign up → 0h to 0k onboarding → 1a (verify banner) → verify link → 0g → 1a without the banner
  * → Settings → Sign out → 0a → 0d sign in → 1a.
  */
 test('M0: sign up, verify, sign out and sign in again, all from the screens', async ({
@@ -20,8 +20,8 @@ test('M0: sign up, verify, sign out and sign in again, all from the screens', as
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding\/about$/);
+  await completeOnboarding(page);
   await expect(page.getByText('Confirm your email')).toBeVisible();
 
   const mail = await latestEmail(page, email);
@@ -47,5 +47,10 @@ test('M0: sign up, verify, sign out and sign in again, all from the screens', as
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText('Set up your split')).toBeVisible();
+  await expect(
+    page
+      .getByText(/^Day 1 of \d+$/)
+      .locator('visible=true')
+      .first(),
+  ).toBeVisible();
 });

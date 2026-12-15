@@ -1,0 +1,176 @@
+// The offline store: one IndexedDB database per signed-in user (spec m1-core-loop §3).
+// - bootstrap: the last /api/today answer per date
+// - queue: mutations waiting for POST /api/sync, in order (seq), with their attempt count
+// - failed: set.upserts the server rejected, for the "sync failed" mark and Retry
+// Writes are per record (never "clear and rewrite"), so two tabs of the same user cannot
+// erase each other's queued mutations.
+import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { BootstrapRecord, FailedItem, QueueItem } from './types';
+
+export const DB_PREFIX = 'trackr-offline-';
+const VERSION = 1;
+
+/** The database name for a user. */
+export const dbName = (userId: string) => `${DB_PREFIX}${userId}`;
+
+interface OfflineDB extends DBSchema {
+  bootstrap: { key: string; value: BootstrapRecord };
+  queue: { key: string; value: QueueItem };
+  failed: { key: string; value: FailedItem };
+}
+
+export type OfflineStore = {
+  load(): Promise<{ queue: QueueItem[]; failed: FailedItem[]; bootstraps: BootstrapRecord[] }>;
+  putQueue(items: readonly QueueItem[]): Promise<void>;
+  /** Rewrites queued items that are still stored; ones another tab removed stay removed. */
+  updateQueue(items: readonly QueueItem[]): Promise<void>;
+  deleteQueue(mids: readonly string[]): Promise<void>;
+  putFailed(items: readonly FailedItem[]): Promise<void>;
+  deleteFailed(mids: readonly string[]): Promise<void>;
+  putBootstrap(record: BootstrapRecord): Promise<void>;
+  close(): void;
+};
+
+/** Opens (and creates on first use) the user's offline database. */
+export async function openStore(userId: string): Promise<OfflineStore> {
+  const db: IDBPDatabase<OfflineDB> = await openDB<OfflineDB>(dbName(userId), VERSION, {
+    upgrade(d) {
+      d.createObjectStore('bootstrap', { keyPath: 'date' });
+      d.createObjectStore('queue', { keyPath: 'mid' });
+      d.createObjectStore('failed', { keyPath: 'mid' });
+    },
+    // Another tab wants to delete or upgrade the database (sign-out): let it.
+    blocking() {
+      db.close();
+    },
+  });
+  rememberDb(dbName(userId));
+
+  return {
+    async load() {
+      const tx = db.transaction(['queue', 'failed', 'bootstrap'], 'readonly');
+      const [queue, failed, bootstraps] = await Promise.all([
+        tx.objectStore('queue').getAll(),
+        tx.objectStore('failed').getAll(),
+        tx.objectStore('bootstrap').getAll(),
+      ]);
+      await tx.done;
+      queue.sort((a, b) => a.seq - b.seq);
+      return { queue, failed, bootstraps };
+    },
+    async putQueue(items) {
+      if (items.length === 0) return;
+      const tx = db.transaction('queue', 'readwrite');
+      await Promise.all([...items.map((i) => tx.store.put(i)), tx.done]);
+    },
+    async updateQueue(items) {
+      if (items.length === 0) return;
+      const tx = db.transaction('queue', 'readwrite');
+      await Promise.all([
+        ...items.map(async (i) => {
+          if ((await tx.store.getKey(i.mid)) !== undefined) await tx.store.put(i);
+        }),
+        tx.done,
+      ]);
+    },
+    async deleteQueue(mids) {
+      if (mids.length === 0) return;
+      const tx = db.transaction('queue', 'readwrite');
+      await Promise.all([...mids.map((m) => tx.store.delete(m)), tx.done]);
+    },
+    async putFailed(items) {
+      if (items.length === 0) return;
+      const tx = db.transaction('failed', 'readwrite');
+      await Promise.all([...items.map((i) => tx.store.put(i)), tx.done]);
+    },
+    async deleteFailed(mids) {
+      if (mids.length === 0) return;
+      const tx = db.transaction('failed', 'readwrite');
+      await Promise.all([...mids.map((m) => tx.store.delete(m)), tx.done]);
+    },
+    async putBootstrap(record) {
+      await db.put('bootstrap', record);
+    },
+    close() {
+      db.close();
+    },
+  };
+}
+
+// Names of the databases this browser has opened, for clearing every user's data when
+// indexedDB.databases() is missing (older Safari).
+const KNOWN_KEY = 'trackr-offline-dbs';
+
+/** The page's localStorage; undefined outside a browser (Node warns on touching its own). */
+const storage = (): Storage | undefined =>
+  typeof window === 'undefined' ? undefined : window.localStorage;
+
+function knownDbs(): string[] {
+  try {
+    const raw = storage()?.getItem(KNOWN_KEY);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberDb(name: string) {
+  try {
+    const list = knownDbs();
+    if (!list.includes(name)) storage()?.setItem(KNOWN_KEY, JSON.stringify([...list, name]));
+  } catch {
+    // private mode or no storage: databases() still finds them where it exists
+  }
+}
+
+/** Deletes the user's offline database, or every user's when `userId` is not given. */
+export async function deleteStores(userId?: string): Promise<void> {
+  let names: string[];
+  if (userId) {
+    names = [dbName(userId)];
+  } else {
+    const found = new Set(knownDbs());
+    try {
+      for (const d of (await indexedDB.databases?.()) ?? []) {
+        if (d.name?.startsWith(DB_PREFIX)) found.add(d.name);
+      }
+    } catch {
+      // databases() not supported: the remembered names are all we have
+    }
+    names = [...found];
+  }
+  await Promise.all(names.map((n) => deleteDB(n)));
+  try {
+    const keep = knownDbs().filter((n) => !names.includes(n));
+    if (keep.length) storage()?.setItem(KNOWN_KEY, JSON.stringify(keep));
+    else storage()?.removeItem(KNOWN_KEY);
+  } catch {
+    // nothing to tidy
+  }
+}
+
+/**
+ * The offline databases of users other than `userId`, from indexedDB.databases(); null when
+ * this browser cannot list databases (then nothing is cleared).
+ */
+export async function otherUserStores(userId: string): Promise<string[] | null> {
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return null;
+  const mine = dbName(userId);
+  const all = await indexedDB.databases();
+  return all
+    .map((d) => d.name)
+    .filter((n): n is string => !!n && n.startsWith(DB_PREFIX) && n !== mine);
+}
+
+/** Deletes these offline databases by name. */
+export async function deleteStoresByName(names: readonly string[]): Promise<void> {
+  await Promise.all(names.map((n) => deleteDB(n)));
+  try {
+    const keep = knownDbs().filter((n) => !names.includes(n));
+    if (keep.length) storage()?.setItem(KNOWN_KEY, JSON.stringify(keep));
+    else storage()?.removeItem(KNOWN_KEY);
+  } catch {
+    // nothing to tidy
+  }
+}

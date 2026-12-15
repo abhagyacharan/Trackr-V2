@@ -1,0 +1,182 @@
+import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { isAcceptedDate } from '@/modules/today/dates';
+import { nextUp } from '@/modules/today/next-up';
+import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
+import { db } from '../db';
+import { exercise, liftSet, splitDayExercise, user, workoutDay } from '../db/schema';
+import { getProfile } from './profile';
+import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
+
+export class InvalidDateError extends Error {
+  constructor() {
+    super('Date out of range');
+    this.name = 'InvalidDateError';
+  }
+}
+
+/**
+ * Everything 1a Today needs for `date` (architecture.md "GET /api/today"), for the signed-in
+ * user only. Throws InvalidDateError unless `date` is a real date from 2000-01-01 to today + 1
+ * in the profile's time zone.
+ */
+export async function getTodayBootstrap(
+  userId: string,
+  date: string,
+  now: Date = new Date(),
+): Promise<TodayBootstrap> {
+  const profile = await getProfile(userId);
+  if (!isAcceptedDate(date, profile.timeZone, now)) throw new InvalidDateError();
+
+  const lastDates = db
+    .select({
+      exerciseId: liftSet.exerciseId,
+      lastDate: sql<string>`max(${liftSet.date})`.as('last_date'),
+    })
+    .from(liftSet)
+    .where(and(eq(liftSet.userId, userId), lt(liftSet.date, date)))
+    .groupBy(liftSet.exerciseId)
+    .as('ld');
+
+  const [
+    [account],
+    days,
+    dayExercises,
+    [chosen],
+    todayRows,
+    last,
+    lastTrained,
+    bestRows,
+    e1rmRows,
+    lastSessionRows,
+  ] = await Promise.all([
+    db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
+    splitDaysOf(db, userId),
+    db
+      .select({ splitDayId: splitDayExercise.splitDayId, exerciseId: splitDayExercise.exerciseId })
+      .from(splitDayExercise)
+      .where(eq(splitDayExercise.userId, userId))
+      .orderBy(asc(splitDayExercise.position), asc(splitDayExercise.exerciseId)),
+    db
+      .select({ splitDayId: workoutDay.splitDayId })
+      .from(workoutDay)
+      .where(and(eq(workoutDay.userId, userId), eq(workoutDay.date, date))),
+    db
+      .select(setColumns)
+      .from(liftSet)
+      .where(and(eq(liftSet.userId, userId), eq(liftSet.date, date)))
+      .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
+    lastTrainingBefore(db, userId, date),
+    lastTrainedByDay(db, userId, date),
+    db
+      .select({
+        exerciseId: liftSet.exerciseId,
+        reps: liftSet.reps,
+        best: sql<number>`max(${liftSet.weightG})`.mapWith(Number),
+      })
+      .from(liftSet)
+      .where(and(eq(liftSet.userId, userId), sql`${liftSet.date} <= ${date}`))
+      .groupBy(liftSet.exerciseId, liftSet.reps),
+    db
+      .select({
+        exerciseId: liftSet.exerciseId,
+        best: sql<number | null>`max(${liftSet.e1rmG})`,
+      })
+      .from(liftSet)
+      .where(and(eq(liftSet.userId, userId), sql`${liftSet.date} <= ${date}`))
+      .groupBy(liftSet.exerciseId),
+    db
+      .select(setColumns)
+      .from(liftSet)
+      .innerJoin(
+        lastDates,
+        and(eq(liftSet.exerciseId, lastDates.exerciseId), eq(liftSet.date, lastDates.lastDate)),
+      )
+      .where(eq(liftSet.userId, userId))
+      .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
+  ]);
+
+  const todaySets = todayRows.map(toSetDto);
+  const loggedToday = [...new Set(todaySets.map((s) => s.exerciseId))];
+
+  // Active exercises, plus archived ones that have sets on this date.
+  const exerciseRows = await db
+    .select({
+      id: exercise.id,
+      name: exercise.name,
+      kind: exercise.kind,
+      perDumbbell: exercise.perDumbbell,
+      muscle: exercise.muscle,
+      catalogKey: exercise.catalogKey,
+      archivedAt: exercise.archivedAt,
+    })
+    .from(exercise)
+    .where(
+      and(
+        eq(exercise.userId, userId),
+        loggedToday.length
+          ? or(isNull(exercise.archivedAt), inArray(exercise.id, loggedToday))
+          : isNull(exercise.archivedAt),
+      ),
+    )
+    .orderBy(asc(exercise.nameKey));
+
+  const bestByReps = new Map<string, Record<number, number>>();
+  for (const r of bestRows) {
+    const m = bestByReps.get(r.exerciseId) ?? {};
+    m[r.reps] = r.best;
+    bestByReps.set(r.exerciseId, m);
+  }
+  const bestE1rm = new Map(
+    e1rmRows.map((r) => [r.exerciseId, r.best == null ? null : Number(r.best)]),
+  );
+  const lastSession = new Map<string, { date: string; sets: ReturnType<typeof toSetDto>[] }>();
+  for (const r of lastSessionRows) {
+    const s = toSetDto(r);
+    const entry = lastSession.get(s.exerciseId) ?? { date: s.date, sets: [] };
+    entry.sets.push(s);
+    lastSession.set(s.exerciseId, entry);
+  }
+
+  const exercises: ExerciseDto[] = exerciseRows.map((e) => ({
+    id: e.id,
+    name: e.name,
+    kind: e.kind,
+    perDumbbell: e.perDumbbell,
+    muscle: e.muscle,
+    catalogKey: e.catalogKey,
+    lastSession: lastSession.get(e.id) ?? null,
+    bestByReps: bestByReps.get(e.id) ?? {},
+    bestE1rmG: bestE1rm.get(e.id) ?? null,
+    archived: e.archivedAt != null,
+  }));
+
+  const exercisesByDay = new Map<string, string[]>();
+  for (const r of dayExercises) {
+    const list = exercisesByDay.get(r.splitDayId) ?? [];
+    list.push(r.exerciseId);
+    exercisesByDay.set(r.splitDayId, list);
+  }
+
+  const chosenDayId = chosen?.splitDayId ?? null;
+  const trainedToday = todaySets.length > 0;
+  const up = nextUp({ date, days, chosenDayId, trainedToday, last });
+
+  return {
+    date,
+    profile: { units: profile.units, timeZone: profile.timeZone },
+    splitDays: days.map((d) => ({
+      id: d.id,
+      name: d.name,
+      isRest: d.isRest,
+      position: d.position,
+      exerciseIds: exercisesByDay.get(d.id) ?? [],
+      lastTrained: lastTrained.get(d.id) ?? null,
+    })),
+    chosenDayId,
+    nextUp: up ?? { dayId: null, isRest: false, trainAnyway: null },
+    trainedToday,
+    exercises,
+    todaySets,
+    banners: { verifyEmail: account ? !account.emailVerified : false },
+  };
+}

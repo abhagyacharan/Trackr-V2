@@ -1,5 +1,5 @@
 import { CloudOff, TriangleAlert } from '@/components/icons';
-import { cn } from '@/lib/cn';
+import { Alert, AlertContent, AlertDescription, AlertTitle } from './alert';
 
 export type OfflineNoteProps = {
   /** `note`: the "Needs a connection" note above a form. `bar`: the thin "Offline" bar at the top of a screen. */
@@ -12,6 +12,7 @@ export type OfflineNoteProps = {
   className?: string;
 };
 
+/** Offline states, both shadcn `alert`: a note above a form, or the bar at the top of a screen. */
 export function OfflineNote({
   variant = 'note',
   title = 'Needs a connection',
@@ -21,36 +22,26 @@ export function OfflineNote({
 }: OfflineNoteProps) {
   if (variant === 'bar') {
     return (
-      <div
-        role="status"
-        className={cn(
-          'min-h-9 flex items-center gap-2 bg-well px-4 text-sm font-bold text-ink',
-          className,
-        )}
-      >
-        <CloudOff size={18} className="text-warning" />
-        Offline
-        <span className="font-semibold text-muted">
-          {pending
-            ? `· ${pending} ${pending === 1 ? 'set' : 'sets'} waiting to sync`
-            : '· showing saved data'}
+      <Alert role="status" variant="bar" tone="warning" className={className}>
+        <CloudOff size={18} />
+        <span>
+          Offline{' '}
+          <span className="font-semibold text-muted">
+            {pending
+              ? `· ${pending} ${pending === 1 ? 'set' : 'sets'} waiting to sync`
+              : '· showing saved data'}
+          </span>
         </span>
-      </div>
+      </Alert>
     );
   }
   return (
-    <div
-      role="alert"
-      className={cn(
-        'flex items-start gap-3 rounded-md bg-well px-4 py-3 text-sm font-semibold',
-        className,
-      )}
-    >
-      <TriangleAlert className="mt-px shrink-0 text-warning" />
-      <div>
-        <p>{title}</p>
-        {children ? <p className="mt-0.5 font-medium text-muted">{children}</p> : null}
-      </div>
-    </div>
+    <Alert tone="warning" className={className}>
+      <TriangleAlert />
+      <AlertContent>
+        <AlertTitle className="font-semibold">{title}</AlertTitle>
+        {children ? <AlertDescription>{children}</AlertDescription> : null}
+      </AlertContent>
+    </Alert>
   );
 }

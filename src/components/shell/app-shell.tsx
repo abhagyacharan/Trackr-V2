@@ -1,18 +1,19 @@
+'use client';
+
 import * as React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Plus } from '@/components/icons';
-import { cn } from '@/lib/cn';
+import { TrackrMotion } from '@/components/motion';
 import { FOCUS } from '@/components/ui/styles';
-import { Tabs, type TabKey } from './tabs';
+import { cn } from '@/lib/cn';
+import { Wordmark } from './wordmark';
+import { TabNav, tabFromPath, type TabKey } from './tabs';
 
-export type AppShellProps = {
-  active: TabKey;
-  /** Desktop only: content of the 400 px left panel, between the wordmark and the tabs. */
-  panel?: React.ReactNode;
-  /** The round + beside the island (phone). Off in M0. */
-  showPlus?: boolean;
-  children: React.ReactNode;
-};
+export { LogoMark, Wordmark } from './wordmark';
+
+/** Where the + goes: Today opens 1d "Log an exercise" on `?add=1` (frozen contract, wp6). */
+export const LOG_HREF = '/today?add=1';
 
 // The rubber floor: faint flecks, behind content only (two gradients of different size).
 const RUBBER: React.CSSProperties = {
@@ -23,86 +24,109 @@ const RUBBER: React.CSSProperties = {
   backgroundPosition: '0 0, 7px 9px',
 };
 
-export function Wordmark({ className }: { className?: string }) {
+/**
+ * The signed-in shell, rendered once by the (tabs) layout so it stays mounted across tabs; the
+ * active tab comes from the path. Phone: the page scrolls, with the fade, the floating tab island
+ * and the round + at the bottom. Desktop (1024 px up): a fixed 400 px panel on the left with the
+ * wordmark and the tabs; each page puts its own title and panel content between them with
+ * `<ShellPanel>` (shell-panel.tsx).
+ */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const active = tabFromPath(usePathname());
   return (
-    <div
-      className={cn(
-        'flex items-center gap-2 font-display text-xl leading-none font-black tracking-[.01em] uppercase',
-        className,
-      )}
+    <TrackrMotion>
+      <div
+        data-shell=""
+        className={cn(
+          // the panel's slot for page content: below the wordmark, above the tabs
+          '[--panel-top:calc(var(--space-8)*2+var(--text-xl))]',
+          '[--panel-bottom:calc(var(--space-6)+var(--space-4)+var(--tap)*4+var(--space-1)*3)]',
+        )}
+      >
+        <ShellAside active={active} />
+
+        <main
+          style={RUBBER}
+          className={cn(
+            'min-h-dvh px-4 pt-[calc(env(safe-area-inset-top)+var(--space-4))]',
+            'pb-[calc(var(--dock)*2+env(safe-area-inset-bottom))]',
+            'lg:ml-[400px] lg:px-[calc(var(--space-12)+var(--space-2))] lg:py-[calc(var(--space-8)+var(--space-2))]',
+          )}
+        >
+          {children}
+        </main>
+
+        <Island active={active} />
+      </div>
+    </TrackrMotion>
+  );
+}
+
+/** Desktop: the panel's frame (wordmark on top, tabs at the bottom). Hidden on the phone. */
+function ShellAside({ active }: { active: TabKey | null }) {
+  return (
+    <aside
+      data-shell-aside=""
+      className="fixed inset-y-0 left-0 z-[var(--z-sticky)] hidden w-[400px] flex-col bg-surface px-8 pt-8 pb-6 lg:flex light:bg-well"
     >
-      <i
+      <Wordmark />
+      <nav aria-label="Main" className="mt-auto grid gap-1 pt-4">
+        <TabNav active={active} layout="panel" />
+      </nav>
+    </aside>
+  );
+}
+
+/** Phone: the fade, then the floating island and the + at the bottom. */
+function Island({ active }: { active: TabKey | null }) {
+  return (
+    <div className="lg:hidden" data-island="">
+      <div
         aria-hidden="true"
-        className="size-[22px] shrink-0 rounded-full bg-accent shadow-[inset_0_0_0_6px_var(--bore)]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[calc(var(--z-dock)-1)] h-[calc(var(--dock)*2+env(safe-area-inset-bottom))] bg-[linear-gradient(transparent,var(--background)_62%)]"
       />
-      Trackr
+      <IslandBar
+        active={active}
+        className="fixed inset-x-3 bottom-[max(var(--space-6),env(safe-area-inset-bottom))] z-[var(--z-dock)]"
+      />
     </div>
   );
 }
 
 /**
- * Phone: the page scrolls, with the fade and the floating tab island at the bottom.
- * Desktop (1024 px and up): a full-height 400 px panel on the left with the wordmark, `panel` and the tabs.
+ * The tab island (about 80 % wide, four equal columns: icon 24 px over a one-line label) and the
+ * round yellow + beside it, which opens Log an exercise. Positioned by the caller.
  */
-export function AppShell({ active, panel, showPlus = false, children }: AppShellProps) {
+export function IslandBar({
+  active,
+  label = 'Main',
+  className,
+}: {
+  active: TabKey | null;
+  /** The nav's accessible name (the kit's demo uses another, so landmarks stay unique). */
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div className="min-h-dvh lg:grid lg:h-dvh lg:grid-cols-[400px_1fr]">
-      {/* desktop panel */}
-      <aside
+    <div className={cn('flex items-center gap-2', className)}>
+      <nav
+        aria-label={label}
+        className="grid h-dock min-w-0 flex-1 grid-cols-4 items-center gap-1 rounded-full bg-well px-[6px] shadow-[var(--shadow-float),inset_0_0_0_1px_var(--hairline)] light:bg-surface"
+      >
+        <TabNav active={active} layout="island" />
+      </nav>
+      <Link
+        href={LOG_HREF}
+        aria-label="Log an exercise"
         className={cn(
-          'hidden min-h-0 flex-col overflow-hidden bg-surface px-8 pt-8 pb-6 lg:flex',
-          '[[data-theme=light]_&]:bg-well',
-          // cards on the panel step one tone the other way so they stay visible
-          '[&_[data-card]]:bg-well [[data-theme=light]_&_[data-card]]:bg-surface',
+          'grid size-dock shrink-0 place-items-center rounded-full bg-accent text-on-accent no-underline',
+          'shadow-[inset_0_0_0_1px_var(--accent-edge),var(--shadow-float)]',
+          'transition-transform duration-fast ease-out active:scale-[.96]',
+          FOCUS,
         )}
       >
-        <Wordmark className="mb-8" />
-        {panel}
-        <nav aria-label="Main" className="mt-auto grid gap-1 pt-4">
-          <Tabs active={active} layout="panel" />
-        </nav>
-      </aside>
-
-      {/* content */}
-      <main
-        style={RUBBER}
-        className={cn(
-          'min-h-dvh px-4 pt-[calc(env(safe-area-inset-top)+var(--space-4))]',
-          'pb-[calc(var(--dock)*2+env(safe-area-inset-bottom))]',
-          'lg:min-h-0 lg:overflow-y-auto lg:px-[calc(var(--space-12)+var(--space-2))] lg:py-[calc(var(--space-8)+var(--space-2))]',
-        )}
-      >
-        {children}
-      </main>
-
-      {/* phone: fade and island */}
-      <div className="lg:hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-[calc(var(--z-dock)-1)] h-[calc(var(--dock)*2+env(safe-area-inset-bottom))] bg-[linear-gradient(transparent,var(--background)_62%)]"
-        />
-        <div className="fixed inset-x-3 bottom-[max(var(--space-6),env(safe-area-inset-bottom))] z-[var(--z-dock)] flex items-center gap-[10px]">
-          <nav
-            aria-label="Main"
-            className="grid h-dock flex-1 grid-cols-4 items-center rounded-full bg-well px-[6px] shadow-[var(--shadow-float),inset_0_0_0_1px_var(--hairline)] [[data-theme=light]_&]:bg-surface"
-          >
-            <Tabs active={active} layout="island" />
-          </nav>
-          {showPlus ? (
-            <Link
-              href="/log"
-              aria-label="Log an exercise"
-              className={cn(
-                'grid size-dock shrink-0 place-items-center rounded-full bg-accent text-on-accent no-underline',
-                'shadow-[inset_0_0_0_1px_var(--accent-edge),var(--shadow-float)]',
-                FOCUS,
-              )}
-            >
-              <Plus size={28} strokeWidth={2.5} />
-            </Link>
-          ) : null}
-        </div>
-      </div>
+        <Plus size={28} strokeWidth={2.5} />
+      </Link>
     </div>
   );
 }

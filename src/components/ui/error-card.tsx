@@ -1,7 +1,7 @@
 'use client';
 
 import { RefreshCw } from '@/components/icons';
-import { cn } from '@/lib/cn';
+import { Alert, AlertDescription, AlertTitle } from './alert';
 import { Button } from './button';
 
 export type ErrorCardProps = {
@@ -11,6 +11,7 @@ export type ErrorCardProps = {
   className?: string;
 };
 
+/** "Couldn't load …" with Try again: shadcn `alert` as a card on the surface. */
 export function ErrorCard({
   title = "Couldn't load this",
   message = 'Check your connection, then try again. Anything you logged on this phone is safe.',
@@ -18,18 +19,15 @@ export function ErrorCard({
   className,
 }: ErrorCardProps) {
   return (
-    <div
-      role="alert"
-      className={cn('grid justify-items-start gap-1 rounded-md bg-surface px-4 py-5', className)}
-    >
-      <p className="text-base font-extrabold">{title}</p>
-      <p className="text-sm text-muted">{message}</p>
+    <Alert variant="card" className={className}>
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription className="mt-0">{message}</AlertDescription>
       {onRetry ? (
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-3">
           <RefreshCw />
           Try again
         </Button>
       ) : null}
-    </div>
+    </Alert>
   );
 }
