@@ -2,8 +2,7 @@
 
 import * as React from 'react';
 import { toast } from '@/components/ui/sonner';
-import type { HabitDto } from '@/modules/progress/types';
-import type { HabitLists } from '@/server/data/habits';
+import type { HabitDto, HabitLists } from '@/modules/progress/types';
 import {
   createHabit,
   renameHabit,

@@ -29,10 +29,9 @@ import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 import { useOnline } from '@/lib/use-online';
 import { HabitName, MAX_ACTIVE_HABITS, MAX_HABIT_NAME } from '@/modules/habits/schema';
-import type { HabitDto } from '@/modules/progress/types';
+import type { HabitDto, HabitLists } from '@/modules/progress/types';
 import { SubPage } from '@/modules/split/components/sub-page';
 import { canMove, moveById } from '@/modules/split/components/editor-state';
-import type { HabitLists } from '@/server/data/habits';
 import { HabitMenu } from './habit-menu';
 import { useHabitsEditor, type EditResult, type HabitsEditor } from './use-habits-editor';
 

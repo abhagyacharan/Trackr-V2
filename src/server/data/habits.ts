@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
-import type { HabitDto, HabitTodayDto } from '@/modules/progress/types';
+import type { HabitDto, HabitLists, HabitTodayDto } from '@/modules/progress/types';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
 import { habit, habitTick } from '../db/schema';
@@ -9,7 +9,7 @@ import type { Q } from './lifts';
 // Reads of the user's habits and ticks. Every function takes the signed-in `userId` and
 // filters by it.
 
-export type HabitLists = { active: HabitDto[]; archived: HabitDto[] };
+export type { HabitLists };
 
 /**
  * The user's habits for 4d: active by position, archived newest archived first, each with

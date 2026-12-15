@@ -6,7 +6,8 @@ import { ActionError, guarded } from '@/server/actions/guarded';
 import { createLimiter } from '@/server/rate-limit';
 import { db } from '@/server/db';
 import { habit } from '@/server/db/schema';
-import { getHabits, type HabitLists } from '@/server/data/habits';
+import { getHabits } from '@/server/data/habits';
+import type { HabitLists } from '@/modules/progress/types';
 import type { Q } from '@/server/data/lifts';
 import { lockUser } from '@/server/data/split';
 import {

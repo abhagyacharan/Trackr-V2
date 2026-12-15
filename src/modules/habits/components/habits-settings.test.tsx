@@ -2,8 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HabitDto } from '@/modules/progress/types';
-import type { HabitLists } from '@/server/data/habits';
+import type { HabitDto, HabitLists } from '@/modules/progress/types';
 
 const actions = vi.hoisted(() => ({
   createHabit: vi.fn(),
