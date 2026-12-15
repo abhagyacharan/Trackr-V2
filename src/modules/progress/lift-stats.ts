@@ -9,8 +9,10 @@ import type { LiftDto, LiftRange, LiftSummaryDto, Metric } from './types';
 // - The metric is 'reps' only for a bodyweight exercise whose every set is at 0 g (most reps
 //   per day); otherwise 'e1rm' (Epley on sets of 12 reps or fewer; a bodyweight set's weight
 //   is the added weight).
-// - A day's value is its best set by the metric. With 'e1rm', a day whose sets are all over
-//   12 reps has no value: it is in the history but not on the chart, the spark or the bests.
+// - A day's value is its best set by the metric. With 'e1rm', a set over 12 reps or at 0 g
+//   (a bodyweight lift's unloaded sets, once some sets carry added weight) has no estimate; a
+//   day with no estimated set has no value: it is in the history and best by reps, but not on
+//   the chart, the spark, the change or the best.
 // - A PR day is a day with at least one set the server flagged (pr_kind).
 
 /** The fields of a set these functions read (SetDto has them all). */
@@ -49,9 +51,10 @@ export function liftMetric(kind: ExerciseKind, sets: readonly Pick<StatSet, 'wei
   return kind === 'bodyweight' && sets.every((s) => s.weightG === 0) ? 'reps' : 'e1rm';
 }
 
-/** A set's value by the metric: Epley grams (null over 12 reps), or reps. */
+/** A set's value by the metric: reps, or Epley grams (null over 12 reps or at 0 g). */
 export function setValue(set: Pick<StatSet, 'weightG' | 'reps'>, metric: Metric): number | null {
-  return metric === 'reps' ? set.reps : e1rmG(set.weightG, set.reps);
+  if (metric === 'reps') return set.reps;
+  return set.weightG > 0 ? e1rmG(set.weightG, set.reps) : null;
 }
 
 const byTime = (a: StatSet, b: StatSet) =>
@@ -66,8 +69,8 @@ const byTime = (a: StatSet, b: StatSet) =>
           : 0;
 
 /**
- * The best of one day's sets by the metric; the earlier set wins a tie. With 'e1rm' and every
- * set over 12 reps, the heaviest set (then most reps). Null for no sets.
+ * The best of one day's sets by the metric; the earlier set wins a tie. With 'e1rm' and no set
+ * with an estimate, the heaviest set (then most reps). Null for no sets.
  */
 export function bestSetOf<T extends StatSet>(sets: readonly T[], metric: Metric): T | null {
   let best: T | null = null;

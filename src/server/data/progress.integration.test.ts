@@ -236,6 +236,16 @@ describe('getLift', () => {
     const loaded = (await getLift(u.userId, dips, '3m', null, NOW))!;
     expect(loaded.metric).toBe('e1rm');
     expect(loaded.best).toEqual({ value: 12_000, date: '2025-11-05' });
+    // the unloaded days have no e1RM: off the chart, still in the history and best by reps
+    expect(loaded.points.map((p) => [p.date, p.value])).toEqual([['2025-11-05', 12_000]]);
+    expect(loaded.history.map((d) => d.date)).toEqual(['2025-11-05', '2025-11-03', '2025-11-01']);
+    expect(loaded.bestByReps.map((r) => [r.reps, r.weightG])).toEqual([
+      [6, 10_000],
+      [10, 0],
+      [12, 0],
+    ]);
+    const [summary] = (await getProgress(u.userId, NOW)).lifts;
+    expect(summary).toMatchObject({ metric: 'e1rm', best: 12_000, spark: [12_000], change: 'new' });
   });
 
   it('pages the history 20 days at a time, newest first, with the best set of each day', async () => {
