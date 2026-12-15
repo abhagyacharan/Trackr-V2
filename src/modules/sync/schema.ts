@@ -55,11 +55,21 @@ export const ExerciseAdopt = z.object({
   catalogKey: z.string().min(1).max(80),
 });
 
+/** Ticks (done) or unticks one of the user's active habits for a date. */
+export const HabitTick = z.object({
+  ...base,
+  type: z.literal('habit.tick'),
+  habitId: RowId,
+  date: FloatingDate,
+  done: z.boolean(),
+});
+
 export const MutationSchema = z.discriminatedUnion('type', [
   SetUpsert,
   SetDelete,
   DayChoose,
   ExerciseAdopt,
+  HabitTick,
 ]);
 export type Mutation = z.infer<typeof MutationSchema>;
 
@@ -72,7 +82,10 @@ export type SyncRequest = z.infer<typeof SyncRequest>;
 export type SyncError =
   /** The input did not match MutationSchema. */
   | 'invalid'
-  /** The set, exercise, split day or catalogue key is not the user's (or does not exist). */
+  /**
+   * The set, exercise, split day, habit or catalogue key is not the user's (or does not
+   * exist); habit.tick also answers this for an archived habit.
+   */
   | 'not_found'
   /** The date is outside 2000-01-01..today + 1 in the profile's time zone. */
   | 'invalid_date'

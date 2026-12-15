@@ -5,7 +5,7 @@ import { nameKey } from '@/modules/exercises/catalog';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import type { TodayBootstrap } from '@/modules/today/types';
 import { db } from '@/server/db';
-import { exercise, splitDay, splitDayExercise } from '@/server/db/schema';
+import { exercise, habit, habitTick, splitDay, splitDayExercise } from '@/server/db/schema';
 import { appUrl, newEmail, newIp, signUp } from './auth-kit';
 import { uuidv7 } from './uuidv7';
 
@@ -38,6 +38,29 @@ export async function addExercise(
     archivedAt: opts.archived ? new Date() : null,
   });
   return id;
+}
+
+/** A habit row made the way createHabit makes them (any UUID). Returns its id. */
+export async function addHabit(
+  userId: string,
+  name: string,
+  opts: { position?: number; archived?: boolean } = {},
+): Promise<string> {
+  const id = randomUUID();
+  await db.insert(habit).values({
+    id,
+    userId,
+    name,
+    position: opts.position ?? 0,
+    archivedAt: opts.archived ? new Date() : null,
+  });
+  return id;
+}
+
+/** Tick rows written directly (dates the sync range would refuse are fine here). */
+export async function addTicks(userId: string, habitId: string, dates: string[]): Promise<void> {
+  if (dates.length === 0) return;
+  await db.insert(habitTick).values(dates.map((date) => ({ habitId, userId, date })));
 }
 
 /** Split days in order, each with its exercise ids. Returns the day ids. */
@@ -124,5 +147,16 @@ export const m = {
     type: 'exercise.adopt',
     id,
     catalogKey,
+  }),
+  tick: (
+    habitId: string,
+    date: string,
+    done = true,
+  ): Extract<Mutation, { type: 'habit.tick' }> => ({
+    mid: uuidv7(),
+    type: 'habit.tick',
+    habitId,
+    date,
+    done,
   }),
 };

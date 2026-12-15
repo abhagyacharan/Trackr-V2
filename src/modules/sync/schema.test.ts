@@ -32,6 +32,12 @@ describe('MutationSchema', () => {
     expect(
       ok({ mid: uuidv7(), type: 'exercise.adopt', id: uuidv7(), catalogKey: 'bench-press' }),
     ).toBe(true);
+    const tick = { mid: uuidv7(), type: 'habit.tick', habitId: randomUUID(), date: '2026-12-14' };
+    expect(ok({ ...tick, done: true })).toBe(true);
+    expect(ok({ ...tick, done: false })).toBe(true);
+    expect(ok(tick)).toBe(false);
+    expect(ok({ ...tick, done: 'yes' })).toBe(false);
+    expect(ok({ ...tick, habitId: 'nope', done: true })).toBe(false);
   });
 
   it('accepts an exercise id of any UUID version (server-made rows) and an offset loggedAt', () => {
