@@ -15,6 +15,13 @@
       "when": 1797259248911,
       "tag": "0001_m1_core_loop",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797345851869,
+      "tag": "0002_m2_habits",
+      "breakpoints": true
     }
   ]
 }
