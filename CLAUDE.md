@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M1 core loop: merged 2026-12-15 (PR #14, spec `docs/specs/m1-core-loop.md`); left for M1: check it on the phone at the gym. M0: memory limits set 2026-12-15 (B10, decisions); left: confirm the first nightly backup (02:30 UTC), see `docs/runbook.md`.
+- **Milestone:** M1 core loop: merged 2026-12-15 (PR #14, spec `docs/specs/m1-core-loop.md`); left for M1: check it on the phone at the gym. M0 done 2026-12-15 (first nightly backup confirmed offsite, memory limits set; runbook complete).
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
@@ -98,7 +98,7 @@ docs/architecture.md  system diagram, data model, contracts
 
 | #   | Milestone        | Exit criteria                                                                                                       | Status |
 | --- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------ |
-| M0  | Walking skeleton | email + Google sign-in (0a–0g) and the 1a Today shell live over HTTPS on the tunnel; deploy on push; CI with gitleaks; nightly encrypted backup off the VM + one practice restore; installed on the maker's iPhone with Google sign-in tested there; memory limits set from `docker stats`; Health API spike answered | [ ]    |
+| M0  | Walking skeleton | email + Google sign-in (0a–0g) and the 1a Today shell live over HTTPS on the tunnel; deploy on push; CI with gitleaks; nightly encrypted backup off the VM + one practice restore; installed on the maker's iPhone with Google sign-in tested there; memory limits set from `docker stats`; Health API spike answered | [x]    |
 | M1  | Core loop        | onboarding 0h–0k, split rotation + next up, exercises, the built-in exercise catalogue (about 150, with muscle groups) and 1d Log an exercise (Today, Recent, muscle chips, search, Create; moved from M0, decisions 2026-12-14), Today 1a–1f, log sheet with PRs, offline queue + sync; e2e: sign up → onboard → log a set → PR shows, and a set logged offline syncs; checked on phone at the gym | [ ]    |
 | M2  | Progress, habits | 2a–2c, streak, habits (4d + ticks on 1a), exercises list 4e; e2e: log over two days → chart and streak; checked on phone | [ ]    |
 | M3  | Activity         | 3a, 4f, 4g, Fitbit connect, nightly + on-open sync, reconnect after expiry, freshness spike done; e2e with a faked Health API; maker's Fitbit connected on the phone | [ ]    |
