@@ -52,6 +52,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { TextField } from '@/components/ui/text-field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { ProgressKit } from './progress-kit';
 
 const H2 = 'font-display text-lg font-extrabold tracking-[.01em] uppercase';
 
@@ -490,6 +491,8 @@ export function KitClient() {
           />
           <LoadedBar weeks={0} done={0} target={0} days={[]} variant="hero" />
         </Section>
+
+        <ProgressKit H2={H2} />
       </main>
       <Toaster />
     </TrackrMotion>

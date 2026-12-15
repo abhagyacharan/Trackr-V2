@@ -43,7 +43,7 @@
 | Password field | 0b, 0d, 0f | shadcn `input-group` (input + Show/Hide button) | replaces our M0 password field |
 | Search with clear | 1d | shadcn `input-group` inside `command` | |
 | Choice cards (one of several) | 0h units, 0j split | shadcn `radio-group` with the `field` choice-card pattern | |
-| Segmented control | 0i, 1e (kg/lb), 1b | shadcn `toggle-group` (single) + Motion pill | same sliding pill as the tabs |
+| Segmented control | 0i, 1e (kg/lb), 1b, 2a (sort), 2b (range) | shadcn `toggle-group` (single) + Motion pill | same sliding pill as the tabs |
 | Number picker (days a week) | 0i | shadcn `toggle-group` | |
 | Weight and reps steppers | 1b set row | Base UI `NumberField` (increment, decrement, scrub) | values in grams under the hood; steps 2.5 kg / 5 lb |
 | Switch | 1e | shadcn `switch` | |
@@ -81,6 +81,8 @@
 | --- | --- |
 | Plate bar (streak) | the product's signature, an SVG drawn for Trackr (DESIGN.md) |
 | Charts (2a, 2b) | small SVG charts; no chart library (decisions 2026-12-13) |
+| LineChart (2b) | `src/components/charts/line-chart.tsx` (+ `line-geometry.ts`): one series, PR days as red dots, 3 y labels, month labels, crosshair and tooltip on tap or hover, Left / Right read each day; viewBox follows the drawn width so text stays at `--text-chart` |
+| Sparkline (2a) | `src/components/charts/sparkline.tsx`: the last 8 logged days, 72 × 28, ink line and end dot; `aria-hidden` (the row says the numbers) |
 | Muscle icons | six drawn in Lucide's style (DESIGN.md) |
 | Loaded bar | the signature loading indicator, already built |
 
