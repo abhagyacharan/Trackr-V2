@@ -84,13 +84,48 @@ describe('createHabit', () => {
     expect(HABIT_ERRORS.taken('Water')).toBe('You already have Water.');
   });
 
-  it('allows the name of an archived habit', async () => {
+  it('brings back an archived habit of that name: same id, ticks kept, new spelling, at the end', async () => {
     const u = await as();
-    await addHabit(u.userId, 'Water', { archived: true });
-    expect(names(await createHabit({ name: 'water' }))).toEqual({
-      active: ['water'],
-      archived: ['Water'],
+    const [first] = await make(1);
+    const old = await addHabit(u.userId, 'Water', { archived: true });
+    await addTicks(u.userId, old, [todayIn('UTC')]);
+    const r = await createHabit({ name: ' water' });
+    expect(r.ok && r.data.active.map((h) => [h.id, h.name, h.position, h.last7.at(-1)])).toEqual([
+      [first, 'Habit 1', 0, false],
+      [old, 'water', 1, true],
+    ]);
+    expect(r.ok && r.data.archived).toEqual([]);
+    expect(await db.select().from(habit).where(eq(habit.userId, u.userId))).toHaveLength(2);
+  });
+
+  it('brings back the most recently archived when several share the name', async () => {
+    const u = await as();
+    const older = await addHabit(u.userId, 'Water', { archived: true });
+    const newer = await addHabit(u.userId, 'WATER', { archived: true });
+    await db
+      .update(habit)
+      .set({ archivedAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(habit.id, older));
+    const r = await createHabit({ name: 'Water' });
+    expect(r.ok && r.data.active.map((h) => [h.id, h.name])).toEqual([[newer, 'Water']]);
+    expect(r.ok && r.data.archived.map((h) => h.id)).toEqual([older]);
+    // Now taken among active: a second create is refused, the older stays archived.
+    expect(await createHabit({ name: 'water' })).toEqual({
+      ok: false,
+      error: HABIT_ERRORS.taken('Water'),
     });
+  });
+
+  it('brings one back only under 10 active', async () => {
+    const u = await as();
+    const old = await addHabit(u.userId, 'Water', { archived: true });
+    await make(10);
+    expect(await createHabit({ name: 'Water' })).toEqual({
+      ok: false,
+      error: HABIT_ERRORS.tooMany,
+    });
+    const [row] = await db.select().from(habit).where(eq(habit.id, old));
+    expect(row.archivedAt).not.toBeNull();
   });
 
   it('allows at most 10 active habits', async () => {

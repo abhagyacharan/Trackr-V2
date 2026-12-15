@@ -1,6 +1,6 @@
 'use server';
 
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { ActionError, guarded } from '@/server/actions/guarded';
 import { createLimiter } from '@/server/rate-limit';
@@ -69,13 +69,37 @@ async function checkName(q: Q, userId: string, name: string, exceptId?: string) 
 const nextPosition = (active: { position: number }[]) =>
   active.reduce((max, h) => Math.max(max, h.position + 1), 0);
 
-/** Adds an active habit at the end. */
+/**
+ * Adds an active habit at the end. The name of an archived habit (ignoring case) brings that
+ * one back instead (same id, ticks kept, the new spelling), as createExercise does; with
+ * several, the most recently archived.
+ */
 export const createHabit = guardedHabits(CreateHabitInput, ({ userId, input }) =>
   edit(userId, async (tx) => {
     const active = await activeOf(tx, userId);
     await checkName(tx, userId, input.name);
     if (active.length >= MAX_ACTIVE_HABITS) throw new ActionError(HABIT_ERRORS.tooMany);
-    await tx.insert(habit).values({ userId, name: input.name, position: nextPosition(active) });
+    const position = nextPosition(active);
+    const [archived] = await tx
+      .select({ id: habit.id })
+      .from(habit)
+      .where(
+        and(
+          eq(habit.userId, userId),
+          isNotNull(habit.archivedAt),
+          sql`lower(${habit.name}) = lower(${input.name})`,
+        ),
+      )
+      .orderBy(desc(habit.archivedAt), desc(habit.id))
+      .limit(1);
+    if (archived) {
+      await tx
+        .update(habit)
+        .set({ archivedAt: null, name: input.name, position })
+        .where(and(eq(habit.id, archived.id), eq(habit.userId, userId)));
+      return;
+    }
+    await tx.insert(habit).values({ userId, name: input.name, position });
   }),
 );
 
