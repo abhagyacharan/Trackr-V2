@@ -11,6 +11,9 @@
 // - exercise.adopt refused with `exercise_exists` (the user already has that name): the
 //   sets that used the adopted id are pointed at the user's own exercise and queued again.
 // - The server's PR flags replace the client's preview.
+// - A habit tick replaces an unsent tick of the same habit and date; a rejected tick (habit
+//   archived or gone) leaves the queue like any other rejection, so the view falls back to
+//   the server's state.
 // - 401 stops syncing and keeps the queue (signed out); 429 waits for Retry-After.
 import { newId } from '@/lib/id';
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
@@ -326,6 +329,17 @@ export class OfflineEngine {
   chooseDay(date: string, splitDayId: string | null): void {
     this.dropQueued((q) => q.mutation.type === 'day.choose' && q.mutation.date === date);
     this.enqueue([{ type: 'day.choose', mid: newId(), date, splitDayId }]);
+  }
+
+  /** Tick (or untick) a habit for `date`; an unsent tick of the same habit and date is replaced. */
+  tickHabit(date: string, habitId: string, done: boolean): void {
+    this.dropQueued(
+      (q) =>
+        q.mutation.type === 'habit.tick' &&
+        q.mutation.habitId === habitId &&
+        q.mutation.date === date,
+    );
+    this.enqueue([{ type: 'habit.tick', mid: newId(), habitId, date, done }]);
   }
 
   /** Retry now: failed sets go back in the queue, backoff and signed-out reset, data reloads. */

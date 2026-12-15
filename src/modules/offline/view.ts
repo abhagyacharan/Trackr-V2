@@ -4,6 +4,7 @@
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
 import { e1rmG, prOrder } from '@/modules/lifts/pr';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
+import { addDays } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, PrKind, SetDto, TodayBootstrap } from '@/modules/today/types';
 import type { PrPreview } from './types';
@@ -108,6 +109,13 @@ export type ApplyOptions = {
  * - day.choose on the date sets `chosenDayId` (and next up follows it).
  * - exercise.adopt adds the catalogue exercise to `exercises` unless the user already has
  *   one of that name (the server would refuse it with `exercise_exists`).
+ * - habit.tick on the date sets that habit's `doneToday` (a habit not listed is ignored: it
+ *   was archived or removed, and the server will reject the tick).
+ * - `week.gymDates` (the streak) follows the sets: a set.upsert adds its date when it falls
+ *   in the week (any date, not only the bootstrap's). The bootstrap's own date is removed
+ *   when its last set goes (its sets are all known here). Another date is removed only when
+ *   it was added by this overlay and that set is deleted or moved again; a date the server
+ *   listed stays until the next /api/today (its other sets are not known here).
  */
 export function applyMutations(
   boot: TodayBootstrap,
@@ -120,6 +128,9 @@ export function applyMutations(
   let chosenDayId = boot.chosenDayId;
   let splitDays = boot.splitDays;
   let nextUpOut = boot.nextUp;
+  let habits = boot.habits;
+  /** Sets this overlay put on a date other than the bootstrap's: set id → date. */
+  const otherDates = new Map<string, string>();
 
   const choose = (dayId: string | null) => {
     chosenDayId = dayId;
@@ -145,6 +156,13 @@ export function applyMutations(
       }
       case 'set.delete': {
         todaySets = todaySets.filter((s) => s.id !== m.id);
+        otherDates.delete(m.id);
+        break;
+      }
+      case 'habit.tick': {
+        if (m.date !== boot.date) break;
+        if (!habits.some((h) => h.id === m.habitId && h.doneToday !== m.done)) break;
+        habits = habits.map((h) => (h.id === m.habitId ? { ...h, doneToday: m.done } : h));
         break;
       }
       case 'day.choose': {
@@ -156,8 +174,10 @@ export function applyMutations(
         const at = todaySets.findIndex((x) => x.id === s.id);
         if (s.date !== boot.date) {
           if (at >= 0) todaySets = todaySets.filter((x) => x.id !== s.id);
+          otherDates.set(s.id, s.date);
           break;
         }
+        otherDates.delete(s.id);
         const ex = exercises.find((e) => e.id === s.exerciseId);
         const flags =
           opts.serverFlags?.get(s.id) ??
@@ -198,7 +218,35 @@ export function applyMutations(
     splitDays,
     nextUp: nextUpOut,
     trainedToday: todaySets.length > 0,
+    habits,
+    week: weekWithSets(boot, todaySets, otherDates.values()),
   };
+}
+
+/**
+ * The bootstrap's week with the overlay's sets: `date` (the bootstrap's) is a gym day exactly
+ * when it has sets; `extra` dates (sets put on other dates) are added. Same object when
+ * nothing changed.
+ */
+function weekWithSets(
+  boot: TodayBootstrap,
+  todaySets: readonly SetDto[],
+  extra: Iterable<string>,
+): TodayBootstrap['week'] {
+  const week = boot.week;
+  const end = addDays(week.start, 6);
+  const inWeek = (d: string) => d >= week.start && d <= end;
+  const dates = new Set(week.gymDates);
+  for (const d of extra) if (inWeek(d)) dates.add(d);
+  if (inWeek(boot.date)) {
+    if (todaySets.length > 0) dates.add(boot.date);
+    // The overlay deleted (or moved) the date's last set.
+    else if (boot.todaySets.length > 0) dates.delete(boot.date);
+  }
+  const gymDates = [...dates].sort();
+  const same =
+    gymDates.length === week.gymDates.length && gymDates.every((d, i) => d === week.gymDates[i]);
+  return same ? week : { ...week, gymDates };
 }
 
 /** A SyncResponse's `sets` as a lookup by set id. */

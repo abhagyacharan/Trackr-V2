@@ -547,3 +547,120 @@ describe('OfflineEngine across tabs', () => {
     await b.close();
   });
 });
+
+describe('OfflineEngine habit ticks', () => {
+  const habit = (id = vid()) => ({ id, name: 'Water', position: 0, doneToday: false });
+  const ticks = (calls: Mutation[][]) =>
+    calls.flat().flatMap((m) => (m.type === 'habit.tick' ? [[m.habitId, m.done]] : []));
+
+  it('shows a tick at once offline, across a reload, and sends it when online', async () => {
+    const h1 = habit();
+    const h = harness({ boot: bootstrap({ habits: [h1] }) });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    e.tickHabit(DATE, h1.id, true);
+    expect(e.view(DATE).data?.habits[0].doneToday).toBe(true);
+    expect(e.view(DATE).pending).toBe(1);
+    expect(e.view(DATE).pendingIds.size).toBe(0); // not a set
+    await e.flushWrites();
+    await e.close();
+
+    const e2 = h.make();
+    await e2.ready;
+    expect(e2.view(DATE).data?.habits[0].doneToday).toBe(true);
+    h.state.online = true;
+    h.server.boot = bootstrap({ habits: [{ ...h1, doneToday: true }] });
+    await settle(e2);
+    expect(ticks(h.server.syncCalls)).toEqual([[h1.id, true]]);
+    expect(e2.view(DATE).pending).toBe(0);
+    expect(e2.view(DATE).data?.habits[0].doneToday).toBe(true);
+    await e2.close();
+  });
+
+  it('a later tick of the same habit and date replaces the unsent one; others keep their order', async () => {
+    const a = habit();
+    const b = habit();
+    const h = harness({ boot: bootstrap({ habits: [a, b] }), online: false });
+    const e = h.make();
+    await e.ready;
+    e.tickHabit(DATE, a.id, true);
+    e.tickHabit(DATE, b.id, true);
+    e.tickHabit(DATE, a.id, false);
+    e.tickHabit(DATE, a.id, true);
+    e.tickHabit('2026-12-13', a.id, true); // another date: its own tick
+    expect(e.view(DATE).pending).toBe(3);
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls).toHaveLength(1);
+    expect(h.server.syncCalls[0]).toMatchObject([
+      { type: 'habit.tick', habitId: b.id, date: DATE, done: true },
+      { type: 'habit.tick', habitId: a.id, date: DATE, done: true },
+      { type: 'habit.tick', habitId: a.id, date: '2026-12-13', done: true },
+    ]);
+    await e.close();
+  });
+
+  it('a tick sent while another is in flight is queued after it and both replay in order', async () => {
+    const a = habit();
+    const h = harness({ boot: bootstrap({ habits: [a] }) });
+    const e = h.make();
+    await settle(e);
+    let tickedDuring = false;
+    h.server.sync = (muts) => {
+      if (!tickedDuring) {
+        tickedDuring = true;
+        e.tickHabit(DATE, a.id, false); // the first is in flight: it cannot be dropped
+      }
+      return ok(applyAll(muts));
+    };
+    e.tickHabit(DATE, a.id, true);
+    await settle(e);
+    await e.sync();
+    expect(ticks(h.server.syncCalls)).toEqual([
+      [a.id, true],
+      [a.id, false],
+    ]);
+    expect(e.view(DATE).pending).toBe(0);
+    await e.close();
+  });
+
+  it('a rejected tick (habit archived) leaves the queue, is not retried, and the view falls back', async () => {
+    const a = habit();
+    const h = harness({ boot: bootstrap({ habits: [a] }) });
+    const e = h.make();
+    await settle(e);
+    h.server.sync = (muts) =>
+      ok({ applied: [], rejected: muts.map((m) => ({ id: m.mid, error: 'not_found' })), sets: [] });
+    h.server.boot = bootstrap({ habits: [] }); // archived on another device
+    e.tickHabit(DATE, a.id, true);
+    await settle(e);
+    const calls = h.server.syncCalls.length;
+    expect(calls).toBe(1);
+    const v = e.view(DATE);
+    expect(v.pending).toBe(0);
+    expect(v.failedIds.size).toBe(0);
+    expect(v.data?.habits).toEqual([]);
+    expect(await e.unsynced()).toEqual({ pending: 0, failed: 0 });
+    await e.sync();
+    expect(h.server.syncCalls.length).toBe(calls); // no loop
+    expect(h.timers).toEqual([]); // and no backoff retry
+    await e.close();
+  });
+});
+
+describe('OfflineEngine week (streak)', () => {
+  it('a set logged offline adds its date to the week once', async () => {
+    const ex = exercise();
+    const h = harness({
+      boot: bootstrap({ exercises: [ex], week: { start: DATE, gymDates: [], streakBefore: 1 } }),
+    });
+    const e = h.make();
+    await settle(e);
+    h.state.online = false;
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 });
+    e.logSet({ exerciseId: ex.id, date: DATE, weightG: 62_500, reps: 5 });
+    expect(e.view(DATE).data?.week).toEqual({ start: DATE, gymDates: [DATE], streakBefore: 1 });
+    await e.close();
+  });
+});
