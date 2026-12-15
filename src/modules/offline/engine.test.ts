@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import type { TodayBootstrap } from '@/modules/today/types';
-import { clearOfflineData, clearOtherUsersData } from './clear';
+import { clearOfflineData, clearOtherUsersData, syncBeforeSignOut } from './clear';
 import { MAX_BACKOFF_MS, OfflineEngine, type EngineOptions } from './engine';
 import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
 import { getEngine } from './registry';
@@ -723,6 +723,32 @@ describe('clearOfflineData and the progress cache', () => {
     const fresh = getEngine(userId);
     expect(fresh).not.toBe(e);
     expect(await fresh.readCache('progress')).toBeUndefined();
+    await clearOfflineData(userId, { force: true });
+  });
+});
+
+describe('syncBeforeSignOut', () => {
+  it('counts every waiting mutation (ticks and day choices too) and deletes nothing', async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    // No network in unit tests: everything stays queued.
+    e.tickHabit(DATE, vid(), true);
+    e.chooseDay(DATE, null);
+    await e.flushWrites();
+    expect(await syncBeforeSignOut(userId)).toEqual({ pending: 2, failed: 0 });
+    expect((await indexedDB.databases()).map((d) => d.name)).toContain(dbName(userId));
+    expect(getEngine(userId)).toBe(e);
+    await clearOfflineData(userId, { force: true });
+  });
+
+  it('reads a user with no live engine from their database', async () => {
+    const userId = vid();
+    const store = await openStore(userId);
+    const m: Mutation = { type: 'habit.tick', mid: vid(), habitId: vid(), date: DATE, done: true };
+    await store.putQueue([{ mid: m.mid, seq: 1, mutation: m, attempts: 0 }]);
+    store.close();
+    expect(await syncBeforeSignOut(userId)).toEqual({ pending: 1, failed: 0 });
     await clearOfflineData(userId, { force: true });
   });
 });
