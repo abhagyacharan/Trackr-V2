@@ -158,11 +158,16 @@ describe('bestByReps', () => {
       set(ago(2), 40_000, 12),
     ]);
     expect(rows).toEqual([
-      { reps: 1, weightG: 70_000, date: ago(6) },
-      { reps: 5, weightG: 62_500, date: ago(8) },
-      { reps: 12, weightG: 40_000, date: ago(2) },
-      { reps: '13+', weightG: 35_000, date: ago(4) },
+      { reps: 1, weightG: 70_000, date: ago(6), repsDone: 1 },
+      { reps: 5, weightG: 62_500, date: ago(8), repsDone: 5 },
+      { reps: 12, weightG: 40_000, date: ago(2), repsDone: 12 },
+      { reps: '13+', weightG: 35_000, date: ago(4), repsDone: 13 },
     ]);
+  });
+  it('breaks a 13+ tie at the same weight by more reps, then the earlier date', () => {
+    expect(
+      bestByReps([set(ago(5), 30_000, 15), set(ago(4), 30_000, 18), set(ago(3), 30_000, 18)]),
+    ).toEqual([{ reps: '13+', weightG: 30_000, date: ago(4), repsDone: 18 }]);
   });
   it('is empty with no sets', () => {
     expect(bestByReps([])).toEqual([]);
@@ -273,11 +278,11 @@ describe('liftSummary', () => {
     });
   });
 
-  it('gives best 0 when no set counts for e1RM', () => {
+  it('gives best null when no set counts for e1RM', () => {
     const s = liftSummary({ ...ex, kind: 'weights' }, [set(ago(2), 20_000, 15)], TODAY);
     expect(s).toMatchObject({
       metric: 'e1rm',
-      best: 0,
+      best: null,
       change: null,
       spark: [],
       lastLogged: ago(2),

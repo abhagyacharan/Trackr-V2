@@ -43,8 +43,8 @@ export type LiftSummaryDto = {
   perDumbbell: boolean;
   muscle: Muscle | null;
   metric: Metric;
-  /** Grams (e1rm) or reps. */
-  best: number;
+  /** Grams (e1rm) or reps; null when no set counts for the metric (e.g. e1RM, every set over 12 reps). */
+  best: number | null;
   /** Best in the last 4 weeks minus the best in the 4 before; 'new' if none before; null if none in the last 4. */
   change: { delta: number } | 'new' | null;
   /** Best per logged day, the last ≤ 8 logged days, oldest first. */
@@ -80,7 +80,13 @@ export type LiftDto = {
   range: LiftRange;
   points: { date: string; value: number; pr: boolean }[];
   best: { value: number; date: string } | null;
-  bestByReps: { reps: number | '13+'; weightG: number; date: string }[];
+  bestByReps: {
+    reps: number | '13+';
+    weightG: number;
+    date: string;
+    /** The set's actual rep count: equals `reps` for 1–12, e.g. 15 on the 13+ row. */
+    repsDone: number;
+  }[];
   /** Newest day first. */
   history: { date: string; sets: SetDto[]; bestSetId: string }[];
   nextCursor: string | null;

@@ -203,10 +203,10 @@ describe('getLift', () => {
     expect(lift.range).toBe('3m');
     expect(lift.best).toEqual({ value: 132_000, date: '2024-06-01' });
     expect(lift.bestByReps).toEqual([
-      { reps: 3, weightG: 120_000, date: '2024-06-01' },
-      { reps: 5, weightG: 100_000, date: '2025-03-01' },
-      { reps: 6, weightG: 100_000, date: '2025-11-01' },
-      { reps: '13+', weightG: 60_000, date: '2025-11-20' },
+      { reps: 3, weightG: 120_000, date: '2024-06-01', repsDone: 3 },
+      { reps: 5, weightG: 100_000, date: '2025-03-01', repsDone: 5 },
+      { reps: 6, weightG: 100_000, date: '2025-11-01', repsDone: 6 },
+      { reps: '13+', weightG: 60_000, date: '2025-11-20', repsDone: 15 },
     ]);
     // The 15-rep day has no e1RM: in the history, not on the chart.
     expect(lift.history.map((d) => d.date)).toEqual([

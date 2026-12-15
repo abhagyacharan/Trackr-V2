@@ -135,21 +135,25 @@ export function bestOf(days: readonly DayBest[]): { value: number; date: string 
 
 /**
  * For each rep count done (1 to 12), the heaviest weight and the first date it was lifted;
- * then '13+': the heaviest set over 12 reps. Rep counts never done are left out.
+ * then '13+': the heaviest set over 12 reps (equal weight: more reps, then the earlier date),
+ * with its actual rep count in `repsDone`. Rep counts never done are left out.
  */
 export function bestByReps(sets: readonly StatSet[]): LiftDto['bestByReps'] {
-  const best = new Map<number | '13+', { weightG: number; date: string }>();
+  const best = new Map<number | '13+', { weightG: number; date: string; repsDone: number }>();
   for (const s of sets) {
     const key = s.reps > E1RM_MAX_REPS ? '13+' : s.reps;
     const prev = best.get(key);
-    if (!prev || s.weightG > prev.weightG || (s.weightG === prev.weightG && s.date < prev.date)) {
-      best.set(key, { weightG: s.weightG, date: s.date });
-    }
+    const better =
+      !prev ||
+      s.weightG > prev.weightG ||
+      (s.weightG === prev.weightG &&
+        (s.reps > prev.repsDone || (s.reps === prev.repsDone && s.date < prev.date)));
+    if (better) best.set(key, { weightG: s.weightG, date: s.date, repsDone: s.reps });
   }
   const order = (k: number | '13+') => (k === '13+' ? Infinity : k);
   return [...best.entries()]
     .sort(([a], [b]) => order(a) - order(b))
-    .map(([reps, v]) => ({ reps, weightG: v.weightG, date: v.date }));
+    .map(([reps, v]) => ({ reps, weightG: v.weightG, date: v.date, repsDone: v.repsDone }));
 }
 
 /**
@@ -196,7 +200,7 @@ export function prCount(sets: readonly StatSet[]): number {
 }
 
 /**
- * One lift's row on 2a. `sets` must be non-empty. `best` is 0 when no set counts for the
+ * One lift's row on 2a. `sets` must be non-empty. `best` is null when no set counts for the
  * metric (an e1RM lift only ever done for more than 12 reps).
  */
 export function liftSummary(
@@ -213,7 +217,7 @@ export function liftSummary(
     perDumbbell: exercise.perDumbbell,
     muscle: exercise.muscle,
     metric,
-    best: bestOf(days)?.value ?? 0,
+    best: bestOf(days)?.value ?? null,
     change: changeOver4Weeks(days, today),
     spark: spark(days),
     lastPrDate: lastPrDate(sets),
