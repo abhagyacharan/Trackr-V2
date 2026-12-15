@@ -22,6 +22,8 @@ import {
 } from '@/modules/exercises/components/exercise-form-sheet';
 import { LogSheet, type LogTarget } from '@/modules/lifts/components/log-sheet';
 import { useToday } from '@/modules/offline/use-today';
+import { StreakCard } from '@/modules/progress/components/streak-card';
+import { streakFromWeek } from '@/modules/progress/streak';
 import { DaySwitcher, SPLIT_HREF } from './components/day-switcher';
 import { ExerciseRow } from './components/exercise-row';
 import { ArrowRightLeft, Moon } from './components/icons';
@@ -235,6 +237,8 @@ export function TodayView({
     ? (data.splitDays.find((d) => d.id === data.nextUp.trainAnyway) ?? null)
     : null;
   const after = shown && !rest ? dayAfter(data) : null;
+  const streak = streakFromWeek(data.week, data.profile.daysPerWeek, data.date);
+  const habitsArea = <HabitsArea habits={data.habits} pending={pending} onTick={today.tickHabit} />;
 
   const changeAction = (desktop: boolean) =>
     trained ? (
@@ -383,7 +387,8 @@ export function TodayView({
             {changeAction(true)}
           </div>
         ) : null}
-        <HabitsArea />
+        <StreakCard streak={streak} className="mt-[22px]" />
+        {habitsArea}
       </ShellPanel>
 
       {/* phone header; on desktop the date and the day live in the panel */}
@@ -412,7 +417,8 @@ export function TodayView({
       )}
 
       <div className="lg:hidden">
-        <HabitsArea />
+        <StreakCard streak={streak} className="mt-[14px]" />
+        {habitsArea}
       </div>
 
       <div className="mb-6 hidden min-h-12 max-w-[1060px] items-center justify-between gap-4 lg:flex">
