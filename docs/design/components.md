@@ -64,6 +64,11 @@
 | Step list (install hint) | 1f | ours | an ordered list with icons |
 | Set chip (tap to edit, swipe to delete) | 1b | ours on Motion `drag` (`src/modules/lifts/components/set-chip.tsx`) | no library has a swipeable chip; the PR tag and pop follow the PR tag row; a Delete button does the same as the swipe |
 | Banner, error card, offline note | auth, 1a | shadcn `alert` | replaces our M0 versions |
+| Habit tile | 1a, Show all sheet | ours: a native `button` with `role="checkbox"` (`src/modules/habits/components/habit-tile.tsx`) | no library has a ring-to-check tile; the ring fills green in 120 ms ease-out, no bounce, instant under reduced motion (the duration token is 0 there); ", saved on this phone" for screen readers while a tick waits to sync |
+| Show all habits | 1a | `responsive-sheet` (sheet on the phone, dialog on desktop) + habit tiles in one column | spec m2 Q4; "Edit habits" leads to 4d |
+| Habit row (handle, name, last-7 squares, options) | 4d | shadcn `item` + Dice UI `sortable` (as 4b) + `responsive-sheet` popover for the row menu (`habit-menu.tsx`) | the seven squares are ours (eight-pixel squares in `good` or hairline); archive folds the row out in 200 ms (a grid-rows transition), Undo in a Sonner toast |
+| Suggestion chip | 4d empty | shadcn `button` (secondary, small, pill) | one tap adds the habit |
+| Exercise list row | 4e | shadcn `item` + `muscle-icon`; search is `input-group` | the same row look as 1d and 4b; archived ones collapse under "Show archived" with Restore |
 
 ### Overlays and feedback
 
