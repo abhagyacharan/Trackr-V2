@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
-import { isAcceptedDate } from '@/modules/today/dates';
+import { DEFAULT_TARGET, weekOf } from '@/modules/progress/streak';
+import { isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
 import { exercise, liftSet, splitDayExercise, user, workoutDay } from '../db/schema';
+import { getHabitsOn } from './habits';
 import { getProfile } from './profile';
 import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
 
@@ -48,6 +50,8 @@ export async function getTodayBootstrap(
     bestRows,
     e1rmRows,
     lastSessionRows,
+    habits,
+    gymDateRows,
   ] = await Promise.all([
     db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
     splitDaysOf(db, userId),
@@ -93,6 +97,8 @@ export async function getTodayBootstrap(
       )
       .where(eq(liftSet.userId, userId))
       .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
+    getHabitsOn(userId, date),
+    db.selectDistinct({ date: liftSet.date }).from(liftSet).where(eq(liftSet.userId, userId)),
   ]);
 
   const todaySets = todayRows.map(toSetDto);
@@ -160,10 +166,11 @@ export async function getTodayBootstrap(
   const chosenDayId = chosen?.splitDayId ?? null;
   const trainedToday = todaySets.length > 0;
   const up = nextUp({ date, days, chosenDayId, trainedToday, last });
+  const daysPerWeek = profile.daysPerWeek ?? DEFAULT_TARGET;
 
   return {
     date,
-    profile: { units: profile.units, timeZone: profile.timeZone },
+    profile: { units: profile.units, timeZone: profile.timeZone, daysPerWeek },
     splitDays: days.map((d) => ({
       id: d.id,
       name: d.name,
@@ -178,5 +185,11 @@ export async function getTodayBootstrap(
     exercises,
     todaySets,
     banners: { verifyEmail: account ? !account.emailVerified : false },
+    habits,
+    week: weekOf({
+      gymDates: gymDateRows.map((r) => r.date),
+      today: todayIn(profile.timeZone, now),
+      target: daysPerWeek,
+    }),
   };
 }

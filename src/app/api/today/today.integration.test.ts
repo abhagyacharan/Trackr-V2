@@ -1,12 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
+import { weekStart } from '@/modules/progress/streak';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '@/server/db';
 import { profile, user as userTable } from '@/server/db/schema';
 import { cleanup } from '../../../../tests/setup/auth-kit';
 import {
   addExercise,
+  addHabit,
   addSplit,
+  addTicks,
   getToday,
   m,
   makeUser,
@@ -58,7 +61,7 @@ describe('GET /api/today: the bootstrap', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       date: today(),
-      profile: { units: 'kg', timeZone: 'UTC' },
+      profile: { units: 'kg', timeZone: 'UTC', daysPerWeek: 3 },
       splitDays: [],
       chosenDayId: null,
       nextUp: { dayId: null, isRest: false, trainAnyway: null },
@@ -66,6 +69,8 @@ describe('GET /api/today: the bootstrap', () => {
       exercises: [],
       todaySets: [],
       banners: { verifyEmail: true },
+      habits: [],
+      week: { start: weekStart(today()), gymDates: [], streakBefore: 0 },
     });
     await db.update(userTable).set({ emailVerified: true }).where(eq(userTable.id, u.userId));
     expect((await getToday(u, today())).body.data?.banners.verifyEmail).toBe(false);
@@ -171,6 +176,49 @@ describe('GET /api/today: the bootstrap', () => {
   });
 });
 
+describe('GET /api/today: habits, week and target (M2)', () => {
+  it('lists active habits in order, ticked on the date asked for', async () => {
+    const u = await user();
+    const water = await addHabit(u.userId, 'Water', { position: 1 });
+    const creatine = await addHabit(u.userId, 'Creatine', { position: 0 });
+    const old = await addHabit(u.userId, 'Old habit', { position: 2, archived: true });
+    await addTicks(u.userId, water, [today()]);
+    await addTicks(u.userId, creatine, [day(-1)]);
+    await addTicks(u.userId, old, [today()]);
+
+    const now = (await getToday(u, today())).body.data!;
+    expect(now.habits).toEqual([
+      { id: creatine, name: 'Creatine', position: 0, doneToday: false },
+      { id: water, name: 'Water', position: 1, doneToday: true },
+    ]);
+    const yesterday = (await getToday(u, day(-1))).body.data!;
+    expect(yesterday.habits.map((h) => [h.name, h.doneToday])).toEqual([
+      ['Creatine', true],
+      ['Water', false],
+    ]);
+  });
+
+  it('gives the target and this week’s gym dates with the streak before it', async () => {
+    const u = await user();
+    await db.update(profile).set({ daysPerWeek: 2 }).where(eq(profile.userId, u.userId));
+    const ex = await addExercise(u.userId, 'Squat');
+    const mon = weekStart(today());
+    // Two weeks ago: 1 day (missed); last week: 2 days (met); this week: today, twice.
+    const dates = [addDays(mon, -14), addDays(mon, -7), addDays(mon, -6), today(), today()];
+    const r = await sync(
+      u,
+      dates.map((date) => m.upsert({ exerciseId: ex, date, weightG: 100_000, reps: 5 })),
+    );
+    expect(r.rejected).toEqual([]);
+
+    const data = (await getToday(u, today())).body.data!;
+    expect(data.profile.daysPerWeek).toBe(2);
+    expect(data.week).toEqual({ start: mon, gymDates: [today()], streakBefore: 1 });
+    // The week is today's, whatever date is asked for.
+    expect((await getToday(u, addDays(mon, -7))).body.data!.week).toEqual(data.week);
+  });
+});
+
 describe('ownership: user B against user A', () => {
   it('never shows A’s exercises, sets, split or days to B', async () => {
     const a = await user();
@@ -192,5 +240,21 @@ describe('ownership: user B against user A', () => {
     expect(seenByB.chosenDayId).toBeNull();
     expect(seenByB.trainedToday).toBe(false);
     expect(JSON.stringify(seenByB)).not.toContain(ex);
+  });
+
+  it('never shows A’s habits, ticks or gym days to B', async () => {
+    const a = await user();
+    const b = await user();
+    const ex = await addExercise(a.userId, 'Bench press');
+    const h = await addHabit(a.userId, 'Water');
+    await sync(a, [
+      m.upsert({ exerciseId: ex, date: today(), weightG: 60_000, reps: 5 }),
+      m.tick(h, today()),
+    ]);
+    expect((await getToday(a, today())).body.data!.habits).toHaveLength(1);
+    const seenByB = (await getToday(b, today())).body.data!;
+    expect(seenByB.habits).toEqual([]);
+    expect(seenByB.week.gymDates).toEqual([]);
+    expect(JSON.stringify(seenByB)).not.toContain(h);
   });
 });
