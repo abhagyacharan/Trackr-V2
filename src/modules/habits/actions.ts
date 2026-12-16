@@ -6,7 +6,8 @@ import { ActionError, guarded } from '@/server/actions/guarded';
 import { createLimiter } from '@/server/rate-limit';
 import { db } from '@/server/db';
 import { habit } from '@/server/db/schema';
-import { getHabits, type HabitLists } from '@/server/data/habits';
+import { getHabits } from '@/server/data/habits';
+import type { HabitLists } from '@/modules/progress/types';
 import type { Q } from '@/server/data/lifts';
 import { lockUser } from '@/server/data/split';
 import {
@@ -122,7 +123,7 @@ export const renameHabit = guardedHabits(RenameHabitInput, ({ userId, input }) =
 
 /**
  * Archives (ticks are kept) or brings back one of the user's habits. Brought back, it goes to
- * the end of the active list, if its name is free and there are fewer than 10 active.
+ * the end of the active list (or at `position`, the others renumbered), if its name is free and there are fewer than 10 active.
  */
 export const setHabitArchived = guardedHabits(SetHabitArchivedInput, ({ userId, input }) =>
   edit(userId, async (tx) => {
@@ -143,10 +144,26 @@ export const setHabitArchived = guardedHabits(SetHabitArchivedInput, ({ userId, 
     const active = await activeOf(tx, userId);
     await checkName(tx, userId, h.name, input.id);
     if (active.length >= MAX_ACTIVE_HABITS) throw new ActionError(HABIT_ERRORS.tooMany);
+    if (input.position === undefined) {
+      await tx
+        .update(habit)
+        .set({ archivedAt: null, position: nextPosition(active) })
+        .where(and(eq(habit.id, input.id), eq(habit.userId, userId)));
+      return;
+    }
+    // Back in its old place: the others keep their order and are numbered 0..n-1 around it.
+    const ordered = [...active].sort((a, b) => a.position - b.position).map((a) => a.id);
+    ordered.splice(Math.min(input.position, ordered.length), 0, input.id);
     await tx
       .update(habit)
-      .set({ archivedAt: null, position: nextPosition(active) })
+      .set({ archivedAt: null })
       .where(and(eq(habit.id, input.id), eq(habit.userId, userId)));
+    for (const [position, id] of ordered.entries()) {
+      await tx
+        .update(habit)
+        .set({ position })
+        .where(and(eq(habit.id, id), eq(habit.userId, userId)));
+    }
   }),
 );
 

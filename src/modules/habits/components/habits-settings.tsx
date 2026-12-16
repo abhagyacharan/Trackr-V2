@@ -29,10 +29,9 @@ import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 import { useOnline } from '@/lib/use-online';
 import { HabitName, MAX_ACTIVE_HABITS, MAX_HABIT_NAME } from '@/modules/habits/schema';
-import type { HabitDto } from '@/modules/progress/types';
+import type { HabitDto, HabitLists } from '@/modules/progress/types';
 import { SubPage } from '@/modules/split/components/sub-page';
 import { canMove, moveById } from '@/modules/split/components/editor-state';
-import type { HabitLists } from '@/server/data/habits';
 import { HabitMenu } from './habit-menu';
 import { useHabitsEditor, type EditResult, type HabitsEditor } from './use-habits-editor';
 
@@ -94,6 +93,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
   const menuHabit = active.find((h) => h.id === menuId) ?? null;
 
   function archive(h: HabitDto) {
+    const index = active.findIndex((x) => x.id === h.id);
     setLeaving((s) => new Set(s).add(h.id));
     window.setTimeout(
       () => {
@@ -105,7 +105,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
           });
           if (!res.ok) return;
           toast(`${h.name} archived`, {
-            action: { label: 'Undo', onClick: () => void editor.restore(h.id) },
+            action: { label: 'Undo', onClick: () => void editor.restore(h.id, index) },
           });
         });
       },
@@ -130,6 +130,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
   return (
     <SubPage
       title="Habits"
+      lede={active.length > 0 ? lede : undefined}
       actions={
         <span role="status" className="min-w-[56px] text-right text-sm text-muted">
           {editor.status === 'saving' ? 'Saving…' : editor.status === 'saved' ? 'Saved' : ''}
@@ -144,7 +145,6 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
         ) : null
       }
     >
-      {active.length > 0 ? <p className="mx-1 mb-[14px] text-sm text-muted">{lede}</p> : null}
       {online ? null : (
         <OfflineNote className="mb-3">
           Habits can be changed when you are back online. Ticking them on Today still works.

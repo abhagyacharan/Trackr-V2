@@ -41,15 +41,20 @@ const EMPTY_FORM: ExerciseFormValues = {
  * create. The list is the server's (props); after a save the page is refreshed. Editing needs
  * a connection (server actions).
  */
-export function ExerciseListPage({ exercises }: { exercises: ExerciseListItem[] }) {
+export function ExerciseListPage({
+  exercises,
+  today,
+}: {
+  exercises: ExerciseListItem[];
+  /** Today in the profile's time zone (YYYY-MM-DD), from the server. */
+  today: string;
+}) {
   const router = useRouter();
   const online = useOnline();
   const [query, setQuery] = React.useState('');
   const [showArchived, setShowArchived] = React.useState(false);
   const [form, setForm] = React.useState<{ key: number; initial: ExerciseFormValues } | null>(null);
   const opens = React.useRef(0);
-  // The year of "today" decides whether a date prints its year; the browser's clock is enough.
-  const today = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const open = (initial: ExerciseFormValues) => setForm({ key: ++opens.current, initial });
 

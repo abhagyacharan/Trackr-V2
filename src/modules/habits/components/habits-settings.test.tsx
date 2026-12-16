@@ -2,8 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HabitDto } from '@/modules/progress/types';
-import type { HabitLists } from '@/server/data/habits';
+import type { HabitDto, HabitLists } from '@/modules/progress/types';
 
 const actions = vi.hoisted(() => ({
   createHabit: vi.fn(),
@@ -17,8 +16,17 @@ vi.mock('@/components/ui/sonner', () => ({
 }));
 // The shell pieces are tested elsewhere.
 vi.mock('@/modules/split/components/sub-page', () => ({
-  SubPage: ({ children, foot }: { children: React.ReactNode; foot?: React.ReactNode }) => (
+  SubPage: ({
+    children,
+    foot,
+    lede,
+  }: {
+    children: React.ReactNode;
+    foot?: React.ReactNode;
+    lede?: React.ReactNode;
+  }) => (
     <div>
+      {lede ? <p>{lede}</p> : null}
       {children}
       {foot}
     </div>
@@ -143,7 +151,11 @@ describe('HabitsSettings', () => {
       action: { onClick: () => void };
     };
     await act(async () => opts.action.onClick());
-    expect(actions.setHabitArchived).toHaveBeenLastCalledWith({ id: water.id, archived: false });
+    expect(actions.setHabitArchived).toHaveBeenLastCalledWith({
+      id: water.id,
+      archived: false,
+      position: 0,
+    });
     vi.useRealTimers();
   });
 });

@@ -18,6 +18,7 @@ export function SubPage({
   title,
   backHref = '/settings',
   backLabel = 'Settings',
+  lede,
   actions,
   foot,
   children,
@@ -25,6 +26,8 @@ export function SubPage({
   title: string;
   backHref?: string;
   backLabel?: string;
+  /** A line under the title: in the desktop panel, and under the header on the phone (4d). */
+  lede?: React.ReactNode;
   actions?: React.ReactNode;
   foot?: React.ReactNode;
   children: React.ReactNode;
@@ -39,6 +42,7 @@ export function SubPage({
           </Link>
         </Button>
         <h1 className={cn(TITLE, 'mt-3 text-2xl [overflow-wrap:anywhere]')}>{title}</h1>
+        {lede ? <p className="mt-3 text-sm text-muted">{lede}</p> : null}
       </ShellPanel>
 
       <div className="flex min-h-[calc(100dvh-var(--space-4)-var(--dock)*2-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col lg:block lg:min-h-0 lg:max-w-[680px]">
@@ -66,6 +70,7 @@ export function SubPage({
           <div className="mb-3 hidden items-center justify-end gap-2 lg:flex">{actions}</div>
         ) : null}
 
+        {lede ? <p className="mx-1 mt-1 mb-[14px] text-sm text-muted lg:hidden">{lede}</p> : null}
         <div className="mt-2 lg:mt-0">{children}</div>
 
         {foot ? (

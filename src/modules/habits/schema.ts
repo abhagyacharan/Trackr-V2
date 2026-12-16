@@ -11,7 +11,12 @@ export const HabitName = z.string().trim().min(1).max(MAX_HABIT_NAME);
 
 export const CreateHabitInput = z.object({ name: HabitName });
 export const RenameHabitInput = z.object({ id: z.uuid(), name: HabitName });
-export const SetHabitArchivedInput = z.object({ id: z.uuid(), archived: z.boolean() });
+export const SetHabitArchivedInput = z.object({
+  id: z.uuid(),
+  archived: z.boolean(),
+  /** Bringing back only: the place to put it (0 = first; past the end = last). Default: the end. */
+  position: z.number().int().min(0).max(MAX_ACTIVE_HABITS).optional(),
+});
 /** Every active habit id, in the new order. */
 export const ReorderHabitsInput = z.object({
   ids: z.array(z.uuid()).min(1).max(MAX_ACTIVE_HABITS),

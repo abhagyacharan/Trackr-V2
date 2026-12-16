@@ -101,6 +101,9 @@ export type HabitDto = {
   last7: boolean[];
 };
 
+/** 4d's two lists (getHabits and every habit action return it). */
+export type HabitLists = { active: HabitDto[]; archived: HabitDto[] };
+
 export type HabitTodayDto = {
   id: string;
   name: string;
