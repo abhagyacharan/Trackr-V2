@@ -142,7 +142,11 @@ describe('HabitsSettings', () => {
       action: { onClick: () => void };
     };
     await act(async () => opts.action.onClick());
-    expect(actions.setHabitArchived).toHaveBeenLastCalledWith({ id: water.id, archived: false });
+    expect(actions.setHabitArchived).toHaveBeenLastCalledWith({
+      id: water.id,
+      archived: false,
+      position: 0,
+    });
     vi.useRealTimers();
   });
 });

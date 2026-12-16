@@ -116,8 +116,13 @@ export function useHabitsEditor(initial: HabitLists) {
         },
         "Couldn't archive the habit",
       ),
-    restore: (id: string) =>
-      send(() => setHabitArchived({ id, archived: false }), null, "Couldn't bring the habit back"),
+    /** Brings an archived habit back: at `position` (Undo) or at the end. */
+    restore: (id: string, position?: number) =>
+      send(
+        () => setHabitArchived({ id, archived: false, position }),
+        null,
+        "Couldn't bring the habit back",
+      ),
   };
 }
 

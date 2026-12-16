@@ -93,6 +93,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
   const menuHabit = active.find((h) => h.id === menuId) ?? null;
 
   function archive(h: HabitDto) {
+    const index = active.findIndex((x) => x.id === h.id);
     setLeaving((s) => new Set(s).add(h.id));
     window.setTimeout(
       () => {
@@ -104,7 +105,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
           });
           if (!res.ok) return;
           toast(`${h.name} archived`, {
-            action: { label: 'Undo', onClick: () => void editor.restore(h.id) },
+            action: { label: 'Undo', onClick: () => void editor.restore(h.id, index) },
           });
         });
       },

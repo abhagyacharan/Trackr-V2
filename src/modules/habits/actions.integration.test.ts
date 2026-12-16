@@ -204,6 +204,26 @@ describe('setHabitArchived', () => {
     expect((await setHabitArchived({ id: a, archived: false })).ok).toBe(true);
   });
 
+  it('brings one back at its old position, renumbering the others, clamped to the end', async () => {
+    const u = await as();
+    const [a, b] = await make(3);
+    await setHabitArchived({ id: b!, archived: true });
+    let r = await setHabitArchived({ id: b!, archived: false, position: 1 });
+    expect(names(r)).toEqual({ active: ['Habit 1', 'Habit 2', 'Habit 3'], archived: [] });
+    expect(r.ok && r.data.active.map((h) => h.position)).toEqual([0, 1, 2]);
+    await setHabitArchived({ id: a!, archived: true });
+    r = await setHabitArchived({ id: a!, archived: false, position: 9 });
+    expect(names(r)).toEqual({ active: ['Habit 2', 'Habit 3', 'Habit 1'], archived: [] });
+    expect(r.ok && r.data.active.map((h) => h.position)).toEqual([0, 1, 2]);
+    // Still refused over 10 active.
+    const old = await addHabit(u.userId, 'Old', { archived: true });
+    await make(7);
+    expect(await setHabitArchived({ id: old, archived: false, position: 0 })).toEqual({
+      ok: false,
+      error: HABIT_ERRORS.tooMany,
+    });
+  });
+
   it('refuses to bring one back over 10 active', async () => {
     const u = await as();
     const old = await addHabit(u.userId, 'Old', { archived: true });
