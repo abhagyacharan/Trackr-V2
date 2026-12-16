@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
-import { DEFAULT_TARGET, weekOf } from '@/modules/progress/streak';
-import { isAcceptedDate, todayIn } from '@/modules/today/dates';
+import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { DEFAULT_TARGET, weekOf, weekStart } from '@/modules/progress/streak';
+import type { WeekDto } from '@/modules/progress/types';
+import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
@@ -8,6 +9,32 @@ import { exercise, liftSet, splitDayExercise, user, workoutDay } from '../db/sch
 import { getHabitsOn } from './habits';
 import { getProfile } from './profile';
 import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
+
+/** Weeks of gym dates read first for TodayBootstrap.week; widened only for a longer streak. */
+export const STREAK_WINDOW_WEEKS = 12;
+
+/**
+ * TodayBootstrap.week without reading the whole history: gym dates from `weeks` weeks before
+ * this one. If the streak reaches back to the window's edge, the window grows (×4) and is read
+ * again, so the result equals weekOf over every gym date.
+ */
+export async function currentWeek(
+  userId: string,
+  today: string,
+  target: number,
+  weeks: number = STREAK_WINDOW_WEEKS,
+): Promise<WeekDto> {
+  const start = weekStart(today);
+  for (let w = Math.max(1, weeks); ; w *= 4) {
+    const rows = await db
+      .selectDistinct({ date: liftSet.date })
+      .from(liftSet)
+      .where(and(eq(liftSet.userId, userId), gte(liftSet.date, addDays(start, -7 * w))));
+    const week = weekOf({ gymDates: rows.map((r) => r.date), today, target });
+    // A run shorter than the window ended on a week inside it, read in full.
+    if (week.streakBefore < w) return week;
+  }
+}
 
 export class InvalidDateError extends Error {
   constructor() {
@@ -51,7 +78,7 @@ export async function getTodayBootstrap(
     e1rmRows,
     lastSessionRows,
     habits,
-    gymDateRows,
+    week,
   ] = await Promise.all([
     db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
     splitDaysOf(db, userId),
@@ -98,7 +125,7 @@ export async function getTodayBootstrap(
       .where(eq(liftSet.userId, userId))
       .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
     getHabitsOn(userId, date),
-    db.selectDistinct({ date: liftSet.date }).from(liftSet).where(eq(liftSet.userId, userId)),
+    currentWeek(userId, todayIn(profile.timeZone, now), profile.daysPerWeek ?? DEFAULT_TARGET),
   ]);
 
   const todaySets = todayRows.map(toSetDto);
@@ -186,10 +213,6 @@ export async function getTodayBootstrap(
     todaySets,
     banners: { verifyEmail: account ? !account.emailVerified : false },
     habits,
-    week: weekOf({
-      gymDates: gymDateRows.map((r) => r.date),
-      today: todayIn(profile.timeZone, now),
-      target: daysPerWeek,
-    }),
+    week,
   };
 }

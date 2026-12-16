@@ -78,10 +78,35 @@ describe('dayBests', () => {
   });
 
   it('weights a bodyweight lift with added weight by that weight (e1rm)', () => {
-    const plain = set(ago(1), 0, 12); // e1RM 0
+    const plain = set(ago(1), 0, 12); // 0 g: no estimate
     const loaded = set(ago(1), 20_000, 6); // 24 000
     const days = dayBests([plain, loaded], liftMetric('bodyweight', [plain, loaded]));
     expect(days).toEqual([{ date: ago(1), value: 24_000, pr: false, bestSetId: loaded.id }]);
+  });
+
+  it('drops unloaded days of a loaded bodyweight lift from points, spark, change and best', () => {
+    const sets = [
+      set(ago(40), 0, 12), // unloaded only: no value
+      set(ago(10), 10_000, 6), // 12 000
+      set(ago(5), 0, 15), // unloaded only
+      set(ago(2), 0, 10), // unloaded only
+    ];
+    const metric = liftMetric('bodyweight', sets);
+    expect(metric).toBe('e1rm');
+    const days = dayBests(sets, metric);
+    expect(days.map((d) => d.value)).toEqual([null, 12_000, null, null]);
+    expect(days[3].bestSetId).toBe(sets[3].id); // still in the history
+    expect(chartPoints(days, 'all', TODAY)).toEqual([{ date: ago(10), value: 12_000, pr: false }]);
+    expect(spark(days)).toEqual([12_000]);
+    expect(bestOf(days)).toEqual({ value: 12_000, date: ago(10) });
+    // the 0 g day 40 days ago has no value, so nothing counts in the 28 days before
+    expect(changeOver4Weeks(days, TODAY)).toBe('new');
+    expect(bestByReps(sets)).toEqual([
+      { reps: 6, weightG: 10_000, date: ago(10), repsDone: 6 },
+      { reps: 10, weightG: 0, date: ago(2), repsDone: 10 },
+      { reps: 12, weightG: 0, date: ago(40), repsDone: 12 },
+      { reps: '13+', weightG: 0, date: ago(5), repsDone: 15 },
+    ]);
   });
 
   it('marks a day as a PR day if any set that day has a PR kind', () => {

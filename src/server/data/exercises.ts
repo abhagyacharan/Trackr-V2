@@ -1,7 +1,40 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { ExerciseListItem } from '@/modules/progress/types';
 import { db } from '../db';
 import { exercise, liftSet } from '../db/schema';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type OwnedExercise = Pick<
+  ExerciseListItem,
+  'id' | 'name' | 'kind' | 'perDumbbell' | 'muscle' | 'archived'
+>;
+
+/**
+ * One of the signed-in user's exercises (archived too), or null when the id is malformed,
+ * missing or another user's: the same answer (404, screen 9a).
+ */
+export async function getOwnedExercise(
+  userId: string,
+  exerciseId: string,
+): Promise<OwnedExercise | null> {
+  if (!UUID_RE.test(exerciseId)) return null;
+  const [row] = await db
+    .select({
+      id: exercise.id,
+      name: exercise.name,
+      kind: exercise.kind,
+      perDumbbell: exercise.perDumbbell,
+      muscle: exercise.muscle,
+      archivedAt: exercise.archivedAt,
+    })
+    .from(exercise)
+    .where(and(eq(exercise.id, exerciseId), eq(exercise.userId, userId)))
+    .limit(1);
+  if (!row) return null;
+  const { archivedAt, ...rest } = row;
+  return { ...rest, archived: archivedAt != null };
+}
 
 /**
  * The user's exercises for 4e (active and archived), A–Z ignoring case, each with the number

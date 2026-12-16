@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { z } from 'zod';
 import { LiftView } from '@/modules/progress/components/lift-view';
 import { todayIn } from '@/modules/today/dates';
 import { requireUser } from '@/server/auth/session';
-import { getExerciseList } from '@/server/data/exercises';
+import { getOwnedExercise } from '@/server/data/exercises';
 import { getProfile } from '@/server/data/profile';
 
 export const metadata: Metadata = { title: 'Lift · Trackr' };
@@ -18,9 +17,10 @@ export const metadata: Metadata = { title: 'Lift · Trackr' };
 export default async function LiftPage({ params }: { params: Promise<{ exerciseId: string }> }) {
   const { exerciseId } = await params;
   const user = await requireUser(`/progress/${encodeURIComponent(exerciseId)}`);
-  if (!z.uuid().safeParse(exerciseId).success) notFound();
-  const [exercises, profile] = await Promise.all([getExerciseList(user.id), getProfile(user.id)]);
-  const ex = exercises.find((e) => e.id === exerciseId);
+  const [ex, profile] = await Promise.all([
+    getOwnedExercise(user.id, exerciseId),
+    getProfile(user.id),
+  ]);
   if (!ex) notFound();
   return (
     <LiftView

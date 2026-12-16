@@ -4,6 +4,7 @@ import { weekStart } from '@/modules/progress/streak';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '@/server/db';
 import { profile, user as userTable } from '@/server/db/schema';
+import { STREAK_WINDOW_WEEKS, currentWeek } from '@/server/data/today';
 import { cleanup } from '../../../../tests/setup/auth-kit';
 import {
   addExercise,
@@ -216,6 +217,50 @@ describe('GET /api/today: habits, week and target (M2)', () => {
     expect(data.week).toEqual({ start: mon, gymDates: [today()], streakBefore: 1 });
     // The week is today's, whatever date is asked for.
     expect((await getToday(u, addDays(mon, -7))).body.data!.week).toEqual(data.week);
+  });
+
+  it('counts a streak longer than the first window of weeks read', async () => {
+    const u = await user();
+    await db.update(profile).set({ daysPerWeek: 1 }).where(eq(profile.userId, u.userId));
+    const ex = await addExercise(u.userId, 'Squat');
+    const mon = weekStart(today());
+    const weeksBack = (ns: number[]) =>
+      sync(
+        u,
+        ns.map((n) =>
+          m.upsert({ exerciseId: ex, date: addDays(mon, -7 * n), weightG: 60_000, reps: 5 }),
+        ),
+      );
+    // Met every week from 1 to W + 2 back: past the window, so it widens.
+    const W = STREAK_WINDOW_WEEKS;
+    await weeksBack(Array.from({ length: W + 2 }, (_, i) => i + 1));
+    expect((await getToday(u, today())).body.data!.week.streakBefore).toBe(W + 2);
+    expect(await currentWeek(u.userId, today(), 1, 2)).toEqual({
+      start: mon,
+      gymDates: [],
+      streakBefore: W + 2,
+    });
+
+    // A missed week W + 3 back, then met again before it: the run stops at the gap.
+    await weeksBack([W + 4, W + 5]);
+    expect((await getToday(u, today())).body.data!.week.streakBefore).toBe(W + 2);
+  });
+
+  it('stops at a missed week exactly at the window edge', async () => {
+    const u = await user();
+    await db.update(profile).set({ daysPerWeek: 1 }).where(eq(profile.userId, u.userId));
+    const ex = await addExercise(u.userId, 'Squat');
+    const mon = weekStart(today());
+    // Met weeks 1..3 back, week 4 missed, week 5 met; a window of 3 or 4 weeks.
+    await sync(
+      u,
+      [1, 2, 3, 5].map((n) =>
+        m.upsert({ exerciseId: ex, date: addDays(mon, -7 * n), weightG: 60_000, reps: 5 }),
+      ),
+    );
+    for (const w of [1, 3, 4, 12]) {
+      expect((await currentWeek(u.userId, today(), 1, w)).streakBefore, `window ${w}`).toBe(3);
+    }
   });
 });
 
