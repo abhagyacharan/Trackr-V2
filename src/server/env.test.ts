@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, features, parseEnv } from './env';
+import { EnvError, GOOGLE_URL_DEFAULTS, features, googleUrls, parseEnv } from './env';
 
 const good = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:5434/db',
@@ -86,5 +86,40 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...prod, ENABLE_DEV_OUTBOX: '1' })).toThrow(
       /ENABLE_DEV_OUTBOX must not be on/,
     );
+  });
+
+  it('uses Google’s real URLs unless overridden, and refuses overrides on https', () => {
+    expect(googleUrls(parseEnv(good))).toEqual(GOOGLE_URL_DEFAULTS);
+    expect(GOOGLE_URL_DEFAULTS).toEqual({
+      oauth: 'https://accounts.google.com',
+      token: 'https://oauth2.googleapis.com',
+      healthApi: 'https://health.googleapis.com',
+    });
+    const fake = parseEnv({
+      ...good,
+      GOOGLE_OAUTH_URL: 'http://127.0.0.1:4010/',
+      GOOGLE_TOKEN_URL: 'http://127.0.0.1:4010',
+      GOOGLE_HEALTH_API_URL: '',
+    });
+    expect(googleUrls(fake)).toEqual({
+      oauth: 'http://127.0.0.1:4010',
+      token: 'http://127.0.0.1:4010',
+      healthApi: 'https://health.googleapis.com',
+    });
+    expect(() => parseEnv({ ...good, GOOGLE_TOKEN_URL: 'not a url' })).toThrow(/GOOGLE_TOKEN_URL/);
+    expect(() => parseEnv(prod)).not.toThrow();
+    for (const name of ['GOOGLE_OAUTH_URL', 'GOOGLE_TOKEN_URL', 'GOOGLE_HEALTH_API_URL']) {
+      expect(() => parseEnv({ ...prod, [name]: 'http://127.0.0.1:4010' }), name).toThrow(
+        new RegExp(`${name} must not be set when BETTER_AUTH_URL is https`),
+      );
+    }
+  });
+
+  it('takes DISABLE_JOBS as 0 or 1 only', () => {
+    expect(parseEnv(good).DISABLE_JOBS).toBeUndefined();
+    expect(parseEnv({ ...good, DISABLE_JOBS: '1' }).DISABLE_JOBS).toBe('1');
+    expect(parseEnv({ ...good, DISABLE_JOBS: '0' }).DISABLE_JOBS).toBe('0');
+    expect(parseEnv({ ...good, DISABLE_JOBS: '' }).DISABLE_JOBS).toBeUndefined();
+    expect(() => parseEnv({ ...good, DISABLE_JOBS: 'true' })).toThrow(/DISABLE_JOBS/);
   });
 });
