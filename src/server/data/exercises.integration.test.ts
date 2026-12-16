@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import { addExercise, m, makeUser, sync } from '../../../tests/setup/lift-kit';
-import { getExerciseList } from './exercises';
+import { getExerciseList, getOwnedExercise } from './exercises';
 
 const userIds: string[] = [];
 const ips: string[] = [];
@@ -88,5 +88,30 @@ describe('getExerciseList', () => {
     await sync(a, [m.upsert({ exerciseId: exA, date: today(), weightG: 60_000, reps: 5 })]);
     const seenByB = await getExerciseList(b.userId);
     expect(seenByB.map((e) => [e.id, e.daysLogged, e.lastLogged])).toEqual([[exB, 0, null]]);
+  });
+});
+
+describe('getOwnedExercise', () => {
+  it('gives the user’s exercise, archived too', async () => {
+    const u = await user();
+    const dips = await addExercise(u.userId, 'Dips', { kind: 'bodyweight', archived: true });
+    expect(await getOwnedExercise(u.userId, dips)).toEqual({
+      id: dips,
+      name: 'Dips',
+      kind: 'bodyweight',
+      perDumbbell: false,
+      muscle: null,
+      archived: true,
+    });
+  });
+
+  it('is null for a malformed, missing or not-owned id', async () => {
+    const a = await user();
+    const b = await user();
+    const bench = await addExercise(a.userId, 'Bench press');
+    expect(await getOwnedExercise(b.userId, bench)).toBeNull();
+    expect(await getOwnedExercise(a.userId, crypto.randomUUID())).toBeNull();
+    expect(await getOwnedExercise(a.userId, 'not-a-uuid')).toBeNull();
+    expect(await getOwnedExercise(a.userId, bench)).not.toBeNull();
   });
 });
