@@ -417,6 +417,42 @@ describe('clearOfflineData', () => {
     expect(getEngine(userId)).not.toBe(e);
   });
 
+  it('dropFailed deletes rejected sets but never anything still waiting', async () => {
+    const userId = vid();
+    const e = getEngine(userId);
+    await e.ready;
+    e.tickHabit(DATE, vid(), true); // no network in unit tests: stays waiting
+    await e.flushWrites();
+    expect(await clearOfflineData(userId, { dropFailed: true })).toEqual({
+      cleared: false,
+      pending: 1,
+      failed: 0,
+    });
+    expect((await indexedDB.databases()).map((d) => d.name)).toContain(dbName(userId));
+    await clearOfflineData(userId, { force: true });
+
+    // Only a rejected set left (as a previous session left it): dropped.
+    const other = vid();
+    const store = await openStore(other);
+    const ex = exercise();
+    const s = setDto({ exerciseId: ex.id });
+    const set = {
+      id: s.id,
+      exerciseId: ex.id,
+      date: s.date,
+      weightG: s.weightG,
+      reps: s.reps,
+      loggedAt: s.loggedAt,
+    };
+    await store.putFailed([
+      { mid: vid(), error: 'invalid_date', mutation: { type: 'set.upsert', mid: vid(), set } },
+    ]);
+    store.close();
+    expect(await clearOfflineData(other)).toMatchObject({ cleared: false, failed: 1 });
+    expect(await clearOfflineData(other, { dropFailed: true })).toMatchObject({ cleared: true });
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain(dbName(other));
+  });
+
   it('clears a user with nothing unsynced, and leaves other users alone', async () => {
     const a = vid();
     const b = vid();

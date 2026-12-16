@@ -71,13 +71,14 @@ export async function syncBeforeSignOut(userId: string): Promise<Unsynced> {
 /**
  * Sign-out's clear for `userId` (every user on this browser when not given).
  * First a last sync, with any backoff dropped. If sets are still waiting or failed, nothing is
- * deleted and `cleared` is false, so the caller can ask; `force` deletes them anyway.
+ * deleted and `cleared` is false, so the caller can ask; `force` deletes them anyway, and
+ * `dropFailed` deletes when only server-rejected sets are left (never anything still waiting).
  * Otherwise the engine stops, and the database and the cached pages are deleted.
  * Never throws: storage that cannot be read has nothing in it to lose.
  */
 export async function clearOfflineData(
   userId?: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; dropFailed?: boolean } = {},
 ): Promise<ClearResult> {
   const total: Unsynced = { pending: 0, failed: 0 };
   try {
@@ -88,7 +89,12 @@ export async function clearOfflineData(
       total.pending += c.pending;
       total.failed += c.failed;
     }
-    if (!opts.force && total.pending + total.failed > 0) return { cleared: false, ...total };
+    const keep = opts.force
+      ? false
+      : opts.dropFailed
+        ? total.pending > 0
+        : total.pending + total.failed > 0;
+    if (keep) return { cleared: false, ...total };
 
     const engines = takeEngines(userId);
     await Promise.all(engines.map((e) => e.close().catch(() => undefined)));
