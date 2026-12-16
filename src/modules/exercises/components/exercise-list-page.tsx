@@ -27,6 +27,7 @@ import { setExerciseArchived } from '../actions';
 import { ExerciseFormSheet, type ExerciseFormValues } from './exercise-form-sheet';
 import { exerciseSubline, matchesSearch } from './exercise-list-rows';
 import { MuscleIcon } from './muscle-icon';
+import { KeepPageOffline } from '@/modules/offline/keep-page-offline';
 
 const EMPTY_FORM: ExerciseFormValues = {
   name: '',
@@ -112,146 +113,149 @@ export function ExerciseListPage({
   );
 
   return (
-    <SubPage
-      title="Exercises"
-      foot={
-        <Button pill block disabled={!online} onClick={() => open(EMPTY_FORM)}>
-          <Plus aria-hidden="true" />
-          New exercise
-        </Button>
-      }
-    >
-      {online ? null : (
-        <OfflineNote className="mb-3">
-          Exercises can be changed when you are back online. Logging on Today still works.
-        </OfflineNote>
-      )}
+    <>
+      <KeepPageOffline />
+      <SubPage
+        title="Exercises"
+        foot={
+          <Button pill block disabled={!online} onClick={() => open(EMPTY_FORM)}>
+            <Plus aria-hidden="true" />
+            New exercise
+          </Button>
+        }
+      >
+        {online ? null : (
+          <OfflineNote className="mb-3">
+            Exercises can be changed when you are back online. Logging on Today still works.
+          </OfflineNote>
+        )}
 
-      {nothing ? (
-        <Empty variant="dashed">
-          <EmptyTitle>No exercises yet</EmptyTitle>
-          <EmptyDescription>
-            Exercises you log or add to your split show up here. The built-in library is in Log an
-            exercise (+).
-          </EmptyDescription>
-        </Empty>
-      ) : (
-        <>
-          <InputGroup className="mb-3">
-            <InputGroupAddon>
-              <Search aria-hidden="true" size={20} />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              aria-label="Search exercises"
-              placeholder="Search your exercises"
-              autoComplete="off"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query ? (
-              <InputGroupAddon align="inline-end">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Clear search"
-                  onClick={() => setQuery('')}
-                >
-                  <X />
-                </Button>
+        {nothing ? (
+          <Empty variant="dashed">
+            <EmptyTitle>No exercises yet</EmptyTitle>
+            <EmptyDescription>
+              Exercises you log or add to your split show up here. The built-in library is in Log an
+              exercise (+).
+            </EmptyDescription>
+          </Empty>
+        ) : (
+          <>
+            <InputGroup className="mb-3">
+              <InputGroupAddon>
+                <Search aria-hidden="true" size={20} />
               </InputGroupAddon>
-            ) : null}
-          </InputGroup>
-
-          {noMatch ? (
-            <Empty>
-              <EmptyTitle>No exercise called &quot;{query.trim()}&quot;</EmptyTitle>
-              <EmptyDescription>Check the spelling, or create it.</EmptyDescription>
-              <EmptyContent>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!online}
-                  onClick={() => open({ ...EMPTY_FORM, name: query.trim() })}
-                >
-                  <Plus aria-hidden="true" />
-                  Create &quot;{query.trim()}&quot;
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <>
-              {active.length > 0 ? <ItemGroup>{active.map(row)}</ItemGroup> : null}
-              {archived.length > 0 ? (
-                <div className={active.length > 0 ? 'mt-3' : undefined}>
-                  <button
-                    type="button"
-                    aria-expanded={archivedOpen}
-                    aria-controls="archived-exercises"
-                    onClick={() => setShowArchived((v) => !v)}
-                    className={cn(
-                      'flex min-h-[56px] w-full items-center gap-3 rounded-md bg-surface px-4 text-left text-base text-muted',
-                      FOCUS,
-                    )}
+              <InputGroupInput
+                type="search"
+                aria-label="Search exercises"
+                placeholder="Search your exercises"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query ? (
+                <InputGroupAddon align="inline-end">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Clear search"
+                    onClick={() => setQuery('')}
                   >
-                    <Archive aria-hidden="true" size={20} />
-                    <span className="flex-1">
-                      {archivedOpen ? 'Hide archived' : 'Show archived'} ({archived.length})
-                    </span>
-                    {archivedOpen ? (
-                      <ChevronUp aria-hidden="true" size={20} />
-                    ) : (
-                      <ChevronDown aria-hidden="true" size={20} />
-                    )}
-                  </button>
-                  {archivedOpen ? (
-                    <ItemGroup id="archived-exercises" className="mt-[2px]">
-                      {archived.map((e) => (
-                        <div role="listitem" key={e.id}>
-                          <Item size="row">
-                            <ItemMedia variant="icon">
-                              <MuscleIcon muscle={e.muscle} />
-                            </ItemMedia>
-                            <ItemContent>
-                              <ItemTitle className="text-muted">{e.name}</ItemTitle>
-                              <ItemDescription>{exerciseSubline(e, today)}</ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Restore ${e.name}`}
-                                disabled={!online}
-                                onClick={() => void restore(e)}
-                              >
-                                Restore
-                              </Button>
-                            </ItemActions>
-                          </Item>
-                        </div>
-                      ))}
-                    </ItemGroup>
-                  ) : null}
-                </div>
+                    <X />
+                  </Button>
+                </InputGroupAddon>
               ) : null}
-            </>
-          )}
-        </>
-      )}
+            </InputGroup>
 
-      {form ? (
-        <ExerciseFormSheet
-          key={form.key}
-          open
-          onOpenChange={(o) => !o && setForm(null)}
-          initial={form.initial}
-          ownNames={activeAll.map((e) => e.name)}
-          onSaved={() => {
-            setForm(null);
-            router.refresh();
-          }}
-        />
-      ) : null}
-    </SubPage>
+            {noMatch ? (
+              <Empty>
+                <EmptyTitle>No exercise called &quot;{query.trim()}&quot;</EmptyTitle>
+                <EmptyDescription>Check the spelling, or create it.</EmptyDescription>
+                <EmptyContent>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!online}
+                    onClick={() => open({ ...EMPTY_FORM, name: query.trim() })}
+                  >
+                    <Plus aria-hidden="true" />
+                    Create &quot;{query.trim()}&quot;
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <>
+                {active.length > 0 ? <ItemGroup>{active.map(row)}</ItemGroup> : null}
+                {archived.length > 0 ? (
+                  <div className={active.length > 0 ? 'mt-3' : undefined}>
+                    <button
+                      type="button"
+                      aria-expanded={archivedOpen}
+                      aria-controls="archived-exercises"
+                      onClick={() => setShowArchived((v) => !v)}
+                      className={cn(
+                        'flex min-h-[56px] w-full items-center gap-3 rounded-md bg-surface px-4 text-left text-base text-muted',
+                        FOCUS,
+                      )}
+                    >
+                      <Archive aria-hidden="true" size={20} />
+                      <span className="flex-1">
+                        {archivedOpen ? 'Hide archived' : 'Show archived'} ({archived.length})
+                      </span>
+                      {archivedOpen ? (
+                        <ChevronUp aria-hidden="true" size={20} />
+                      ) : (
+                        <ChevronDown aria-hidden="true" size={20} />
+                      )}
+                    </button>
+                    {archivedOpen ? (
+                      <ItemGroup id="archived-exercises" className="mt-[2px]">
+                        {archived.map((e) => (
+                          <div role="listitem" key={e.id}>
+                            <Item size="row">
+                              <ItemMedia variant="icon">
+                                <MuscleIcon muscle={e.muscle} />
+                              </ItemMedia>
+                              <ItemContent>
+                                <ItemTitle className="text-muted">{e.name}</ItemTitle>
+                                <ItemDescription>{exerciseSubline(e, today)}</ItemDescription>
+                              </ItemContent>
+                              <ItemActions>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`Restore ${e.name}`}
+                                  disabled={!online}
+                                  onClick={() => void restore(e)}
+                                >
+                                  Restore
+                                </Button>
+                              </ItemActions>
+                            </Item>
+                          </div>
+                        ))}
+                      </ItemGroup>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </>
+        )}
+
+        {form ? (
+          <ExerciseFormSheet
+            key={form.key}
+            open
+            onOpenChange={(o) => !o && setForm(null)}
+            initial={form.initial}
+            ownNames={activeAll.map((e) => e.name)}
+            onSaved={() => {
+              setForm(null);
+              router.refresh();
+            }}
+          />
+        ) : null}
+      </SubPage>
+    </>
   );
 }
