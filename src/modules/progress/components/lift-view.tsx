@@ -400,7 +400,7 @@ function Filled({
         </ToggleGroup>
       </div>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <div className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6">
         <div>{chart}</div>
         {cells.length ? (
           <section aria-labelledby="reps-h" className="lg:-mt-5">
@@ -409,7 +409,7 @@ function Filled({
                 Best by reps
               </h2>
             </div>
-            <ul className="grid grid-cols-4 gap-[2px] overflow-hidden rounded-md bg-background">
+            <ul className="grid grid-cols-4 gap-[2px] overflow-hidden rounded-md bg-background lg:grid-cols-3">
               {cells.map((c) => (
                 <li
                   key={c.key}
