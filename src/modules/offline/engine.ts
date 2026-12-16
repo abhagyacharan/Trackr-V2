@@ -23,6 +23,7 @@ import { MAX_MUTATIONS, type Mutation, type SyncResponse } from '@/modules/sync/
 import type { SetDto, TodayBootstrap } from '@/modules/today/types';
 import type { OfflineStore } from './store';
 import type {
+  CacheRecord,
   FailedItem,
   LogSetInput,
   LogSetResult,
@@ -102,7 +103,10 @@ export class OfflineEngine {
   private listeners = new Set<() => void>();
   private syncedListeners = new Set<() => void>();
   /** Cached reads (use-progress.ts) as last read or written on this page. */
-  private cache = new Map<string, unknown>();
+  /** null: deleted on this page (the database delete may still be on its way). */
+  private cache = new Map<string, CacheRecord | null>();
+  /** When a sync batch last applied something (ms): cached reads older than it are stale. */
+  private lastApplied = 0;
   private version = 0;
   private views = new Map<string, { version: number; view: TodayView }>();
   private seqCounter = 0;
@@ -516,30 +520,43 @@ export class OfflineEngine {
 
   /** The last copy kept under `key`: from memory, else from IndexedDB; undefined if none. */
   async readCache<T>(key: string): Promise<T | undefined> {
-    if (this.cache.has(key)) return this.cache.get(key) as T;
+    return (await this.readCacheRecord(key))?.data as T | undefined;
+  }
+
+  /** As readCache, with when it was fetched. */
+  async readCacheRecord(key: string): Promise<CacheRecord | undefined> {
+    if (this.cache.has(key)) return this.cache.get(key) ?? undefined;
     await this.ready;
     if (!this.storeOk || this.closed) return undefined;
     try {
       const rec = await (await this.storePromise).getCache(key);
       // A write may have landed while reading: the newer copy wins.
-      if (this.cache.has(key)) return this.cache.get(key) as T;
-      return rec ? (rec.data as T) : undefined;
+      return this.cache.has(key) ? (this.cache.get(key) ?? undefined) : rec;
     } catch {
       return undefined;
     }
   }
 
+  /**
+   * Whether the copy was fetched within `maxAgeMs` and after the last batch this page saw
+   * applied (a set logged since may have changed it).
+   */
+  isFresh(record: CacheRecord, maxAgeMs: number): boolean {
+    const at = Date.parse(record.fetchedAt);
+    return Number.isFinite(at) && at >= this.lastApplied && this.now().getTime() - at < maxAgeMs;
+  }
+
   /** Keep `data` under `key` (memory now, IndexedDB in the background). */
   writeCache(key: string, data: unknown): void {
     if (this.closed) return;
-    this.cache.set(key, data);
-    const record = { key, data, fetchedAt: this.now().toISOString() };
+    const record: CacheRecord = { key, data, fetchedAt: this.now().toISOString() };
+    this.cache.set(key, record);
     this.persist((s) => s.putCache(record));
   }
 
   /** Forget the copy under `key` (the server says it no longer exists). */
   deleteCache(key: string): void {
-    this.cache.delete(key);
+    this.cache.set(key, null);
     this.persist((s) => s.deleteCache(key));
   }
 
@@ -685,6 +702,7 @@ export class OfflineEngine {
       ? await this.locks.request(`trackr-sync-${this.userId}`, run)
       : await run();
     if (appliedAny) {
+      this.lastApplied = this.now().getTime();
       for (const fn of this.syncedListeners) fn();
       await Promise.all([...this.watched.keys()].map((d) => this.load(d)));
     }

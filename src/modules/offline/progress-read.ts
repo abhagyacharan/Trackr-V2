@@ -179,12 +179,7 @@ export class LiftRead extends CachedRead<LiftDto> {
   }
 
   private page(cursor?: string): Promise<Fetched<LiftDto>> {
-    const q = new URLSearchParams({ range: this.range });
-    if (cursor) q.set('cursor', cursor);
-    return getJson<LiftDto>(
-      this.engine,
-      `/api/progress/${encodeURIComponent(this.exerciseId)}?${q.toString()}`,
-    );
+    return fetchLiftPage(this.engine, this.exerciseId, this.range, cursor);
   }
 
   protected async fetchFresh(): Promise<Fetched<{ data: LiftDto; cache: LiftDto }>> {
@@ -226,6 +221,58 @@ export class LiftRead extends CachedRead<LiftDto> {
     } else {
       // Nothing more shown; the list stays as it is and loadMore can be called again.
       this.set({ loadingMore: false });
+    }
+  }
+}
+
+/** One page of GET /api/progress/[exerciseId]. */
+function fetchLiftPage(
+  engine: OfflineEngine,
+  exerciseId: string,
+  range: LiftRange,
+  cursor?: string,
+): Promise<Fetched<LiftDto>> {
+  const q = new URLSearchParams({ range });
+  if (cursor) q.set('cursor', cursor);
+  return getJson<LiftDto>(
+    engine,
+    `/api/progress/${encodeURIComponent(exerciseId)}?${q.toString()}`,
+  );
+}
+
+/** A warmed lift younger than this is not fetched again (unless a batch applied since). */
+export const WARM_FRESH_MS = 60 * 60 * 1000;
+
+const warming = new WeakMap<OfflineEngine, Set<string>>();
+
+/**
+ * Keep these lifts' 2b data (range 3M, the first page: what 2b opens on) in the offline cache,
+ * so a lift opens offline without a visit online first. 2a calls it next to warmPages. One
+ * request at a time, online only; a copy that is still fresh is skipped; a 404 deletes the
+ * copy; the first network failure stops the run. Never throws.
+ */
+export async function warmLifts(engine: OfflineEngine, ids: readonly string[]): Promise<void> {
+  let busy = warming.get(engine);
+  if (!busy) {
+    busy = new Set();
+    warming.set(engine, busy);
+  }
+  for (const id of ids) {
+    if (!engine.isOnline()) return;
+    const key = liftKey(id, '3m');
+    if (busy.has(key)) continue;
+    busy.add(key);
+    try {
+      const rec = await engine.readCacheRecord(key);
+      if (rec && engine.isFresh(rec, WARM_FRESH_MS)) continue;
+      const r = await fetchLiftPage(engine, id, '3m');
+      if (r.kind === 'ok') engine.writeCache(key, r.data);
+      else if (r.kind === 'not_found') engine.deleteCache(key);
+      else if (r.kind === 'network') return;
+    } catch {
+      return;
+    } finally {
+      busy.delete(key);
     }
   }
 }

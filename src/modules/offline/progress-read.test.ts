@@ -4,7 +4,7 @@ import type { LiftDto, ProgressDto } from '@/modules/progress/types';
 import type { Mutation } from '@/modules/sync/schema';
 import { OfflineEngine } from './engine';
 import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
-import { LiftRead, ProgressRead, liftKey } from './progress-read';
+import { LiftRead, ProgressRead, liftKey, warmLifts } from './progress-read';
 import { deleteStores, openStore } from './store';
 
 type Reply = 'network' | { status: number; body?: unknown };
@@ -251,6 +251,81 @@ describe('LiftRead', () => {
     await r.loadMore();
     expect(r.snapshot).toMatchObject({ status: 'ready', loadingMore: false, data: first });
     await e.close();
+    await deleteStores(h.userId);
+  });
+});
+
+describe('warmLifts', () => {
+  it('caches each lift’s 3M first page, skips fresh copies, deletes on 404, and refetches after a sync', async () => {
+    const h = harness();
+    const [a, b, gone] = [vid(), vid(), vid()];
+    h.server.route = (url) =>
+      url.includes(gone)
+        ? { status: 404, body: { ok: false, error: 'not_found' } }
+        : ok(lift([DATE], '2026-12-10'));
+    // A stale copy from an earlier visit.
+    const store = await openStore(h.userId);
+    await store.putCache({
+      key: liftKey(gone, '3m'),
+      data: lift([DATE], null),
+      fetchedAt: '2026-01-01T00:00:00.000Z',
+    });
+    store.close();
+    const e = h.make();
+    await warmLifts(e, [a, b, gone]);
+    expect(h.calls).toEqual([
+      `/api/progress/${a}?range=3m`,
+      `/api/progress/${b}?range=3m`,
+      `/api/progress/${gone}?range=3m`,
+    ]);
+    expect((await e.readCache<LiftDto>(liftKey(a, '3m')))?.history).toHaveLength(1);
+    expect(await e.readCache(liftKey(gone, '3m'))).toBeUndefined();
+
+    // Fresh: not fetched again.
+    await warmLifts(e, [a, b]);
+    expect(h.calls).toHaveLength(3);
+
+    // A batch applied since: stale, fetched again.
+    await e.load(DATE);
+    e.logSet({ exerciseId: exercise().id, date: DATE, weightG: 1000, reps: 5 });
+    await e.sync();
+    await new Promise((r) => setTimeout(r, 2));
+    await warmLifts(e, [a]);
+    expect(h.calls).toHaveLength(4);
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
+  it('does nothing offline and stops at the first network failure', async () => {
+    const h = harness();
+    const e = h.make();
+    h.state.online = false;
+    await warmLifts(e, [vid()]);
+    expect(h.calls).toEqual([]);
+    h.state.online = true;
+    h.server.route = () => 'network';
+    await warmLifts(e, [vid(), vid()]);
+    expect(h.calls).toHaveLength(1);
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
+  it('a warmed lift opens offline from the cache', async () => {
+    const h = harness();
+    const id = vid();
+    h.server.route = () => ok(lift(['2026-12-14', '2026-12-10'], null));
+    const e = h.make();
+    await warmLifts(e, [id]);
+    await e.flushWrites();
+    await e.close();
+    h.state.online = false;
+    const e2 = h.make();
+    const r = new LiftRead(e2, id, '3m');
+    r.start();
+    await until(() => r.snapshot.data !== null);
+    expect(r.snapshot.status).toBe('offline');
+    expect(r.snapshot.data?.history).toHaveLength(2);
+    await e2.close();
     await deleteStores(h.userId);
   });
 });

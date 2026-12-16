@@ -151,7 +151,7 @@ test('an unknown lift id answers 404 (9a)', async ({ page, baseURL }) => {
   expect(bad?.status()).toBe(404);
 });
 
-test('2a online keeps its lifts’ 2b pages, so a lift opens offline', async ({
+test('2a online keeps its lifts’ 2b pages and data, so a lift opens offline', async ({
   page,
   context,
   baseURL,
@@ -174,6 +174,29 @@ test('2a online keeps its lifts’ 2b pages, so a lift opens offline', async ({
     const cache = await caches.open('trackr-pages');
     return (await cache.match(path, { ignoreVary: true })) !== undefined;
   }, href);
+  // …and the offline client keeps its data (warmLifts), never having opened 2b online.
+  const liftId = href.split('/').pop()!;
+  await page.waitForFunction(async (id) => {
+    const dbs = await indexedDB.databases();
+    const name = dbs.map((d) => d.name).find((n) => n?.startsWith('trackr-offline-'));
+    if (!name) return false;
+    const db = await new Promise<IDBDatabase>((ok, fail) => {
+      const req = indexedDB.open(name);
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    try {
+      if (!db.objectStoreNames.contains('progress')) return false;
+      const rec = await new Promise<unknown>((ok, fail) => {
+        const req = db.transaction('progress').objectStore('progress').get(`lift:${id}:3m`);
+        req.onsuccess = () => ok(req.result);
+        req.onerror = () => fail(req.error);
+      });
+      return rec !== undefined;
+    } finally {
+      db.close();
+    }
+  }, liftId);
 
   await context.setOffline(true);
   try {
@@ -182,6 +205,9 @@ test('2a online keeps its lifts’ 2b pages, so a lift opens offline', async ({
     await expect(
       page.getByRole('heading', { level: 1, name: 'Bench press' }).locator('visible=true'),
     ).toBeVisible();
+    // The data, not only the page: the two-day chart and the best for 5 reps.
+    await expect(page.locator('svg[data-chart]')).toHaveAttribute('data-points', '2');
+    await expect(page.getByRole('region', { name: 'Best by reps' })).toContainText('62.5');
   } finally {
     await context.setOffline(false);
   }

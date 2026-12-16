@@ -16,7 +16,11 @@ vi.mock('next/link', () => ({
 
 let progress: UseProgress;
 const retry = vi.fn();
-vi.mock('@/modules/offline/use-progress', () => ({ useProgress: () => progress }));
+const warmLifts = vi.fn<(ids: readonly string[]) => void>();
+vi.mock('@/modules/offline/use-progress', () => ({
+  useProgress: () => progress,
+  useWarmLifts: () => warmLifts,
+}));
 
 const warmPages = vi.fn<(urls: readonly string[]) => void>();
 vi.mock('@/modules/offline/register-sw', () => ({
@@ -45,6 +49,7 @@ afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   retry.mockReset();
   warmPages.mockReset();
+  warmLifts.mockReset();
 });
 afterEach(() => cleanup());
 
@@ -174,6 +179,7 @@ describe('2a Progress', () => {
     expect(screen.getByText(/showing saved data/)).toBeTruthy();
     expect(liftNames()).toHaveLength(3);
     expect(warmPages).not.toHaveBeenCalled();
+    expect(warmLifts).not.toHaveBeenCalled();
   });
 
   it('a failed refresh keeps the cached copy and offers Retry', () => {
@@ -184,7 +190,7 @@ describe('2a Progress', () => {
     expect(retry).toHaveBeenCalled();
   });
 
-  it('online: asks the worker to keep the first lifts’ 2b pages, once', () => {
+  it('online: asks the worker to keep the first lifts’ 2b pages and their data, once', () => {
     set({ data: dto(), status: 'ready' });
     const { rerender } = render(<ProgressView />);
     expect(warmPages).toHaveBeenCalledWith([
@@ -193,8 +199,10 @@ describe('2a Progress', () => {
       '/progress/p',
       '/progress/o',
     ]);
+    expect(warmLifts).toHaveBeenCalledWith(['d', 'b', 'p', 'o']);
     rerender(<ProgressView />);
     expect(warmPages).toHaveBeenCalledTimes(1);
+    expect(warmLifts).toHaveBeenCalledTimes(1);
   });
 
   it('keeps at most 8 pages warm', () => {

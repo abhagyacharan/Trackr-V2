@@ -10,7 +10,7 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { warmPages } from '@/modules/offline/register-sw';
-import { useProgress } from '@/modules/offline/use-progress';
+import { useProgress, useWarmLifts } from '@/modules/offline/use-progress';
 import { todayIn } from '@/modules/today/dates';
 import type { ProgressDto } from '../types';
 import { monthName, monthYear, recentLifts, sortLifts, type LiftSort } from './format';
@@ -55,7 +55,9 @@ export function ProgressView() {
   const [showAll, setShowAll] = React.useState(false);
   const failed = useNoDataFailed(!!data, status);
 
-  // Online with a fresh answer: have the worker keep the first lifts' 2b pages.
+  // Online with a fresh answer: have the worker keep the first lifts' 2b pages, and the
+  // offline cache their data, so they open offline.
+  const warmLifts = useWarmLifts();
   const warmed = React.useRef('');
   React.useEffect(() => {
     if (!data || status !== 'ready') return;
@@ -64,7 +66,8 @@ export function ProgressView() {
     if (!urls.length || warmed.current === key) return;
     warmed.current = key;
     warmPages(urls);
-  }, [data, status]);
+    warmLifts(data.lifts.slice(0, WARM_LIFTS).map((l) => l.id));
+  }, [data, status, warmLifts]);
 
   const offlineBar = status === 'offline' && data ? <OfflineBar /> : null;
 
