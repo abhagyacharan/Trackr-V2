@@ -96,7 +96,7 @@ describe('SignOutButton', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
     expect(order).toEqual(['sync', 'signOut', 'clear']);
     expect(syncBeforeSignOut).toHaveBeenCalledWith('u1');
-    expect(clearOfflineData).toHaveBeenCalledWith('u1', { force: true });
+    expect(clearOfflineData).toHaveBeenCalledWith('u1', { dropFailed: true });
   });
 
   it('stops, deleting nothing, while anything is still waiting to sync', async () => {
@@ -127,7 +127,7 @@ describe('SignOutButton', () => {
     fireEvent.click(dialog.querySelector('button')!); // Sign out anyway
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
     expect(syncBeforeSignOut).toHaveBeenCalledTimes(2);
-    expect(clearOfflineData).toHaveBeenCalledWith('u1', { force: true });
+    expect(clearOfflineData).toHaveBeenCalledWith('u1', { dropFailed: true });
   });
 
   it('"anyway" still refuses if something was queued meanwhile and did not sync', async () => {
@@ -142,6 +142,24 @@ describe('SignOutButton', () => {
     await screen.findByRole('alert');
     expect(signOut).not.toHaveBeenCalled();
     expect(clearOfflineData).not.toHaveBeenCalled();
+  });
+
+  it('keeps what another tab queued after the last sync, and says so', async () => {
+    setOnLine(true);
+    // Synced at the check; by the time the server signed out, another tab had queued 2.
+    clearOfflineData.mockResolvedValue({ cleared: false, pending: 2, failed: 0 });
+    render(<SignOutButton />);
+    fireEvent.click(row());
+    const note = await screen.findByRole('status');
+    expect(note.textContent).toContain(
+      "Signed out. 2 changes on this device haven't synced. They're kept here",
+    );
+    expect(signOut).toHaveBeenCalled();
+    expect(clearOfflineData).toHaveBeenCalledWith('u1', { dropFailed: true });
+    expect(clearOfflineData).not.toHaveBeenCalledWith('u1', { force: true });
+    expect(router.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(router.replace).toHaveBeenCalledWith('/');
   });
 
   it('keeps everything when the server sign-out fails', async () => {

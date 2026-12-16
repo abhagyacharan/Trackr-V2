@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { LiftDto, LiftRange, ProgressDto } from '@/modules/progress/types';
-import { LiftRead, ProgressRead, type ReadSnapshot } from './progress-read';
+import { LiftRead, ProgressRead, warmLifts, type ReadSnapshot } from './progress-read';
 import { useOfflineEngine } from './provider';
 
 export type UseProgress = {
@@ -69,4 +69,18 @@ export function useLift(exerciseId: string, range: LiftRange): UseLift {
   const loadMore = React.useCallback(() => void read?.loadMore(), [read]);
   const retry = React.useCallback(() => void read?.retry(), [read]);
   return { data: snap.data, status: snap.status, loadingMore: snap.loadingMore, loadMore, retry };
+}
+
+/**
+ * A stable function that keeps these lifts' 2b data cached for offline (warmLifts): 2a calls
+ * it with the lifts whose pages it warms. No-op without an OfflineProvider.
+ */
+export function useWarmLifts(): (exerciseIds: readonly string[]) => void {
+  const engine = useOfflineEngine();
+  return React.useCallback(
+    (exerciseIds: readonly string[]) => {
+      if (engine) void warmLifts(engine, exerciseIds);
+    },
+    [engine],
+  );
 }

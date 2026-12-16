@@ -5,7 +5,16 @@
 // - progress: the last /api/progress and /api/progress/[id] answers (version 2, M2), by key
 // Writes are per record (never "clear and rewrite"), so two tabs of the same user cannot
 // erase each other's queued mutations.
+//
+// Versions: 1 (M1) → 2 (M2) adds `progress`. M1 bootstraps are kept and read through
+// normalizeBootstrap (no habits, week or daysPerWeek in them). Every connection closes when
+// another one asks for a newer version (`blocking`); an M1 tab still open does the same (its
+// code has the same handler), then works from memory, as M1 does without IndexedDB. If an
+// older connection still holds on (`blocked`), opening gives up after BLOCKED_MS and the
+// engine works from memory rather than wait for ever.
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { DEFAULT_TARGET, weekStart } from '@/modules/progress/streak';
+import type { TodayBootstrap } from '@/modules/today/types';
 import type { BootstrapRecord, CacheRecord, FailedItem, QueueItem } from './types';
 
 export const DB_PREFIX = 'trackr-offline-';
@@ -36,26 +45,68 @@ export type OfflineStore = {
   close(): void;
 };
 
+/** How long opening waits for an older connection that will not close. */
+export const BLOCKED_MS = 3_000;
+
+/**
+ * A cached bootstrap in today's shape. M1 saved them without `habits`, `week` and
+ * `profile.daysPerWeek`: no habits, this date's week with this date as a gym day when it has
+ * sets, no streak before it (the next /api/today replaces it), the default target.
+ */
+export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
+  const old = data as Partial<TodayBootstrap> & Pick<TodayBootstrap, 'date' | 'todaySets'>;
+  if (old.habits && old.week && typeof old.profile?.daysPerWeek === 'number') return data;
+  const start = weekStart(data.date);
+  const gymDates = [...new Set((old.todaySets ?? []).map((s) => s.date))]
+    .filter((d) => d >= start && weekStart(d) === start)
+    .sort();
+  return {
+    ...data,
+    profile: { ...data.profile, daysPerWeek: old.profile?.daysPerWeek ?? DEFAULT_TARGET },
+    habits: old.habits ?? [],
+    week: old.week ?? { start, gymDates, streakBefore: 0 },
+  };
+}
+
 /** Opens (and creates on first use) the user's offline database. */
-export async function openStore(userId: string): Promise<OfflineStore> {
-  const db: IDBPDatabase<OfflineDB> = await openDB<OfflineDB>(dbName(userId), VERSION, {
-    upgrade(d, oldVersion, _newVersion, tx) {
+export async function openStore(
+  userId: string,
+  opts: { blockedMs?: number } = {},
+): Promise<OfflineStore> {
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  let onBlocked: (e: Error) => void = () => {};
+  const blocked = new Promise<never>((_, reject) => {
+    onBlocked = reject;
+  });
+  const opening = openDB<OfflineDB>(dbName(userId), VERSION, {
+    upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('bootstrap', { keyPath: 'date' });
         d.createObjectStore('queue', { keyPath: 'mid' });
         d.createObjectStore('failed', { keyPath: 'mid' });
-      } else if (oldVersion < 2) {
-        // M1 bootstraps have no habits or week: drop them (the next /api/today refills them)
-        // rather than draw Today from half a bootstrap. The queue and failed sets are kept.
-        void tx.objectStore('bootstrap').clear();
       }
+      // 1 → 2: the M1 bootstraps stay (normalizeBootstrap reads them); the queue too.
       if (oldVersion < 2) d.createObjectStore('progress', { keyPath: 'key' });
     },
-    // Another tab wants to delete or upgrade the database (sign-out): let it.
+    // An older connection (another tab) has not closed for the upgrade yet.
+    blocked() {
+      giveUp ??= setTimeout(() => {
+        onBlocked(new Error('offline database blocked by an older tab'));
+        // If it opens after all, nobody holds it: close it.
+        opening.then((late) => late.close()).catch(() => undefined);
+      }, opts.blockedMs ?? BLOCKED_MS);
+    },
+    // Another tab wants to delete or upgrade the database (sign-out, a newer version): let it.
     blocking() {
       db.close();
     },
   });
+  let db: IDBPDatabase<OfflineDB>;
+  try {
+    db = await Promise.race([opening, blocked]);
+  } finally {
+    if (giveUp) clearTimeout(giveUp);
+  }
   rememberDb(dbName(userId));
 
   return {
@@ -68,7 +119,11 @@ export async function openStore(userId: string): Promise<OfflineStore> {
       ]);
       await tx.done;
       queue.sort((a, b) => a.seq - b.seq);
-      return { queue, failed, bootstraps };
+      return {
+        queue,
+        failed,
+        bootstraps: bootstraps.map((b) => ({ ...b, data: normalizeBootstrap(b.data) })),
+      };
     },
     async putQueue(items) {
       if (items.length === 0) return;

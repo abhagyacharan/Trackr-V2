@@ -20,13 +20,22 @@ function unsyncedTitle(n: number): string {
   return n === 1 ? "1 set hasn't synced yet" : `${n} sets haven't synced yet`;
 }
 
+/** What sign-out kept on the device because it was queued after the last sync. */
+function keptNote(n: number): string {
+  return n === 1
+    ? "Signed out. 1 change on this device hasn't synced. It's kept here and syncs when you sign in again."
+    : `Signed out. ${n} changes on this device haven't synced. They're kept here and sync when you sign in again.`;
+}
+
 /**
  * The Sign out row of 4a: a plain row (not red), then home (spec m2-progress-habits Q2).
  * - Offline: disabled, "Needs a connection" (signing out needs the server).
  * - Online: a last sync of everything waiting (sets, day choices, habit ticks). Anything still
  *   waiting stops it ("Couldn't sign out…") and nothing is deleted. Sets the server rejected
  *   can only be dropped behind "Sign out anyway?".
- * - The offline data is deleted only after the server signed out.
+ * - The offline data is deleted only after the server signed out, and only if nothing is
+ *   waiting then: another tab may have queued something after the last sync. If so it is kept
+ *   on this device (it cannot sync until the user signs in again) and the row says so.
  */
 export function SignOutButton() {
   const router = useRouter();
@@ -36,14 +45,30 @@ export function SignOutButton() {
   const [failed, setFailed] = React.useState(false);
   const [unsynced, setUnsynced] = React.useState(0);
   const [asking, setAsking] = React.useState(false);
+  /** Signed out, but this many changes were queued meanwhile and kept on the device. */
+  const [kept, setKept] = React.useState(0);
 
-  /** Sign out on the server, then delete what is left on this device (nothing to lose by then). */
+  function home() {
+    router.replace('/');
+    router.refresh();
+  }
+
+  /**
+   * Sign out on the server, then delete what is left on this device: sets the server rejected
+   * (the user agreed), never anything still waiting.
+   */
   async function finish() {
     const res = await signOut();
     if (res.error) throw new Error('sign out failed');
-    if (userId) await clearOfflineData(userId, { force: true });
-    router.replace('/');
-    router.refresh();
+    if (userId) {
+      const r = await clearOfflineData(userId, { dropFailed: true });
+      if (!r.cleared) {
+        setKept(r.pending);
+        setBusy(false);
+        return;
+      }
+    }
+    home();
   }
 
   /** A last sync; throws while anything is still waiting. Returns the rejected sets. */
@@ -89,6 +114,17 @@ export function SignOutButton() {
   }
 
   const disabled = busy || !online;
+
+  if (kept > 0) {
+    return (
+      <div role="status" className="grid gap-3 rounded-md bg-surface px-4 py-3">
+        <p className="text-sm font-semibold text-ink">{keptNote(kept)}</p>
+        <Button pill onClick={home}>
+          Continue
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <>
