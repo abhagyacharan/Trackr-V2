@@ -1,6 +1,6 @@
 # Spec: M2 progress and habits
 
-> **Status:** approved 2026-12-15. The maker answered the five questions (end of spec): no time limit and nothing cut; the rest as recommended, with sign-out only when online. Build plan at the end.
+> **Status:** approved 2026-12-15; built on `feat/m2-progress-habits` (wp1–wp5), reviewed and fixed 2026-12-16 (decisions 2026-12-16). Waiting for the push, CI and the check on the phone.
 
 ## Goal
 
@@ -77,6 +77,9 @@ Activity and Fitbit (M3); 4a in full, export, delete account, 9a page polish (M4
 Order: **wp1** alone (this checkout, committed first) → **wp2 ∥ wp3** (worktrees) → **wp4 ∥ wp5** (worktrees). The orchestrator owns `package.json` merges, the `drizzle/` check, `/dev/kit` wiring if two packages need it, and the docs.
 
 ### Frozen contracts
+
+Changed during the build (additive): `LiftSummaryDto.best` is `number | null`; `bestByReps[]` gains `repsDone`; `useLift` status adds `'not_found'`; `LogSheet` takes `date` with `mode: 'day'`; `setHabitArchived` takes an optional `position`; `SubPage` takes an optional `lede`; `HabitLists` lives in `progress/types.ts`.
+
 
 - **`src/modules/progress/types.ts`** (wp1 creates; wp2 fills the server side, wp3–wp5 read it):
   - `StreakDto = { weeks: number; target: number; thisWeek: { start: string; done: number; days: boolean[] /* Mon..Sun */; todayIndex: number }; last8: { start: string; state: 'met' | 'missed' | 'now' }[] }`
