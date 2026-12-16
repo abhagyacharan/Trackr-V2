@@ -16,8 +16,17 @@ vi.mock('@/components/ui/sonner', () => ({
 }));
 // The shell pieces are tested elsewhere.
 vi.mock('@/modules/split/components/sub-page', () => ({
-  SubPage: ({ children, foot }: { children: React.ReactNode; foot?: React.ReactNode }) => (
+  SubPage: ({
+    children,
+    foot,
+    lede,
+  }: {
+    children: React.ReactNode;
+    foot?: React.ReactNode;
+    lede?: React.ReactNode;
+  }) => (
     <div>
+      {lede ? <p>{lede}</p> : null}
       {children}
       {foot}
     </div>

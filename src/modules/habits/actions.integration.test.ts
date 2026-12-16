@@ -217,7 +217,7 @@ describe('setHabitArchived', () => {
     expect(r.ok && r.data.active.map((h) => h.position)).toEqual([0, 1, 2]);
     // Still refused over 10 active.
     const old = await addHabit(u.userId, 'Old', { archived: true });
-    await make(7);
+    for (let i = 0; i < 7; i++) await createHabit({ name: `Extra ${i}` });
     expect(await setHabitArchived({ id: old, archived: false, position: 0 })).toEqual({
       ok: false,
       error: HABIT_ERRORS.tooMany,
