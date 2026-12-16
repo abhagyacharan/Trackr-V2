@@ -6,56 +6,67 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// Migration 0002 (habits) on a database that M1 left with data: its own database, migrated
-// to 0001 through a copy of drizzle/ with the journal cut, seeded, then migrated with the real
-// folder as production does (scripts/migrate.mjs).
+// Each migration on a database the previous milestone left with data: its own database,
+// migrated through a copy of drizzle/ with the journal cut before the migration, seeded, then
+// migrated with the real folder as production does (scripts/migrate.mjs). Plus the whole set
+// on an empty database.
 
 // tests/setup/integration-env.ts points DATABASE_URL at the test database
 const base = new URL(process.env.DATABASE_URL!);
-const name = `${decodeURIComponent(base.pathname.slice(1))}_m1`;
-const target = new URL(base);
-target.pathname = `/${name}`;
 const admin = new URL(base);
 admin.pathname = '/postgres';
 
 let adminSql: postgres.Sql;
-let sql: postgres.Sql;
-let m1Folder: string;
+const opened: { name: string; sql: postgres.Sql; folder?: string }[] = [];
 
-async function dropDb() {
-  await adminSql.unsafe(`drop database if exists "${name}" with (force)`);
-}
-
-beforeAll(async () => {
-  if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`bad database name ${name}`);
+beforeAll(() => {
   adminSql = postgres(admin.toString(), { max: 1, onnotice: () => {} });
-  await dropDb();
-  await adminSql.unsafe(`create database "${name}"`);
-  sql = postgres(target.toString(), { max: 1, onnotice: () => {} });
-
-  m1Folder = mkdtempSync(join(tmpdir(), 'trackr-m1-'));
-  cpSync('drizzle', m1Folder, { recursive: true });
-  const journalPath = join(m1Folder, 'meta', '_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: { tag: string }[];
-  };
-  const cut = journal.entries.findIndex((e) => e.tag.startsWith('0002_'));
-  expect(cut).toBe(2);
-  journal.entries = journal.entries.slice(0, cut);
-  writeFileSync(journalPath, JSON.stringify(journal));
 });
 
 afterAll(async () => {
-  await sql?.end();
-  if (adminSql) {
-    await dropDb();
-    await adminSql.end();
+  for (const o of opened) {
+    await o.sql.end();
+    await adminSql.unsafe(`drop database if exists "${o.name}" with (force)`);
+    if (o.folder) rmSync(o.folder, { recursive: true, force: true });
   }
-  if (m1Folder) rmSync(m1Folder, { recursive: true, force: true });
+  await adminSql?.end();
 });
+
+/** A new empty database named after the test database plus `suffix`. */
+async function scratchDb(
+  suffix: string,
+): Promise<{ sql: postgres.Sql; entry: (typeof opened)[0] }> {
+  const name = `${decodeURIComponent(base.pathname.slice(1))}_${suffix}`;
+  if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`bad database name ${name}`);
+  await adminSql.unsafe(`drop database if exists "${name}" with (force)`);
+  await adminSql.unsafe(`create database "${name}"`);
+  const target = new URL(base);
+  target.pathname = `/${name}`;
+  const sql = postgres(target.toString(), { max: 1, onnotice: () => {} });
+  const entry = { name, sql };
+  opened.push(entry);
+  return { sql, entry };
+}
+
+/** A copy of drizzle/ whose journal stops before the migration tagged `<prefix>_…`. */
+function folderBefore(prefix: string, expectedIdx: number): string {
+  const folder = mkdtempSync(join(tmpdir(), `trackr-before-${prefix}-`));
+  cpSync('drizzle', folder, { recursive: true });
+  const journalPath = join(folder, 'meta', '_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+  const cut = journal.entries.findIndex((e) => e.tag.startsWith(`${prefix}_`));
+  expect(cut).toBe(expectedIdx);
+  journal.entries = journal.entries.slice(0, cut);
+  writeFileSync(journalPath, JSON.stringify(journal));
+  return folder;
+}
 
 describe('migration 0002 on an M1 database', () => {
   it('keeps M1 data and adds usable habit tables', async () => {
+    const { sql, entry } = await scratchDb('m1');
+    const m1Folder = folderBefore('0002', 2);
+    Object.assign(entry, { folder: m1Folder });
+
     await migrate(drizzle(sql), { migrationsFolder: m1Folder });
     const [{ habit }] = await sql`select to_regclass('public.habit') as habit`;
     expect(habit).toBeNull();
@@ -90,5 +101,105 @@ describe('migration 0002 on an M1 database', () => {
 
     // running again is a no-op
     await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+  });
+});
+
+describe('migration 0003 on an M2 database', () => {
+  it('keeps M2 data and adds usable activity tables', async () => {
+    const { sql, entry } = await scratchDb('m2');
+    const m2Folder = folderBefore('0003', 3);
+    Object.assign(entry, { folder: m2Folder });
+
+    await migrate(drizzle(sql), { migrationsFolder: m2Folder });
+    const [before] = await sql`select to_regclass('public.google_connection') as gc,
+      to_regclass('public.activity_day') as ad`;
+    expect(before).toEqual({ gc: null, ad: null });
+
+    const userId = 'm2-user';
+    await sql`insert into "user" (id, name, email) values (${userId}, 'Sam', 'm2@example.com')`;
+    await sql`insert into profile (user_id, days_per_week) values (${userId}, 3)`;
+    const [h] = await sql`insert into habit (user_id, name, position)
+      values (${userId}, 'Creatine', 0) returning id`;
+    await sql`insert into habit_tick (habit_id, user_id, date) values (${h.id}, ${userId}, '2026-12-10')`;
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+
+    const ticks = await sql`select date::text as date from habit_tick where habit_id = ${h.id}`;
+    expect(ticks).toEqual([{ date: '2026-12-10' }]);
+
+    const enc = Buffer.from([1, 2, 3, 0, 255]);
+    await sql`insert into google_connection
+      (user_id, health_user_id, scopes, refresh_token_enc, access_token_enc, access_expires_at)
+      values (${userId}, 'h-1', 'scope', ${enc}, ${enc}, now())`;
+    const [c] = await sql`select status, refresh_token_enc, next_sync_at is not null as due,
+      created_at is not null as created from google_connection where user_id = ${userId}`;
+    expect(c.status).toBe('active');
+    expect(Buffer.from(c.refresh_token_enc).equals(enc)).toBe(true);
+    expect(c.due).toBe(true);
+    expect(c.created).toBe(true);
+    // status is limited to the known values; health_user_id is required
+    await expect(
+      sql`update google_connection set status = 'revoked' where user_id = ${userId}`,
+    ).rejects.toThrow();
+    await expect(
+      sql`insert into google_connection
+        (user_id, scopes, refresh_token_enc, access_token_enc, access_expires_at)
+        values ('nobody', 'scope', ${enc}, ${enc}, now())`,
+    ).rejects.toThrow();
+
+    await sql`insert into activity_day (user_id, date, steps, active_minutes, synced_at)
+      values (${userId}, '2026-12-10', 8000, 0, now())`;
+    const [d] = await sql`select steps, active_minutes, calories_kcal, distance_m
+      from activity_day where user_id = ${userId}`;
+    expect(d).toEqual({ steps: 8000, active_minutes: 0, calories_kcal: null, distance_m: null });
+    // one row per (user, date); no negative values; no row for an unknown user
+    await expect(
+      sql`insert into activity_day (user_id, date, synced_at) values (${userId}, '2026-12-10', now())`,
+    ).rejects.toThrow();
+    await expect(
+      sql`insert into activity_day (user_id, date, steps, synced_at) values (${userId}, '2026-12-11', -1, now())`,
+    ).rejects.toThrow();
+    await expect(
+      sql`insert into activity_day (user_id, date, synced_at) values ('nobody', '2026-12-11', now())`,
+    ).rejects.toThrow();
+
+    const [idx] = await sql`select indexdef from pg_indexes
+      where indexname = 'google_connection_status_next_sync_idx'`;
+    expect(idx.indexdef).toMatch(/\(status, next_sync_at\)/);
+
+    // deleting the user removes both
+    await sql`delete from "user" where id = ${userId}`;
+    const [left] = await sql`select
+      (select count(*)::int from google_connection) as gc,
+      (select count(*)::int from activity_day) as ad`;
+    expect(left).toEqual({ gc: 0, ad: 0 });
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+  });
+});
+
+describe('all migrations on an empty database', () => {
+  it('apply in order and create every table', async () => {
+    const { sql } = await scratchDb('fresh');
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+    const tables = await sql`select table_name from information_schema.tables
+      where table_schema = 'public' order by table_name`;
+    expect(tables.map((t) => t.table_name)).toEqual(
+      expect.arrayContaining([
+        'user',
+        'profile',
+        'exercise',
+        'lift_set',
+        'habit',
+        'habit_tick',
+        'google_connection',
+        'activity_day',
+      ]),
+    );
+    const applied = await sql`select count(*)::int as n from drizzle.__drizzle_migrations`;
+    const journal = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8')) as {
+      entries: unknown[];
+    };
+    expect(applied[0].n).toBe(journal.entries.length);
   });
 });

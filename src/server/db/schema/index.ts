@@ -3,3 +3,4 @@ export * from './auth';
 export * from './profile';
 export * from './lifts';
 export * from './habits';
+export * from './activity';
