@@ -3,7 +3,8 @@
 // registered only in production builds (src/modules/offline/register-sw.ts).
 // - Precache: the built app shell and static assets (/_next/static, public/, prerendered pages).
 // - Pages: NetworkFirst with a cached fallback, so the tab roots open with no signal after one
-//   online visit. The page asks for the tab roots to be cached on load (WARM_PAGES).
+//   online visit. The page asks for the tab roots and Settings' sub-pages to be cached on
+//   load (WARM_PAGES). A page never saved opens as 9a's offline page (/offline, precached).
 // - Never /api/*: the app keeps its data in IndexedDB itself. A new version takes over on
 //   the next load (skipWaiting + clientsClaim).
 import {
@@ -15,7 +16,7 @@ import {
   type PrecacheEntry,
   type RouteMatchCallbackOptions,
 } from 'serwist';
-import { PAGES_CACHE, TAB_ROOTS, WARM_PAGES } from '../modules/offline/constants';
+import { OFFLINE_URL, PAGES_CACHE, TAB_ROOTS, WARM_PAGES } from '../modules/offline/constants';
 
 // The worker's global scope, typed only as far as this file needs it (the project's lib is
 // "dom"; adding "webworker" would clash with it).
@@ -49,7 +50,7 @@ const pageStrategy = new NetworkFirst({
   ],
 });
 
-const serwist = new Serwist({
+const serwist: Serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
@@ -64,13 +65,15 @@ const serwist = new Serwist({
         sameOrigin(url) &&
         url.search !== '' &&
         (TAB_ROOTS as readonly string[]).includes(url.pathname),
-      handler: async ({ request, url }) => {
+      handler: async ({ request, url }): Promise<Response> => {
         try {
           return await fetch(request);
         } catch {
           const cache = await caches.open(PAGES_CACHE);
           return (
-            (await cache.match(url.origin + url.pathname, { ignoreVary: true })) ?? Response.error()
+            (await cache.match(url.origin + url.pathname, { ignoreVary: true })) ??
+            (await serwist.matchPrecache(OFFLINE_URL)) ??
+            Response.error()
           );
         }
       },
@@ -98,6 +101,10 @@ const serwist = new Serwist({
       }),
     },
   ],
+  // No signal and no saved copy: 9a's offline page, never the browser's error.
+  fallbacks: {
+    entries: [{ url: OFFLINE_URL, matcher: ({ request }) => request.mode === 'navigate' }],
+  },
 });
 
 /** Fetch same-origin pages and keep the good ones, as if they had been visited. */

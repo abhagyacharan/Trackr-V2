@@ -14,6 +14,7 @@ import { ExerciseRows } from './exercise-rows';
 import { customExercises, SaveNote, SplitErrorAlert, TryAgainButton } from './split-days-editor';
 import { SubPage } from './sub-page';
 import { useSplitEditor } from './use-split-editor';
+import { KeepPageOffline } from '@/modules/offline/keep-page-offline';
 
 /** 4c Split day: one day's exercises. Add from the catalogue (or create), remove, reorder, rename. */
 export function SplitDayEditor({ initial, dayId }: { initial: SplitEditorDto; dayId: string }) {
@@ -79,78 +80,81 @@ export function SplitDayEditor({ initial, dayId }: { initial: SplitEditorDto; da
   );
 
   return (
-    <SubPage
-      title={day.name}
-      backHref="/settings/split"
-      backLabel="Split"
-      actions={actions}
-      foot={
-        editor.error ? (
-          <TryAgainButton editor={editor} pill />
+    <>
+      <KeepPageOffline />
+      <SubPage
+        title={day.name}
+        backHref="/settings/split"
+        backLabel="Split"
+        actions={actions}
+        foot={
+          editor.error ? (
+            <TryAgainButton editor={editor} pill />
+          ) : (
+            <Button pill block onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" />
+              Add exercise
+            </Button>
+          )
+        }
+      >
+        {renaming ? (
+          <TextField
+            label="Day name"
+            value={name}
+            maxLength={30}
+            error={nameError ?? undefined}
+            autoFocus
+            className="mb-4"
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitName();
+              } else if (e.key === 'Escape') {
+                setRenaming(false);
+              }
+            }}
+          />
+        ) : null}
+        {day.exercises.length === 0 ? (
+          <Empty variant="dashed">
+            <EmptyTitle>{day.name} has no exercises yet</EmptyTitle>
+            <EmptyDescription>
+              Add the lifts you do on {day.name} days. Today will list them in this order.
+            </EmptyDescription>
+          </Empty>
         ) : (
-          <Button pill block onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" />
-            Add exercise
-          </Button>
-        )
-      }
-    >
-      {renaming ? (
-        <TextField
-          label="Day name"
-          value={name}
-          maxLength={30}
-          error={nameError ?? undefined}
-          autoFocus
-          className="mb-4"
-          onChange={(e) => {
-            setName(e.target.value);
-            setNameError(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitName();
-            } else if (e.key === 'Escape') {
-              setRenaming(false);
-            }
-          }}
+          <>
+            <p className="mb-2 px-1 text-sm font-bold">
+              {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · day{' '}
+              {index + 1} of {days.length}
+            </p>
+            <SplitErrorAlert editor={editor} className="mb-3" />
+            <ItemGroup>
+              <ExerciseRows
+                detailed
+                dayName={day.name}
+                exercises={day.exercises}
+                onReorder={(ids) => editor.reorderExercises(day.id, ids)}
+                onRemove={remove}
+              />
+            </ItemGroup>
+          </>
+        )}
+        {day.exercises.length === 0 ? <SplitErrorAlert editor={editor} className="mt-3" /> : null}
+        <AddExerciseSheet
+          open={adding}
+          onOpenChange={setAdding}
+          dayName={day.name}
+          inDay={day.exercises}
+          custom={customExercises(editor.data)}
+          onAdd={(input) => editor.addExercise(day.id, input)}
         />
-      ) : null}
-      {day.exercises.length === 0 ? (
-        <Empty variant="dashed">
-          <EmptyTitle>{day.name} has no exercises yet</EmptyTitle>
-          <EmptyDescription>
-            Add the lifts you do on {day.name} days. Today will list them in this order.
-          </EmptyDescription>
-        </Empty>
-      ) : (
-        <>
-          <p className="mb-2 px-1 text-sm font-bold">
-            {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · day{' '}
-            {index + 1} of {days.length}
-          </p>
-          <SplitErrorAlert editor={editor} className="mb-3" />
-          <ItemGroup>
-            <ExerciseRows
-              detailed
-              dayName={day.name}
-              exercises={day.exercises}
-              onReorder={(ids) => editor.reorderExercises(day.id, ids)}
-              onRemove={remove}
-            />
-          </ItemGroup>
-        </>
-      )}
-      {day.exercises.length === 0 ? <SplitErrorAlert editor={editor} className="mt-3" /> : null}
-      <AddExerciseSheet
-        open={adding}
-        onOpenChange={setAdding}
-        dayName={day.name}
-        inDay={day.exercises}
-        custom={customExercises(editor.data)}
-        onAdd={(input) => editor.addExercise(day.id, input)}
-      />
-    </SubPage>
+      </SubPage>
+    </>
   );
 }

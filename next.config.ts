@@ -4,7 +4,14 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // `next dev` would otherwise write AGENTS.md; this project uses CLAUDE.md.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // The island prefetches the four tabs in full (prefetch={true}); Next keeps them for
+    // `static` (5 min), so a tab tap makes no server trip. They are thin: their data comes
+    // from the offline client, which revalidates on its own. `dynamic` stays 0: a page that
+    // renders state from the server (onboarding's steps) must not come back from a copy.
+    staleTimes: { dynamic: 0, static: 300 },
+  },
   async headers() {
     return [
       {

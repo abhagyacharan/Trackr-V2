@@ -52,6 +52,9 @@ export function TabNav({ active, layout }: { active: TabKey | null; layout: 'isl
           <Link
             key={key}
             href={href}
+            // The whole page, fetched once the island shows and kept for staleTimes.static
+            // (next.config.ts): a tab opens at once, with no skeleton and no server trip.
+            prefetch={true}
             onClick={onTap(key)}
             aria-current={key === active ? 'page' : undefined}
             data-tab={key}

@@ -34,6 +34,7 @@ import { SubPage } from '@/modules/split/components/sub-page';
 import { canMove, moveById } from '@/modules/split/components/editor-state';
 import { HabitMenu } from './habit-menu';
 import { useHabitsEditor, type EditResult, type HabitsEditor } from './use-habits-editor';
+import { KeepPageOffline } from '@/modules/offline/keep-page-offline';
 
 /** The first this many show on Today (1a); the rest are behind "Show all". */
 const ON_TODAY = 4;
@@ -128,206 +129,209 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
   );
 
   return (
-    <SubPage
-      title="Habits"
-      lede={active.length > 0 ? lede : undefined}
-      actions={
-        <span role="status" className="min-w-[56px] text-right text-sm text-muted">
-          {editor.status === 'saving' ? 'Saving…' : editor.status === 'saved' ? 'Saved' : ''}
-        </span>
-      }
-      foot={
-        active.length > 0 && !adderOpen ? (
-          <Button pill block disabled={!online || full} onClick={() => setAdderOpen(true)}>
-            <Plus aria-hidden="true" />
-            Add habit
-          </Button>
-        ) : null
-      }
-    >
-      {online ? null : (
-        <OfflineNote className="mb-3">
-          Habits can be changed when you are back online. Ticking them on Today still works.
-        </OfflineNote>
-      )}
+    <>
+      <KeepPageOffline />
+      <SubPage
+        title="Habits"
+        lede={active.length > 0 ? lede : undefined}
+        actions={
+          <span role="status" className="min-w-[56px] text-right text-sm text-muted">
+            {editor.status === 'saving' ? 'Saving…' : editor.status === 'saved' ? 'Saved' : ''}
+          </span>
+        }
+        foot={
+          active.length > 0 && !adderOpen ? (
+            <Button pill block disabled={!online || full} onClick={() => setAdderOpen(true)}>
+              <Plus aria-hidden="true" />
+              Add habit
+            </Button>
+          ) : null
+        }
+      >
+        {online ? null : (
+          <OfflineNote className="mb-3">
+            Habits can be changed when you are back online. Ticking them on Today still works.
+          </OfflineNote>
+        )}
 
-      {active.length === 0 ? (
-        <>
-          <Empty>
-            <EmptyTitle>Pick a few to start</EmptyTitle>
-            <EmptyDescription>
-              Each one is a tick on Today. Tap to add, or type your own.
-            </EmptyDescription>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {SUGGESTIONS.map((n) => (
-                <Button
-                  key={n}
-                  variant="secondary"
-                  size="sm"
-                  className="rounded-full"
-                  disabled={!online}
-                  onClick={() =>
-                    void editor.add(n).then((res) => {
-                      if (!res.ok) toast.error(`Couldn't add ${n}`, { description: res.error });
-                    })
-                  }
-                >
-                  <Plus aria-hidden="true" />
-                  {n}
-                </Button>
-              ))}
-            </div>
-          </Empty>
-          <div className="mt-3">{adder}</div>
-        </>
-      ) : (
-        <>
-          <Sortable
-            value={active}
-            getItemValue={(h) => h.id}
-            getItemLabel={(h) => h.name}
-            accessibility={{
-              container: typeof document === 'undefined' ? undefined : document.body,
-            }}
-            onValueChange={(next) => void editor.reorder(next.map((h) => h.id))}
-          >
-            <SortableContent asChild>
-              <ItemGroup>
-                {active.map((h, i) => (
-                  <SortableItem
-                    key={h.id}
-                    value={h.id}
-                    asChild
-                    disabled={leaving.has(h.id)}
-                    className={LIFT}
+        {active.length === 0 ? (
+          <>
+            <Empty>
+              <EmptyTitle>Pick a few to start</EmptyTitle>
+              <EmptyDescription>
+                Each one is a tick on Today. Tap to add, or type your own.
+              </EmptyDescription>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {SUGGESTIONS.map((n) => (
+                  <Button
+                    key={n}
+                    variant="secondary"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={!online}
+                    onClick={() =>
+                      void editor.add(n).then((res) => {
+                        if (!res.ok) toast.error(`Couldn't add ${n}`, { description: res.error });
+                      })
+                    }
                   >
-                    <div
-                      role="listitem"
-                      data-leaving={leaving.has(h.id) ? '' : undefined}
-                      className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-base ease-out data-leaving:grid-rows-[0fr] data-leaving:opacity-0"
+                    <Plus aria-hidden="true" />
+                    {n}
+                  </Button>
+                ))}
+              </div>
+            </Empty>
+            <div className="mt-3">{adder}</div>
+          </>
+        ) : (
+          <>
+            <Sortable
+              value={active}
+              getItemValue={(h) => h.id}
+              getItemLabel={(h) => h.name}
+              accessibility={{
+                container: typeof document === 'undefined' ? undefined : document.body,
+              }}
+              onValueChange={(next) => void editor.reorder(next.map((h) => h.id))}
+            >
+              <SortableContent asChild>
+                <ItemGroup>
+                  {active.map((h, i) => (
+                    <SortableItem
+                      key={h.id}
+                      value={h.id}
+                      asChild
+                      disabled={leaving.has(h.id)}
+                      className={LIFT}
                     >
-                      <div className={cn('min-h-0', leaving.has(h.id) && 'overflow-hidden')}>
-                        <Item className="min-h-[56px] py-2 pr-2 pl-2">
-                          <SortableItemHandle
-                            aria-label={`Move ${h.name}`}
-                            className="w-8"
-                            disabled={!online}
-                          >
-                            <GripVertical aria-hidden="true" size={20} />
-                          </SortableItemHandle>
-                          {renamingId === h.id ? (
-                            <RenameField
-                              habit={h}
-                              editor={editor}
-                              onDone={() => setRenamingId(null)}
-                            />
-                          ) : (
-                            <>
-                              <ItemContent>
-                                <ItemTitle>{h.name}</ItemTitle>
-                                <ItemDescription>
-                                  <span className="flex items-center gap-2">
-                                    <Week days={h.last7} />
-                                    <span>{ticked(h)} of last 7 days</span>
-                                  </span>
-                                  {i >= ON_TODAY ? (
-                                    <span className="block">Behind Show all</span>
-                                  ) : null}
-                                </ItemDescription>
-                              </ItemContent>
-                              <ItemActions>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Options for ${h.name}`}
-                                  disabled={!online}
-                                  onClick={(e) => {
-                                    anchor.current = e.currentTarget;
-                                    setMenuId(h.id);
-                                  }}
-                                >
-                                  <MoreHorizontal aria-hidden="true" size={20} />
-                                </Button>
-                              </ItemActions>
-                            </>
-                          )}
-                        </Item>
+                      <div
+                        role="listitem"
+                        data-leaving={leaving.has(h.id) ? '' : undefined}
+                        className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-base ease-out data-leaving:grid-rows-[0fr] data-leaving:opacity-0"
+                      >
+                        <div className={cn('min-h-0', leaving.has(h.id) && 'overflow-hidden')}>
+                          <Item className="min-h-[56px] py-2 pr-2 pl-2">
+                            <SortableItemHandle
+                              aria-label={`Move ${h.name}`}
+                              className="w-8"
+                              disabled={!online}
+                            >
+                              <GripVertical aria-hidden="true" size={20} />
+                            </SortableItemHandle>
+                            {renamingId === h.id ? (
+                              <RenameField
+                                habit={h}
+                                editor={editor}
+                                onDone={() => setRenamingId(null)}
+                              />
+                            ) : (
+                              <>
+                                <ItemContent>
+                                  <ItemTitle>{h.name}</ItemTitle>
+                                  <ItemDescription>
+                                    <span className="flex items-center gap-2">
+                                      <Week days={h.last7} />
+                                      <span>{ticked(h)} of last 7 days</span>
+                                    </span>
+                                    {i >= ON_TODAY ? (
+                                      <span className="block">Behind Show all</span>
+                                    ) : null}
+                                  </ItemDescription>
+                                </ItemContent>
+                                <ItemActions>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Options for ${h.name}`}
+                                    disabled={!online}
+                                    onClick={(e) => {
+                                      anchor.current = e.currentTarget;
+                                      setMenuId(h.id);
+                                    }}
+                                  >
+                                    <MoreHorizontal aria-hidden="true" size={20} />
+                                  </Button>
+                                </ItemActions>
+                              </>
+                            )}
+                          </Item>
+                        </div>
                       </div>
-                    </div>
-                  </SortableItem>
+                    </SortableItem>
+                  ))}
+                </ItemGroup>
+              </SortableContent>
+            </Sortable>
+
+            {adderOpen ? <div className="mt-3">{adder}</div> : null}
+          </>
+        )}
+
+        {archived.length > 0 ? (
+          <div className="mt-3">
+            <button
+              type="button"
+              aria-expanded={showArchived}
+              aria-controls="archived-habits"
+              onClick={() => setShowArchived((v) => !v)}
+              className={cn(
+                'flex min-h-[56px] w-full items-center gap-3 rounded-md bg-surface px-4 text-left text-base text-muted',
+                FOCUS,
+              )}
+            >
+              <Archive aria-hidden="true" size={20} />
+              <span className="flex-1">Archived ({archived.length})</span>
+              {showArchived ? (
+                <ChevronUp aria-hidden="true" size={20} />
+              ) : (
+                <ChevronDown aria-hidden="true" size={20} />
+              )}
+            </button>
+            {showArchived ? (
+              <ItemGroup id="archived-habits" className="mt-[2px]">
+                {archived.map((h) => (
+                  <div role="listitem" key={h.id}>
+                    <Item className="min-h-[56px] py-2 pr-2 pl-4">
+                      <ItemContent>
+                        <ItemTitle className="text-muted">{h.name}</ItemTitle>
+                        <ItemDescription>Ticks are kept</ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Restore ${h.name}`}
+                          disabled={!online}
+                          onClick={() => void editor.restore(h.id)}
+                        >
+                          Restore
+                        </Button>
+                      </ItemActions>
+                    </Item>
+                  </div>
                 ))}
               </ItemGroup>
-            </SortableContent>
-          </Sortable>
+            ) : null}
+          </div>
+        ) : null}
 
-          {adderOpen ? <div className="mt-3">{adder}</div> : null}
-        </>
-      )}
-
-      {archived.length > 0 ? (
-        <div className="mt-3">
-          <button
-            type="button"
-            aria-expanded={showArchived}
-            aria-controls="archived-habits"
-            onClick={() => setShowArchived((v) => !v)}
-            className={cn(
-              'flex min-h-[56px] w-full items-center gap-3 rounded-md bg-surface px-4 text-left text-base text-muted',
-              FOCUS,
-            )}
-          >
-            <Archive aria-hidden="true" size={20} />
-            <span className="flex-1">Archived ({archived.length})</span>
-            {showArchived ? (
-              <ChevronUp aria-hidden="true" size={20} />
-            ) : (
-              <ChevronDown aria-hidden="true" size={20} />
-            )}
-          </button>
-          {showArchived ? (
-            <ItemGroup id="archived-habits" className="mt-[2px]">
-              {archived.map((h) => (
-                <div role="listitem" key={h.id}>
-                  <Item className="min-h-[56px] py-2 pr-2 pl-4">
-                    <ItemContent>
-                      <ItemTitle className="text-muted">{h.name}</ItemTitle>
-                      <ItemDescription>Ticks are kept</ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Restore ${h.name}`}
-                        disabled={!online}
-                        onClick={() => void editor.restore(h.id)}
-                      >
-                        Restore
-                      </Button>
-                    </ItemActions>
-                  </Item>
-                </div>
-              ))}
-            </ItemGroup>
-          ) : null}
-        </div>
-      ) : null}
-
-      {menuHabit ? (
-        <HabitMenu
-          open
-          onOpenChange={(o) => !o && setMenuId(null)}
-          anchorRef={anchor}
-          name={menuHabit.name}
-          canUp={canMove(active, menuHabit.id, -1)}
-          canDown={canMove(active, menuHabit.id, 1)}
-          onRename={() => setRenamingId(menuHabit.id)}
-          onMove={(delta) =>
-            void editor.reorder(moveById(active, menuHabit.id, delta).map((h) => h.id))
-          }
-          onArchive={() => archive(menuHabit)}
-        />
-      ) : null}
-    </SubPage>
+        {menuHabit ? (
+          <HabitMenu
+            open
+            onOpenChange={(o) => !o && setMenuId(null)}
+            anchorRef={anchor}
+            name={menuHabit.name}
+            canUp={canMove(active, menuHabit.id, -1)}
+            canDown={canMove(active, menuHabit.id, 1)}
+            onRename={() => setRenamingId(menuHabit.id)}
+            onMove={(delta) =>
+              void editor.reorder(moveById(active, menuHabit.id, delta).map((h) => h.id))
+            }
+            onArchive={() => archive(menuHabit)}
+          />
+        ) : null}
+      </SubPage>
+    </>
   );
 }
 

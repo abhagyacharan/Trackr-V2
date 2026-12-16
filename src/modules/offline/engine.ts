@@ -523,6 +523,14 @@ export class OfflineEngine {
     return (await this.readCacheRecord(key))?.data as T | undefined;
   }
 
+  /**
+   * The copy under `key` if this tab already holds it in memory (read or written since the app
+   * opened), without waiting: a screen opened again starts from it instead of a skeleton.
+   */
+  peekCache<T>(key: string): T | undefined {
+    return (this.cache.get(key)?.data as T | undefined) ?? undefined;
+  }
+
   /** As readCache, with when it was fetched. */
   async readCacheRecord(key: string): Promise<CacheRecord | undefined> {
     if (this.cache.has(key)) return this.cache.get(key) ?? undefined;
