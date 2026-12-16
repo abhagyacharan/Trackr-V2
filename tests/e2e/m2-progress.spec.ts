@@ -170,33 +170,42 @@ test('2a online keeps its lifts’ 2b pages and data, so a lift opens offline', 
     .getByRole('region', { name: 'Lifts' })
     .getByRole('link', { name: /Bench press/ });
   const href = (await row.getAttribute('href'))!;
-  await page.waitForFunction(async (path) => {
-    const cache = await caches.open('trackr-pages');
-    return (await cache.match(path, { ignoreVary: true })) !== undefined;
-  }, href);
+  // expect.poll, not waitForFunction: an async predicate's Promise counts as truthy there.
+  await expect
+    .poll(() =>
+      page.evaluate(async (path) => {
+        const cache = await caches.open('trackr-pages');
+        return (await cache.match(path, { ignoreVary: true })) !== undefined;
+      }, href),
+    )
+    .toBe(true);
   // …and the offline client keeps its data (warmLifts), never having opened 2b online.
   const liftId = href.split('/').pop()!;
-  await page.waitForFunction(async (id) => {
-    const dbs = await indexedDB.databases();
-    const name = dbs.map((d) => d.name).find((n) => n?.startsWith('trackr-offline-'));
-    if (!name) return false;
-    const db = await new Promise<IDBDatabase>((ok, fail) => {
-      const req = indexedDB.open(name);
-      req.onsuccess = () => ok(req.result);
-      req.onerror = () => fail(req.error);
-    });
-    try {
-      if (!db.objectStoreNames.contains('progress')) return false;
-      const rec = await new Promise<unknown>((ok, fail) => {
-        const req = db.transaction('progress').objectStore('progress').get(`lift:${id}:3m`);
-        req.onsuccess = () => ok(req.result);
-        req.onerror = () => fail(req.error);
-      });
-      return rec !== undefined;
-    } finally {
-      db.close();
-    }
-  }, liftId);
+  await expect
+    .poll(() =>
+      page.evaluate(async (id) => {
+        const dbs = await indexedDB.databases();
+        const name = dbs.map((d) => d.name).find((n) => n?.startsWith('trackr-offline-'));
+        if (!name) return false;
+        const db = await new Promise<IDBDatabase>((ok, fail) => {
+          const req = indexedDB.open(name);
+          req.onsuccess = () => ok(req.result);
+          req.onerror = () => fail(req.error);
+        });
+        try {
+          if (!db.objectStoreNames.contains('progress')) return false;
+          const rec = await new Promise<unknown>((ok, fail) => {
+            const req = db.transaction('progress').objectStore('progress').get(`lift:${id}:3m`);
+            req.onsuccess = () => ok(req.result);
+            req.onerror = () => fail(req.error);
+          });
+          return rec !== undefined;
+        } finally {
+          db.close();
+        }
+      }, liftId),
+    )
+    .toBe(true);
 
   await context.setOffline(true);
   try {

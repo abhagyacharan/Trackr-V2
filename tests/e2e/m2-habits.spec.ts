@@ -50,7 +50,9 @@ test('habits: add on 4d, tick on Today offline, sync, reload; streak card; axe',
   await field.fill('Fish oil');
   await field.press('Enter');
   await expect(rows.filter({ hasText: 'Fish oil' })).toBeVisible();
-  await expect(page.getByText('2 of 10 active. The first four show on Today.')).toBeVisible();
+  await expect(
+    page.getByText('2 of 10 active. The first four show on Today.').locator('visible=true'),
+  ).toBeVisible();
 
   // A taken name is refused in words, under the field.
   await page.getByRole('button', { name: 'Add habit' }).click();
