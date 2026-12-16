@@ -125,6 +125,15 @@ export function LogSheet({
   const firstLog = !ex?.lastSession;
 
   const [values, setValues] = React.useState(() => prefill(ex ?? null, sets, units));
+  // The day's data may arrive after the sheet opens (2c on a past day not cached yet): fill
+  // the dials once when it does, unless something was typed meanwhile.
+  const [filledFromData, setFilledFromData] = React.useState(() => !!data);
+  if (!filledFromData && data) {
+    setFilledFromData(true);
+    if (values.weight === null || values.weight === 0) {
+      if (values.reps === null) setValues(prefill(ex ?? null, sets, units));
+    }
+  }
   const [errors, setErrors] = React.useState<SetErrors>({});
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const editing = editingId ? sets.find((s) => s.id === editingId) : undefined;
