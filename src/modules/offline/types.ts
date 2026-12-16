@@ -31,6 +31,12 @@ export type FailedItem = {
   adopt?: { id: string; catalogKey: string };
 };
 
+/**
+ * The last answer of a read the client keeps for offline (2a, 2b): `progress`, or
+ * `lift:<exerciseId>:<range>` (the first page only).
+ */
+export type CacheRecord = { key: string; data: unknown; fetchedAt: string };
+
 /** The last /api/today answer for a date. */
 export type BootstrapRecord = { date: string; data: TodayBootstrap; fetchedAt: string };
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull } from 'drizzle-orm';
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
 import { isAcceptedDate } from '@/modules/today/dates';
 import {
@@ -8,7 +8,7 @@ import {
   type SyncResponse,
 } from '@/modules/sync/schema';
 import { db } from '../db';
-import { exercise, liftSet, splitDay, workoutDay } from '../db/schema';
+import { exercise, habit, habitTick, liftSet, splitDay, workoutDay } from '../db/schema';
 import { getProfile } from './profile';
 import { ensureWorkoutDay, recomputePrs, type Q } from './lifts';
 
@@ -169,6 +169,33 @@ async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
         .onConflictDoNothing()
         .returning({ id: exercise.id });
       if (created.length === 0) throw new Reject('id_taken');
+      return;
+    }
+
+    case 'habit.tick': {
+      checkDate(ctx, m.date);
+      // Missing, not the user's, or archived: all answer not_found.
+      const [h] = await q
+        .select({ id: habit.id })
+        .from(habit)
+        .where(and(eq(habit.id, m.habitId), eq(habit.userId, userId), isNull(habit.archivedAt)));
+      if (!h) throw new Reject('not_found');
+      if (m.done) {
+        await q
+          .insert(habitTick)
+          .values({ habitId: m.habitId, userId, date: m.date })
+          .onConflictDoNothing();
+      } else {
+        await q
+          .delete(habitTick)
+          .where(
+            and(
+              eq(habitTick.habitId, m.habitId),
+              eq(habitTick.userId, userId),
+              eq(habitTick.date, m.date),
+            ),
+          );
+      }
       return;
     }
   }

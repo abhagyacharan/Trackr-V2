@@ -18,7 +18,7 @@ export function ShellPanel({
     <div
       data-shell-panel=""
       className={cn(
-        'fixed top-[var(--panel-top)] bottom-[var(--panel-bottom)] left-0 z-[calc(var(--z-sticky)+1)] hidden min-h-0 w-[400px] flex-col overflow-hidden px-8 lg:flex',
+        'fixed top-[var(--panel-top)] bottom-[var(--panel-bottom)] left-0 z-[calc(var(--z-sticky)+1)] hidden min-h-0 w-[400px] flex-col overflow-x-hidden overflow-y-auto px-8 lg:flex [&>*]:shrink-0',
         '[&_[data-card]]:bg-well light:[&_[data-card]]:bg-surface',
         className,
       )}

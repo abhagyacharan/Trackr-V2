@@ -22,3 +22,18 @@ export function registerServiceWorker(): void {
       // No worker (private mode, unsupported): the app still works online.
     });
 }
+
+/**
+ * Ask the worker to fetch and keep these same-origin pages now (2a keeps its lifts' 2b pages
+ * ready for offline opening). Production builds only, and only online; never throws.
+ */
+export function warmPages(urls: readonly string[]): void {
+  if (process.env.NODE_ENV !== 'production' || urls.length === 0) return;
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (!navigator.onLine) return;
+  navigator.serviceWorker.ready
+    .then((reg) => reg.active?.postMessage({ type: WARM_PAGES, urls: [...urls] }))
+    .catch(() => {
+      // no worker: the pages open online only
+    });
+}

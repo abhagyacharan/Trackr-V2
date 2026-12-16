@@ -2,10 +2,11 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '@/server/db';
-import { exercise, liftSet, workoutDay } from '@/server/db/schema';
+import { exercise, habit, habitTick, liftSet, workoutDay } from '@/server/db/schema';
 import { cleanup } from '../../../../tests/setup/auth-kit';
 import {
   addExercise,
+  addHabit,
   addSplit,
   getToday,
   m,
@@ -312,7 +313,97 @@ describe('day.choose', () => {
   });
 });
 
+async function ticksOf(habitId: string) {
+  const rows = await db
+    .select({ userId: habitTick.userId, date: habitTick.date })
+    .from(habitTick)
+    .where(eq(habitTick.habitId, habitId))
+    .orderBy(habitTick.date);
+  return rows;
+}
+
+describe('habit.tick', () => {
+  it('ticks and unticks a date; a replay of either is harmless', async () => {
+    const u = await user();
+    const h = await addHabit(u.userId, 'Water');
+    const on = m.tick(h, today());
+    const onYesterday = m.tick(h, day(-1));
+    let r = await sync(u, [on, onYesterday]);
+    expect(r).toEqual({ applied: [on.mid, onYesterday.mid], rejected: [], sets: [] });
+    expect(await ticksOf(h)).toEqual([
+      { userId: u.userId, date: day(-1) },
+      { userId: u.userId, date: today() },
+    ]);
+
+    // The same batch again, and a fresh tick of a ticked date: nothing changes.
+    r = await sync(u, [on, onYesterday, m.tick(h, today())]);
+    expect(r.rejected).toEqual([]);
+    expect(await ticksOf(h)).toHaveLength(2);
+
+    const off = m.tick(h, today(), false);
+    r = await sync(u, [off, off, m.tick(h, day(-5), false)]);
+    expect(r.applied).toHaveLength(3);
+    expect(await ticksOf(h)).toEqual([{ userId: u.userId, date: day(-1) }]);
+
+    // Tick, untick, tick in one batch ends ticked (order kept).
+    await sync(u, [m.tick(h, today()), m.tick(h, today(), false), m.tick(h, today())]);
+    expect((await ticksOf(h)).map((t) => t.date)).toEqual([day(-1), today()]);
+  });
+
+  it('checks the date like the other mutations', async () => {
+    const u = await user();
+    const h = await addHabit(u.userId, 'Stretch');
+    const ok = [m.tick(h, '2000-01-01'), m.tick(h, day(1))];
+    const bad = [m.tick(h, '1999-12-31'), m.tick(h, day(2), false)];
+    const r = await sync(u, [...ok, ...bad]);
+    expect(r.applied).toEqual(ok.map((x) => x.mid));
+    expect(r.rejected).toEqual(bad.map((x) => ({ id: x.mid, error: 'invalid_date' })));
+  });
+
+  it('rejects an archived habit as not_found, ticking or unticking, and keeps its ticks', async () => {
+    const u = await user();
+    const h = await addHabit(u.userId, 'Creatine');
+    await sync(u, [m.tick(h, day(-1))]);
+    await db.update(habit).set({ archivedAt: new Date() }).where(eq(habit.id, h));
+    const tick = m.tick(h, today());
+    const untick = m.tick(h, day(-1), false);
+    const r = await sync(u, [tick, untick]);
+    expect(r.rejected).toEqual([
+      { id: tick.mid, error: 'not_found' },
+      { id: untick.mid, error: 'not_found' },
+    ]);
+    expect(await ticksOf(h)).toEqual([{ userId: u.userId, date: day(-1) }]);
+  });
+
+  it('rejects a malformed tick as invalid', async () => {
+    const u = await user();
+    const h = await addHabit(u.userId, 'Protein');
+    const noDone: Record<string, unknown> = m.tick(h, today());
+    delete noDone.done;
+    const r = await sync(u, [noDone]);
+    expect(r.rejected).toEqual([{ id: noDone.mid, error: 'invalid' }]);
+  });
+});
+
 describe('ownership: user B against user A', () => {
+  it('cannot tick or untick A’s habit; same answer as a missing habit', async () => {
+    const a = await user();
+    const b = await user();
+    const hA = await addHabit(a.userId, 'Water');
+    await sync(a, [m.tick(hA, today())]);
+    const onA = m.tick(hA, day(-1));
+    const offA = m.tick(hA, today(), false);
+    const missing = m.tick(uuidv7(), today());
+    const r = await sync(b, [onA, offA, missing]);
+    expect(r.applied).toEqual([]);
+    expect(r.rejected).toEqual([
+      { id: onA.mid, error: 'not_found' },
+      { id: offA.mid, error: 'not_found' },
+      { id: missing.mid, error: 'not_found' },
+    ]);
+    expect(await ticksOf(hA)).toEqual([{ userId: a.userId, date: today() }]);
+  });
+
   it('cannot change or delete A’s data through any mutation; not-owned answers like missing', async () => {
     const a = await user();
     const b = await user();
@@ -358,12 +449,18 @@ describe('ownership: user B against user A', () => {
     expect(await setsOf(b, exB)).toEqual([]);
   });
 
-  it('deleting a user removes their exercises, split, workout days and sets', async () => {
+  it('deleting a user removes their exercises, split, workout days, sets and habits', async () => {
     const u = await makeUser([], []);
     const ex = await addExercise(u.userId, 'Bench press');
     await addSplit(u.userId, [{ name: 'Push', exerciseIds: [ex] }]);
-    await sync(u, [m.upsert({ exerciseId: ex, date: today(), weightG: 60_000, reps: 5 })]);
+    const h = await addHabit(u.userId, 'Water');
+    await sync(u, [
+      m.upsert({ exerciseId: ex, date: today(), weightG: 60_000, reps: 5 }),
+      m.tick(h, today()),
+    ]);
     await cleanup([u.userId], [u.ip]);
+    expect(await db.select().from(habit).where(eq(habit.userId, u.userId))).toEqual([]);
+    expect(await db.select().from(habitTick).where(eq(habitTick.userId, u.userId))).toEqual([]);
     expect(await db.select().from(liftSet).where(eq(liftSet.userId, u.userId))).toEqual([]);
     expect(await db.select().from(exercise).where(eq(exercise.userId, u.userId))).toEqual([]);
     expect(await db.select().from(workoutDay).where(eq(workoutDay.userId, u.userId))).toEqual([]);

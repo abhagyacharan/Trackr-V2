@@ -3,6 +3,7 @@
 import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
 import type { PrKind } from '@/modules/lifts/pr';
 import type { Units } from '@/modules/lifts/units';
+import type { HabitTodayDto, WeekDto } from '@/modules/progress/types';
 
 export type { PrKind } from '@/modules/lifts/pr';
 
@@ -55,7 +56,8 @@ export type SplitDayDto = {
 export type TodayBootstrap = {
   /** The date asked for (floating, YYYY-MM-DD). */
   date: string;
-  profile: { units: Units; timeZone: string };
+  /** daysPerWeek: the streak target (1..7; 3 until onboarding sets it). Added in M2. */
+  profile: { units: Units; timeZone: string; daysPerWeek: number };
   /** In rotation order. Empty: no split. */
   splitDays: SplitDayDto[];
   /** workout_day.split_day_id for `date`: chosen with day.choose or recorded by the first set. */
@@ -72,4 +74,11 @@ export type TodayBootstrap = {
   /** Every set on `date`, in logged order. */
   todaySets: SetDto[];
   banners: { verifyEmail: boolean };
+  /** Active habits by position, each ticked on `date` or not. Added in M2. */
+  habits: HabitTodayDto[];
+  /**
+   * The ISO week of today in the profile's time zone (not of `date`), for the streak card:
+   * rebuild the StreakDto with streakFromWeek (src/modules/progress/streak.ts). Added in M2.
+   */
+  week: WeekDto;
 };

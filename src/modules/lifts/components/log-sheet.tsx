@@ -74,26 +74,38 @@ const SHEET_TOASTER = 'log-sheet';
  * red at once from the client's preview; the server's answer replaces it on sync. Tap a set
  * to edit it; swipe it left (or Delete while editing) to delete it, with Undo.
  * Desktop: Enter logs, Esc closes.
+ *
+ * `mode="day"` is 2c, the day entry sheet (spec m2 Q3, opened from a 2b history day): the date
+ * is locked to `date`, the title says it ("Bench press · Mon 8 Dec") and the date chip is gone;
+ * edit, delete with Undo and Log set work as in 1b, and Done closes.
  */
 export function LogSheet({
   open,
   onOpenChange,
   target,
   today,
+  mode = 'today',
+  date: dayDate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   target: LogTarget;
   /** Today in the profile's time zone (YYYY-MM-DD). */
   today: string;
+  /** 'today': 1b with the date chip (starts on today). 'day': 2c, locked to `date`. */
+  mode?: 'today' | 'day';
+  /** The day 2c edits (YYYY-MM-DD); mode 'day' only. */
+  date?: string;
 }) {
-  const [date, setDate] = React.useState(today);
+  const dayMode = mode === 'day' && !!dayDate;
+  const [chosen, setDate] = React.useState(today);
   // Left open past midnight: a sheet that was on today moves to the new today.
   const [lastToday, setLastToday] = React.useState(today);
   if (lastToday !== today) {
     setLastToday(today);
-    if (date === lastToday) setDate(today);
+    if (chosen === lastToday) setDate(today);
   }
+  const date = dayMode ? dayDate : chosen;
   const day = useToday(date);
   const data = day.data;
   const units = data?.profile.units ?? 'kg';
@@ -113,6 +125,15 @@ export function LogSheet({
   const firstLog = !ex?.lastSession;
 
   const [values, setValues] = React.useState(() => prefill(ex ?? null, sets, units));
+  // The day's data may arrive after the sheet opens (2c on a past day not cached yet): fill
+  // the dials once when it does, unless something was typed meanwhile.
+  const [filledFromData, setFilledFromData] = React.useState(() => !!data);
+  if (!filledFromData && data) {
+    setFilledFromData(true);
+    if (values.weight === null || values.weight === 0) {
+      if (values.reps === null) setValues(prefill(ex ?? null, sets, units));
+    }
+  }
   const [errors, setErrors] = React.useState<SetErrors>({});
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const editing = editingId ? sets.find((s) => s.id === editingId) : undefined;
@@ -192,6 +213,7 @@ export function LogSheet({
 
   const pendingHere = sets.filter((s) => day.pendingIds.has(s.id)).length;
   const failedSet = sets.find((s) => day.failedIds.has(s.id));
+  const dayTitle = dayMode ? `${info.name} · ${formatDay(date, 'short', today)}` : info.name;
   const label = editing
     ? `Editing ${setText(editing, info.kind, units)}`
     : `${date === today ? "Today's sets" : `Sets on ${formatDay(date, 'short', today)}`}${
@@ -240,49 +262,53 @@ export function LogSheet({
   const empty = values.reps === null || (!bodyweight && values.weight === null);
 
   return (
-    <ResponsiveSheet open={open} onOpenChange={onOpenChange} title={info.name}>
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange} title={dayTitle}>
       <div onKeyDown={onKeyDown}>
         <SheetHeader
-          title={info.name}
+          title={dayTitle}
           action={editing ? 'Cancel' : 'Done'}
           onAction={editing ? stopEditing : () => onOpenChange(false)}
           keepOnDesktop={!!editing}
         >
-          <label
-            className={cn(
-              'relative inline-flex min-h-tap cursor-pointer items-center gap-[6px] rounded-full px-3 text-sm font-bold whitespace-nowrap',
-              'has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
-              date === today
-                ? 'bg-well text-ink'
-                : 'text-muted shadow-[inset_0_0_0_1.5px_var(--hairline)]',
-            )}
-          >
-            {date === today ? 'Today' : formatDay(date, 'short', today)}
-            <ChevronDown size={16} />
-            <input
-              type="date"
-              aria-label={`Date: ${date === today ? 'today' : formatDay(date, 'long', today)}. Change`}
-              min={MIN_DATE}
-              max={today}
-              value={date}
-              onChange={(e) => {
-                const next = e.target.value;
-                if (!next || next > today || next < MIN_DATE) return;
-                setDate(next);
-                setEditingId(null);
-                setErrors({});
-              }}
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker();
-                } catch {
-                  // not supported: the native control opens by itself
-                }
-              }}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            />
-          </label>
-          {firstLog ? <Badge variant="outline">First log</Badge> : null}
+          {dayMode ? undefined : (
+            <>
+              <label
+                className={cn(
+                  'relative inline-flex min-h-tap cursor-pointer items-center gap-[6px] rounded-full px-3 text-sm font-bold whitespace-nowrap',
+                  'has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
+                  date === today
+                    ? 'bg-well text-ink'
+                    : 'text-muted shadow-[inset_0_0_0_1.5px_var(--hairline)]',
+                )}
+              >
+                {date === today ? 'Today' : formatDay(date, 'short', today)}
+                <ChevronDown size={16} />
+                <input
+                  type="date"
+                  aria-label={`Date: ${date === today ? 'today' : formatDay(date, 'long', today)}. Change`}
+                  min={MIN_DATE}
+                  max={today}
+                  value={date}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (!next || next > today || next < MIN_DATE) return;
+                    setDate(next);
+                    setEditingId(null);
+                    setErrors({});
+                  }}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker();
+                    } catch {
+                      // not supported: the native control opens by itself
+                    }
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
+              {firstLog ? <Badge variant="outline">First log</Badge> : null}
+            </>
+          )}
         </SheetHeader>
 
         <div className={cn('mt-4 grid grid-cols-2 gap-[10px]', errorText ? 'mb-2' : 'mb-[18px]')}>

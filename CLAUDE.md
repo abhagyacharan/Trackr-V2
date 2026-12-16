@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M1 core loop: merged 2026-12-15 (PR #14, spec `docs/specs/m1-core-loop.md`); left for M1: check it on the phone at the gym. M0 done 2026-12-15 (first nightly backup confirmed offsite, memory limits set; runbook complete).
+- **Milestone:** M2 progress and habits: built and reviewed 2026-12-16 on `feat/m2-progress-habits` (spec `docs/specs/m2-progress-habits.md`); left: push, CI, check on the phone. M1 core loop merged 2026-12-15 (PR #14); left for M1: check it on the phone at the gym. M0 done 2026-12-15 (first nightly backup confirmed offsite, memory limits set; runbook complete).
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 

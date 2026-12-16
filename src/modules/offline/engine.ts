@@ -11,6 +11,11 @@
 // - exercise.adopt refused with `exercise_exists` (the user already has that name): the
 //   sets that used the adopted id are pointed at the user's own exercise and queued again.
 // - The server's PR flags replace the client's preview.
+// - A habit tick replaces an unsent tick of the same habit and date; a rejected tick (habit
+//   archived or gone) leaves the queue like any other rejection, so the view falls back to
+//   the server's state.
+// - Reads kept for offline (2a, 2b; use-progress.ts) live in the same database, through
+//   readCache / writeCache / deleteCache, and refetch when a batch applies (onSynced).
 // - 401 stops syncing and keeps the queue (signed out); 429 waits for Retry-After.
 import { newId } from '@/lib/id';
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
@@ -18,6 +23,7 @@ import { MAX_MUTATIONS, type Mutation, type SyncResponse } from '@/modules/sync/
 import type { SetDto, TodayBootstrap } from '@/modules/today/types';
 import type { OfflineStore } from './store';
 import type {
+  CacheRecord,
   FailedItem,
   LogSetInput,
   LogSetResult,
@@ -95,6 +101,12 @@ export class OfflineEngine {
   private refusedAdoptions = new Map<string, string>();
   private watched = new Map<string, number>();
   private listeners = new Set<() => void>();
+  private syncedListeners = new Set<() => void>();
+  /** Cached reads (use-progress.ts) as last read or written on this page. */
+  /** null: deleted on this page (the database delete may still be on its way). */
+  private cache = new Map<string, CacheRecord | null>();
+  /** When a sync batch last applied something (ms): cached reads older than it are stale. */
+  private lastApplied = 0;
   private version = 0;
   private views = new Map<string, { version: number; view: TodayView }>();
   private seqCounter = 0;
@@ -328,6 +340,17 @@ export class OfflineEngine {
     this.enqueue([{ type: 'day.choose', mid: newId(), date, splitDayId }]);
   }
 
+  /** Tick (or untick) a habit for `date`; an unsent tick of the same habit and date is replaced. */
+  tickHabit(date: string, habitId: string, done: boolean): void {
+    this.dropQueued(
+      (q) =>
+        q.mutation.type === 'habit.tick' &&
+        q.mutation.habitId === habitId &&
+        q.mutation.date === date,
+    );
+    this.enqueue([{ type: 'habit.tick', mid: newId(), habitId, date, done }]);
+  }
+
   /** Retry now: failed sets go back in the queue, backoff and signed-out reset, data reloads. */
   async retry(): Promise<void> {
     this.signedOut = false;
@@ -477,6 +500,66 @@ export class OfflineEngine {
     };
   }
 
+  // ---- cached reads (use-progress.ts) ----------------------------------------------------
+
+  /** Whether the browser (or the test's clock) says it is online. */
+  isOnline(): boolean {
+    return this.online();
+  }
+
+  /** GET a same-origin JSON route, never from the HTTP cache. Throws on a network error. */
+  get(path: string): Promise<Response> {
+    return this.fetchFn(path, { cache: 'no-store', credentials: 'same-origin' });
+  }
+
+  /** Call `fn` each time a sync batch applied something (the server's data changed). */
+  onSynced(fn: () => void): () => void {
+    this.syncedListeners.add(fn);
+    return () => this.syncedListeners.delete(fn);
+  }
+
+  /** The last copy kept under `key`: from memory, else from IndexedDB; undefined if none. */
+  async readCache<T>(key: string): Promise<T | undefined> {
+    return (await this.readCacheRecord(key))?.data as T | undefined;
+  }
+
+  /** As readCache, with when it was fetched. */
+  async readCacheRecord(key: string): Promise<CacheRecord | undefined> {
+    if (this.cache.has(key)) return this.cache.get(key) ?? undefined;
+    await this.ready;
+    if (!this.storeOk || this.closed) return undefined;
+    try {
+      const rec = await (await this.storePromise).getCache(key);
+      // A write may have landed while reading: the newer copy wins.
+      return this.cache.has(key) ? (this.cache.get(key) ?? undefined) : rec;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Whether the copy was fetched within `maxAgeMs` and after the last batch this page saw
+   * applied (a set logged since may have changed it).
+   */
+  isFresh(record: CacheRecord, maxAgeMs: number): boolean {
+    const at = Date.parse(record.fetchedAt);
+    return Number.isFinite(at) && at >= this.lastApplied && this.now().getTime() - at < maxAgeMs;
+  }
+
+  /** Keep `data` under `key` (memory now, IndexedDB in the background). */
+  writeCache(key: string, data: unknown): void {
+    if (this.closed) return;
+    const record: CacheRecord = { key, data, fetchedAt: this.now().toISOString() };
+    this.cache.set(key, record);
+    this.persist((s) => s.putCache(record));
+  }
+
+  /** Forget the copy under `key` (the server says it no longer exists). */
+  deleteCache(key: string): void {
+    this.cache.set(key, null);
+    this.persist((s) => s.deleteCache(key));
+  }
+
   // ---- loading /api/today ----------------------------------------------------------------
 
   /** Fetch /api/today for `date` and store it. Concurrent calls share one request. */
@@ -619,6 +702,8 @@ export class OfflineEngine {
       ? await this.locks.request(`trackr-sync-${this.userId}`, run)
       : await run();
     if (appliedAny) {
+      this.lastApplied = this.now().getTime();
+      for (const fn of this.syncedListeners) fn();
       await Promise.all([...this.watched.keys()].map((d) => this.load(d)));
     }
   }
@@ -879,6 +964,8 @@ export class OfflineEngine {
     this.closed = true;
     this.cancelTimer();
     this.listeners.clear();
+    this.syncedListeners.clear();
+    this.cache.clear();
     await this.writes;
     try {
       (await this.storePromise).close();

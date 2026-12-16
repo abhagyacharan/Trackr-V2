@@ -43,7 +43,7 @@ export function setDto(over: Partial<SetDto> & Pick<SetDto, 'exerciseId'>): SetD
 export function bootstrap(over: Partial<TodayBootstrap> = {}): TodayBootstrap {
   return {
     date: DATE,
-    profile: { units: 'kg', timeZone: 'Europe/London' },
+    profile: { units: 'kg', timeZone: 'Europe/London', daysPerWeek: 3 },
     splitDays: [],
     chosenDayId: null,
     nextUp: { dayId: null, isRest: false, trainAnyway: null },
@@ -51,6 +51,8 @@ export function bootstrap(over: Partial<TodayBootstrap> = {}): TodayBootstrap {
     exercises: [],
     todaySets: [],
     banners: { verifyEmail: false },
+    habits: [],
+    week: { start: '2026-12-14', gymDates: [], streakBefore: 0 },
     ...over,
   };
 }

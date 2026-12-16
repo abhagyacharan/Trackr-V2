@@ -31,6 +31,8 @@ export type UseToday = {
   undoDelete(id: string): void;
   /** Choose the split day for this date (null clears the choice). */
   chooseDay(dayId: string | null): void;
+  /** Tick (done) or untick a habit for this date; shows at once and syncs like a set. */
+  tickHabit(habitId: string, done: boolean): void;
   /** Reload, and send the queue and the failed sets again now. */
   retry(): void;
 };
@@ -76,7 +78,11 @@ export function useToday(date: string): UseToday {
     (dayId: string | null) => engine?.chooseDay(date, dayId),
     [engine, date],
   );
+  const tickHabit = React.useCallback(
+    (habitId: string, done: boolean) => engine?.tickHabit(date, habitId, done),
+    [engine, date],
+  );
   const retry = React.useCallback(() => void engine?.retry(), [engine]);
 
-  return { ...view, logSet, deleteSet, undoDelete, chooseDay, retry };
+  return { ...view, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
 }

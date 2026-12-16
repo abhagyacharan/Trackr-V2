@@ -43,6 +43,8 @@ const revalidate = () => {
   revalidatePath('/today');
   revalidatePath('/settings/split');
   revalidatePath('/onboarding');
+  revalidatePath('/settings/exercises');
+  revalidatePath('/progress');
 };
 
 const isUniqueViolation = (err: unknown): boolean => {
