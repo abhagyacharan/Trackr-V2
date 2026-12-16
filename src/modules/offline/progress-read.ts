@@ -60,7 +60,11 @@ abstract class CachedRead<T> {
   constructor(
     protected readonly engine: OfflineEngine,
     readonly key: string,
-  ) {}
+  ) {
+    // Opened again in this session: show what the tab already has at once (then revalidate).
+    const held = engine.peekCache<T>(key);
+    if (held !== undefined) this.snapshot = { data: held, status: 'ready', loadingMore: false };
+  }
 
   /** A network read; `cache` is what to keep in the database (the first page for lifts). */
   protected abstract fetchFresh(): Promise<Fetched<{ data: T; cache: T }>>;

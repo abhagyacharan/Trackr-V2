@@ -139,6 +139,37 @@ describe('ProgressRead', () => {
     await deleteStores(h.userId);
   });
 
+  it('opened again in the same session, it starts from the copy in memory: no loading frame', async () => {
+    const h = harness();
+    const first = progress({ month: { gymDays: 2, prs: 1 } });
+    h.server.route = () => ok(first);
+    const e = h.make();
+    const r = new ProgressRead(e);
+    const stop = r.start();
+    await until(() => r.snapshot.status === 'ready');
+    stop();
+
+    // Back on 2a after another tab: ready with the data before start() is even called.
+    const again = new ProgressRead(e);
+    expect(again.snapshot).toMatchObject({ status: 'ready', data: first });
+    // …and it still revalidates.
+    const fresh = progress({ month: { gymDays: 3, prs: 1 } });
+    h.server.route = () => ok(fresh);
+    again.start();
+    await until(() => again.snapshot.data?.month.gymDays === 3);
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
+  it('a fresh session with nothing in memory still starts as loading', async () => {
+    const h = harness();
+    const e = h.make();
+    expect(new ProgressRead(e).snapshot.status).toBe('loading');
+    expect(e.peekCache('progress')).toBeUndefined();
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
   it('revalidates after a sync batch applied', async () => {
     const h = harness();
     const ex = exercise();
@@ -193,6 +224,18 @@ describe('LiftRead', () => {
     const e2 = h.make();
     expect(await e2.readCache(liftKey(id, '1y'))).toBeUndefined();
     await e2.close();
+    await deleteStores(h.userId);
+  });
+
+  it('a warmed lift opens at once in the same session (the cached first page)', async () => {
+    const h = harness();
+    const page = lift(['2026-10-01'], null);
+    h.server.route = () => ok(page);
+    const e = h.make();
+    await warmLifts(e, [page.exercise.id]);
+    const r = new LiftRead(e, page.exercise.id, '3m');
+    expect(r.snapshot).toMatchObject({ status: 'ready', data: page });
+    await e.close();
     await deleteStores(h.userId);
   });
 
