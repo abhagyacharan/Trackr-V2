@@ -130,6 +130,7 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
   return (
     <SubPage
       title="Habits"
+      lede={active.length > 0 ? lede : undefined}
       actions={
         <span role="status" className="min-w-[56px] text-right text-sm text-muted">
           {editor.status === 'saving' ? 'Saving…' : editor.status === 'saved' ? 'Saved' : ''}
@@ -144,7 +145,6 @@ export function HabitsSettings({ initial }: { initial: HabitLists }) {
         ) : null
       }
     >
-      {active.length > 0 ? <p className="mx-1 mb-[14px] text-sm text-muted">{lede}</p> : null}
       {online ? null : (
         <OfflineNote className="mb-3">
           Habits can be changed when you are back online. Ticking them on Today still works.
