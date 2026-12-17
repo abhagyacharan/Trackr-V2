@@ -22,7 +22,7 @@ flowchart LR
   BK -->|"encrypted dump, rclone"| OS[("Oracle Object Storage<br/>30-day retention")]
   APP -->|"verify and reset emails"| RS["Resend"]
   APP -->|"sign-in (openid, email, profile)"| GA["Google OAuth"]
-  APP -->|"dailyRollUp: steps, active minutes,<br/>calories, distance"| GH["Google Health API v4"]
+  APP -->|"dailyRollUp: steps, active minutes,<br/>calories, distance; sleep (reconcile),<br/>resting HR, HRV (list)"| GH["Google Health API v4"]
   GH -.->|"webhooks (backlog)"| APP
   GHA["GitHub Actions<br/>CI, arm64 image"] -->|push image| GHCR["GHCR"]
   DEP -->|pull| GHCR
@@ -158,6 +158,7 @@ erDiagram
 | `habit_tick` | `user_id` | `(habit_id, date)` | yes (cascade) | yes | a row means "done that day" |
 | `google_connection` | `user_id` (PK) | `user_id` | yes (token revoked after the delete commits, best effort) | status and dates only, never tokens | tokens encrypted with `TOKEN_ENC_KEY`; separate from Better Auth's sign-in `account` row |
 | `activity_day` | `user_id` | `(user_id, date)` | yes; also on Google disconnect | yes | values as Google returns them, rounded to integers |
+| `health_day` (M6) | `user_id` | `(user_id, date)` | yes; also on Google disconnect, and a group's columns when its scope is withdrawn | yes (`healthDays`, `health_days.csv`) | the main night keyed by its wake date (asleep, in bed, deep, light, REM, awake minutes; bed and wake instants), resting heart rate (bpm) and HRV (ms, rounded); all nullable |
 | Better Auth tables | `userId` | per the library | yes (cascade from `user`) | email, name, created date, sign-in methods | sessions in the DB; passwords hashed by Better Auth (see decisions: argon2id) |
 
 Derived, not stored: next-up day, streak, gym days per week, bests by rep count, charts. They are computed on read from `lift_set` and `workout_day` (a user has hundreds of rows, not millions).
@@ -226,7 +227,7 @@ All through `guarded(schema, fn)`: requires a session, parses with Zod, passes `
 | `addDayExercise` / `removeDayExercise` / `reorderDayExercises` | `{ dayId, exerciseId }` / same / `{ dayId, exerciseIds }` | `SplitDay` | 0k, 4c |
 | `createHabit` / `renameHabit` / `setHabitArchived` / `reorderHabits` | `{ name: 1..30 }` / `{ id, name }` / `{ id, archived }` / `{ ids }` | `Habit[]` | 4d |
 | `updatePreferences` | `{ units?, timeZone?, daysPerWeek? }` | `Profile` | 4a |
-| `disconnectGoogle` | `{}` | `{}` (revokes token, deletes `google_connection` and all `activity_day`) | 4g |
+| `disconnectGoogle` | `{}` | `{}` (revokes token, deletes `google_connection`, all `activity_day` and all `health_day`) | 4g |
 | `deleteAccount` | `{ confirmEmail }` (must equal the account email, trimmed, any case) | `{ redirectTo: '/?deleted=1' }`: the client wipes IndexedDB, calls `signOut()` to expire the cookies, then goes there (the action sets no cookie, decisions 2026-12-17) | 4i, limit 3 / hour |
 
 Reads for server-rendered screens are data functions in `src/server/data/` (`getProgress(userId)`, `getLift(userId, exerciseId, range, cursor)`, `getActivity(userId, days)`, `getSettings(userId)`), each filtered by `userId`.
@@ -245,6 +246,7 @@ Reads for server-rendered screens are data functions in `src/server/data/` (`get
 | Service | Used for | Auth and scopes | Limits | When it is down | Access rules **(check)** | Spike |
 | --- | --- | --- | --- | --- | --- | --- |
 | Google Health API v4 (`https://health.googleapis.com/v4`) | daily steps, active minutes, calories, distance | Our own OAuth code flow with PKCE, `access_type=offline`. Scope `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly` (one scope covers all four). Endpoint `POST /users/me/dataTypes/{steps \| active-minutes \| total-calories \| distance}/dataPoints:dailyRollUp` with civil-date `range` and `windowSizeDays: 1`; days are the device's local days | 300 requests / min per user; unverified apps 250 QPS total; ranges: 90 days for steps and distance, 14 days for calories and active minutes; 429 → back off with jitter | keep the last synced data, show "last synced …, Retry"; the job retries next tick after 15 min | Restricted scope: Testing mode allows 100 users. The refresh token in the codelab's sample expires in 604 799 s (7 days); weekly reconnect assumed. Going public needs OAuth verification and a yearly CASA assessment. Legacy Fitbit Web API off since 2026-11-02. Webhooks exist for steps and active minutes (backlog). Response shapes, units and the `ACCOUNT_NOT_LINKED` error: decisions 2026-12-14 (spike) | `spikes/health-api/` |
+| Google Health API v4, M6 | the main night (asleep, stages, bed and wake), daily resting heart rate, daily HRV | Same OAuth flow; connect asks for `googlehealth.sleep.readonly` and `googlehealth.health_metrics_and_measurements.readonly` too, both optional at consent (only the activity scope is required). `GET /users/me/dataTypes/sleep/dataPoints:reconcile` (filter on `sleep.interval.civil_end_time`, pageSize 25, all pages joined); `GET .../daily-resting-heart-rate/dataPoints` and `.../daily-heart-rate-variability/dataPoints` (filter on the civil `date`). A group is read only while its scope is granted | as above | a failed sleep or heart read keeps what was stored and is fetched again next run; the activity sync is not held back | Only a 403 with reason `ACCESS_TOKEN_SCOPE_INSUFFICIENT` (or a refresh response without the scope) means the person withdrew it: the scope is dropped and that group's columns cleared. Field names to confirm on the maker's Fitbit | spec `docs/specs/m6-sleep-heart.md` |
 | Google OAuth (sign-in) | Continue with Google | Better Auth Google provider, scopes `openid email profile`; redirect `https://<host>/api/auth/callback/google` | — | email sign-in still works | Branding verification needs the domain verified in Search Console; sign-in scopes are not restricted | iPhone PWA sign-in: M0 on the real phone |
 | Resend | verification and reset emails, account-deleted email | API key, server only | free tier daily and monthly caps **(check)** | sign-up still works (verification banner stays); reset shows "Couldn't send, try again" | sending domain verified by DNS (SPF, DKIM) | M0 |
 | Cloudflare Tunnel | public hostname → `localhost:3100` | the VM's shared tunnel `oracle`; one cloudflared container with host networking in its own compose project (`~/oracle-tunnel`), not in any app (decisions 2026-12-14) | — | site down | add a public hostname route to the `oracle` tunnel | M0 |
