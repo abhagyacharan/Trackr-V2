@@ -16,12 +16,19 @@ describe('routeRedirect, signed out', () => {
     expect(routeRedirect(path, search, false)).toBe(want);
   });
 
-  it.each(['/', '/signin', '/signup', '/forgot', '/reset', '/verify', '/todayish', '/privacy'])(
-    'lets %s through',
-    (path) => {
-      expect(routeRedirect(path, '', false)).toBeNull();
-    },
-  );
+  it.each([
+    '/',
+    '/signin',
+    '/signup',
+    '/forgot',
+    '/reset',
+    '/verify',
+    '/todayish',
+    '/privacy',
+    '/terms',
+  ])('lets %s through', (path) => {
+    expect(routeRedirect(path, '', false)).toBeNull();
+  });
 });
 
 describe('routeRedirect, signed in (cookie present)', () => {
@@ -29,12 +36,18 @@ describe('routeRedirect, signed in (cookie present)', () => {
     expect(routeRedirect(path, '?next=/settings', true)).toBe('/today');
   });
 
-  it.each(['/today', '/settings', '/onboarding/about', '/forgot', '/reset', '/verify'])(
-    'lets %s through',
-    (path) => {
-      expect(routeRedirect(path, '', true)).toBeNull();
-    },
-  );
+  it.each([
+    '/today',
+    '/settings',
+    '/onboarding/about',
+    '/forgot',
+    '/reset',
+    '/verify',
+    '/privacy',
+    '/terms',
+  ])('lets %s through', (path) => {
+    expect(routeRedirect(path, '', true)).toBeNull();
+  });
 
   it('lets /signin?expired=1 through so a stale cookie cannot loop', () => {
     expect(routeRedirect('/signin', '?next=%2Ftoday&expired=1', true)).toBeNull();

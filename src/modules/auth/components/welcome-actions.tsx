@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Mail } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { FOCUS } from '@/components/ui/styles';
 import { authErrorCopy } from '@/lib/auth-errors';
 import { useOnline } from '@/lib/use-online';
 import { Alt, Announce, AuthFoot, FormNote } from './chrome';
@@ -66,8 +67,17 @@ export function WelcomeActions({
       <Alt>
         Have an account? <Link href={`/signin${q}`}>Sign in</Link>
       </Alt>
-      {/* The "By continuing you agree to the Terms and Privacy policy" line returns in M4,
-          with the /terms and /privacy pages it links to (decisions 2026-12-14). */}
+      <p className="text-center text-xs text-muted [&_a]:rounded-sm [&_a]:font-semibold [&_a]:text-ink [&_a]:underline">
+        By continuing you agree to the{' '}
+        <Link href="/terms" className={FOCUS}>
+          Terms
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" className={FOCUS}>
+          Privacy policy
+        </Link>
+        .
+      </p>
     </AuthFoot>
   );
 }
