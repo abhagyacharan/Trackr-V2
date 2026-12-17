@@ -18,7 +18,8 @@ const { asc, eq } = await import('drizzle-orm');
 const { db } = await import('@/server/db');
 const { activityDay, googleConnection, profile } = await import('@/server/db/schema');
 const { addDays, todayIn } = await import('@/modules/today/dates');
-const { BACKOFF_MS, disconnect, nextNightly, syncUser } = await import('./sync');
+const { BACKOFF_MS, disconnect, nextNightly, rescheduleForTimeZone, syncUser } =
+  await import('./sync');
 const { getActivity } = await import('@/server/data/activity');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../tests/setup/lift-kit');
@@ -256,6 +257,48 @@ describe('syncUser', () => {
     const now = new Date('2026-12-17T20:00:00Z'); // 01:30 on the 18th in Kolkata
     await syncUser(u.userId, { now });
     expect((await connectionOf(u.userId)).nextSyncAt).toEqual(new Date('2026-12-17T21:30:00Z'));
+  });
+
+  it('a time zone change while a sync is in flight: the next 03:00 is in the new zone', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    fake.control.rollupDelayMs = 400;
+    const now = new Date('2026-12-17T12:00:00Z');
+    try {
+      const started = fake.rollupsStarted();
+      const sync = syncUser(u.userId, { now });
+      await expect.poll(() => fake.rollupsStarted(), { interval: 10 }).toBeGreaterThan(started);
+      // What updatePreferences does: save the zone, then move the nightly sync.
+      await db.update(profile).set({ timeZone: 'Asia/Tokyo' }).where(eq(profile.userId, u.userId));
+      await rescheduleForTimeZone(u.userId, 'Asia/Tokyo', now);
+      await sync;
+    } finally {
+      fake.control.rollupDelayMs = 0;
+    }
+    // 03:00 in Tokyo on the 18th, not 03:00 UTC (the zone the sync started in).
+    expect((await connectionOf(u.userId)).nextSyncAt).toEqual(new Date('2026-12-17T18:00:00Z'));
+  });
+
+  it('rescheduleForTimeZone moves a claimed row too, in one statement with the cap', async () => {
+    const u = await connected();
+    const now = new Date('2026-12-17T12:00:00Z');
+    await syncUser(u.userId, { now });
+    await setConnection(u.userId, { claimedUntil: new Date(Date.now() + 60_000) });
+    expect(await rescheduleForTimeZone(u.userId, 'Asia/Tokyo', now)).toBe(true);
+    expect((await connectionOf(u.userId)).nextSyncAt).toEqual(new Date('2026-12-17T18:00:00Z'));
+    // Access ending sooner than that 03:00 wins; one ending later, or already past, does not.
+    const ends = new Date('2026-12-17T15:00:00Z');
+    await setConnection(u.userId, { refreshExpiresAt: ends });
+    await rescheduleForTimeZone(u.userId, 'Asia/Tokyo', now);
+    expect((await connectionOf(u.userId)).nextSyncAt).toEqual(ends);
+    await setConnection(u.userId, { refreshExpiresAt: new Date('2026-12-17T11:00:00Z') });
+    await rescheduleForTimeZone(u.userId, 'Asia/Tokyo', now);
+    expect((await connectionOf(u.userId)).nextSyncAt).toEqual(new Date('2026-12-17T18:00:00Z'));
+    // A retry waiting after an error keeps its time.
+    const retry = new Date('2026-12-17T12:15:00Z');
+    await setConnection(u.userId, { lastError: 'unavailable', nextSyncAt: retry });
+    expect(await rescheduleForTimeZone(u.userId, 'Europe/London', now)).toBe(false);
+    expect((await connectionOf(u.userId)).nextSyncAt).toEqual(retry);
   });
 
   it('refreshes an access token that expires within 60 s, then syncs', async () => {

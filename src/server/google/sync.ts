@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   mergeRollups,
   parseRollups,
@@ -10,7 +10,7 @@ import { ROLLUP_TYPES } from '@/modules/activity/schema';
 import type { ActivitySyncResult } from '@/modules/activity/types';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
-import { googleConnection } from '../db/schema';
+import { googleConnection, profile } from '../db/schema';
 import { deleteActivity, upsertActivityDays } from '../data/activity';
 import { getProfile } from '../data/profile';
 import { dailyRollUp, GoogleError, isTransient } from './health-client';
@@ -97,32 +97,33 @@ export function nextScheduledSync(
  * next_sync_at to the next 03:00 in the new zone (capped by refresh_expires_at). A pending
  * first sync or retry after an error (last_synced_at null or last_error set) keeps its sooner
  * time. Returns whether a row moved.
+ *
+ * One UPDATE, so its conditions and the cap are read from the row it writes (no read, then
+ * write). A claimed row is not skipped: a sync in flight takes the row lock to finish and reads
+ * the zone under it (syncUser), so whichever of the two writes last uses the new zone.
  */
 export async function rescheduleForTimeZone(
   userId: string,
   timeZone: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const [row] = await db
-    .select({
-      status: googleConnection.status,
-      lastSyncedAt: googleConnection.lastSyncedAt,
-      lastError: googleConnection.lastError,
-      refreshExpiresAt: googleConnection.refreshExpiresAt,
-    })
-    .from(googleConnection)
-    .where(eq(googleConnection.userId, userId))
-    .limit(1);
-  if (!row || row.status !== 'active' || row.lastSyncedAt == null || row.lastError != null) {
-    return false;
-  }
+  const nightly = nextNightly(timeZone, now).toISOString();
+  const nowIso = now.toISOString();
   const moved = await db
     .update(googleConnection)
-    .set({ nextSyncAt: nextScheduledSync(timeZone, row.refreshExpiresAt, now) })
+    .set({
+      nextSyncAt: sql`case
+        when ${googleConnection.refreshExpiresAt} > ${nowIso}::timestamptz
+          and ${googleConnection.refreshExpiresAt} < ${nightly}::timestamptz
+        then ${googleConnection.refreshExpiresAt}
+        else ${nightly}::timestamptz
+      end`,
+    })
     .where(
       and(
         eq(googleConnection.userId, userId),
         eq(googleConnection.status, 'active'),
+        isNotNull(googleConnection.lastSyncedAt),
         isNull(googleConnection.lastError),
       ),
     )
@@ -249,8 +250,6 @@ export async function syncUser(
     }
     const days = mergeRollups(parts);
 
-    const next = nextScheduledSync(timeZone, refreshExpiresAt, now);
-
     await db.transaction(async (tx) => {
       const [still] = await tx
         .select({ userId: googleConnection.userId })
@@ -258,6 +257,15 @@ export async function syncUser(
         .where(sameGrant(userId, grant))
         .for('update');
       if (!still) return; // disconnected or reconnected meanwhile: store nothing
+      // The zone is read again now, under the row lock: if the user changed it while Google
+      // answered, the next 03:00 is in the new zone. A change that commits after this read
+      // runs rescheduleForTimeZone, whose UPDATE waits for this lock and then moves it.
+      const [zone] = await tx
+        .select({ timeZone: profile.timeZone })
+        .from(profile)
+        .where(eq(profile.userId, userId))
+        .limit(1);
+      const next = nextScheduledSync(zone?.timeZone ?? timeZone, refreshExpiresAt, now);
       await upsertActivityDays(userId, days, now, tx);
       await tx
         .update(googleConnection)
