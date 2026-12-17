@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lte, min, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lt, lte, min, notInArray, sql } from 'drizzle-orm';
 import { grantsOf } from '@/modules/activity/scopes';
 import type {
   ActivityDayDto,
@@ -401,4 +401,37 @@ export async function deleteHealthColumns(
   await tx
     .delete(healthDay)
     .where(and(eq(healthDay.userId, userId), ...HEALTH_KEYS.map((k) => isNull(healthDay[k]))));
+}
+
+/**
+ * A sync read a group successfully for [from, toExclusive): sets `keys` to null on the user's
+ * dates in that range that are not in `keep` (Google no longer returns them, e.g. a deleted
+ * night), then deletes the user's rows in the range that have no value left. Pass a tx: the
+ * sync's write and this clean-up are one change.
+ */
+export async function clearHealthValues(
+  userId: string,
+  keys: readonly (keyof HealthDayValues)[],
+  from: string,
+  toExclusive: string,
+  keep: readonly string[],
+  tx: Q = db,
+): Promise<void> {
+  if (keys.length === 0) return;
+  if (!isIsoDate(from) || !isIsoDate(toExclusive)) {
+    throw new Error('clearHealthValues: bad range');
+  }
+  const inRange = and(
+    eq(healthDay.userId, userId),
+    gte(healthDay.date, from),
+    lt(healthDay.date, toExclusive),
+  );
+  const set: Partial<HealthInsert> = {};
+  for (const k of keys) set[k] = null;
+  const kept = keep.filter(isIsoDate);
+  await tx
+    .update(healthDay)
+    .set(set)
+    .where(kept.length ? and(inRange, notInArray(healthDay.date, kept)) : inRange);
+  await tx.delete(healthDay).where(and(inRange, ...HEALTH_KEYS.map((k) => isNull(healthDay[k]))));
 }

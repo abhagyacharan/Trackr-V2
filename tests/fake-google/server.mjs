@@ -51,6 +51,13 @@ const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-
  * @property {('sleep' | 'heart')[]} withdrawn  Scopes taken from every grant (403 on their reads).
  * @property {number | null} maxPageSize  Caps the page size of the M6 reads (paging tests).
  * @property {number} sleepOffsetS  UTC offset (s) of the fake's sleep sessions.
+ * @property {{ type: string; reason: string } | null} healthForbidden  Reads of that data type
+ *   (e.g. 'daily-heart-rate-variability') answer 403 PERMISSION_DENIED with that ErrorInfo
+ *   reason (e.g. 'SERVICE_DISABLED'): a refusal that is not a missing scope.
+ * @property {string[]} missingHealthDates  Dates (YYYY-MM-DD) with no sleep, resting HR or HRV
+ *   point any more (the person deleted the night at Google).
+ * @property {boolean} junkHealthPoints  Each sleep or heart response gets one more point of an
+ *   unknown shape (Trackr skips and counts it).
  * @property {'sleep' | 'heart' | null} brokenHealth  That group answers a body that is not a
  *   `{ dataPoints }` response (parse-error tests).
  */
@@ -72,6 +79,9 @@ const defaultControl = () => ({
   maxPageSize: null,
   sleepOffsetS: 0,
   brokenHealth: null,
+  healthForbidden: null,
+  missingHealthDates: [],
+  junkHealthPoints: false,
 });
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -235,6 +245,18 @@ function dateRangeFilter(filter, field) {
   ).exec(filter ?? '');
   return m ? { start: m[1], end: m[2] } : null;
 }
+
+/** A 403 PERMISSION_DENIED with an ErrorInfo `reason` other than a missing scope. */
+const forbidden = (reason) => ({
+  error: {
+    code: 403,
+    message: 'The caller does not have permission.',
+    status: 'PERMISSION_DENIED',
+    details: [
+      { '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, domain: 'googleapis.com' },
+    ],
+  },
+});
 
 const PERMISSION_DENIED = {
   error: {
@@ -539,7 +561,12 @@ export async function startFakeGoogle(opts = {}) {
           if (!spec || Boolean(reconcile) !== spec.reconcile)
             return send(404, { error: { code: 404 } });
           if (!scopeOf(g).split(' ').includes(GROUP_SCOPE[spec.group])) {
-            return send(403, PERMISSION_DENIED);
+            return send(403, PERMISSION_DENIED, {
+              'www-authenticate': `Bearer realm="https://accounts.google.com/", error="insufficient_scope", scope="${GROUP_SCOPE[spec.group]}"`,
+            });
+          }
+          if (control.healthForbidden?.type === type) {
+            return send(403, forbidden(control.healthForbidden.reason));
           }
           const r = dateRangeFilter(call.filter, spec.field);
           if (!r || r.end <= r.start) {
@@ -552,6 +579,7 @@ export async function startFakeGoogle(opts = {}) {
           const points = [];
           // Newest first; days without a value are left out.
           for (let d = addDays(r.end, -1); d >= r.start; d = addDays(d, -1)) {
+            if (control.missingHealthDates.includes(d)) continue;
             if (type === 'sleep') {
               points.push(...sleepPoints(g.healthUserId, d, offsetS).reverse());
               continue;
@@ -574,6 +602,9 @@ export async function startFakeGoogle(opts = {}) {
                 },
               });
             }
+          }
+          if (control.junkHealthPoints) {
+            points.push({ name: `users/me/dataTypes/${type}/dataPoints/junk`, unknownShape: {} });
           }
           // Sleep pages hold at most 25 (Google clamps); the daily types 1440.
           let size = Number(p.get('pageSize') || (type === 'sleep' ? 25 : 1440));

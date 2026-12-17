@@ -165,17 +165,31 @@ function valuesOf(s: SleepPoint): SleepValues {
  *
  * To read several pages, join their `dataPoints` into one response first, so the main session
  * of a night is chosen across them.
+ *
+ * `onSkip`, when given, is called once with how many points did not fit the expected shape
+ * (naps are not counted): a count only, so a shape mismatch can be logged without values.
  */
-export function parseSleep(json: unknown, timeZone: string): Record<string, SleepValues> {
+export function parseSleep(
+  json: unknown,
+  timeZone: string,
+  onSkip?: (skipped: number) => void,
+): Record<string, SleepValues> {
   const byDate = new Map<string, { main: boolean; length: number; s: SleepPoint }>();
+  let skipped = 0;
   for (const raw of pointsOf('sleep', json)) {
     const parsed = sleepPointSchema.safeParse(raw);
-    if (!parsed.success) continue;
+    if (!parsed.success) {
+      skipped += 1;
+      continue;
+    }
     const s = parsed.data.sleep;
     const mainSleep = s.metadata?.mainSleep;
     if (mainSleep === false) continue;
     const date = wakeDate(s, timeZone);
-    if (!isIsoDate(date)) continue;
+    if (!isIsoDate(date)) {
+      skipped += 1;
+      continue;
+    }
     const candidate = { main: mainSleep === true, length: lengthOf(s), s };
     const best = byDate.get(date);
     if (
@@ -190,6 +204,7 @@ export function parseSleep(json: unknown, timeZone: string): Record<string, Slee
   for (const [date, { s }] of [...byDate].sort(([a], [b]) => a.localeCompare(b))) {
     out[date] = valuesOf(s);
   }
+  onSkip?.(skipped);
   return out;
 }
 
@@ -210,34 +225,62 @@ function daily(
   type: 'resting-hr' | 'hrv',
   json: unknown,
   read: (raw: unknown) => { date: string; value: number } | null,
+  onSkip?: (skipped: number) => void,
 ): Record<string, number> {
   const out: Record<string, number> = {};
+  let skipped = 0;
   for (const raw of pointsOf(type, json)) {
     const point = read(raw);
+    if (!point) {
+      skipped += 1;
+      continue;
+    }
     // 0 bpm or 0 ms is not a reading: the day stays null.
-    if (!point) continue;
     const value = Math.round(point.value);
     if (value > 0) out[point.date] = value;
   }
+  onSkip?.(skipped);
   return out;
 }
 
-/** One daily-resting-heart-rate response → bpm (rounded) by date. Unreadable points are skipped. */
-export function parseRestingHr(json: unknown): Record<string, number> {
-  return daily('resting-hr', json, (raw) => {
-    const p = restingHrPointSchema.safeParse(raw);
-    if (!p.success) return null;
-    const { date, beatsPerMinute } = p.data.dailyRestingHeartRate;
-    return { date, value: beatsPerMinute };
-  });
+/**
+ * One daily-resting-heart-rate response → bpm (rounded) by date. Unreadable points are skipped
+ * and counted to `onSkip`.
+ */
+export function parseRestingHr(
+  json: unknown,
+  onSkip?: (skipped: number) => void,
+): Record<string, number> {
+  return daily(
+    'resting-hr',
+    json,
+    (raw) => {
+      const p = restingHrPointSchema.safeParse(raw);
+      if (!p.success) return null;
+      const { date, beatsPerMinute } = p.data.dailyRestingHeartRate;
+      return { date, value: beatsPerMinute };
+    },
+    onSkip,
+  );
 }
 
-/** One daily-heart-rate-variability response → ms (rounded) by date. Unreadable points are skipped. */
-export function parseHrv(json: unknown): Record<string, number> {
-  return daily('hrv', json, (raw) => {
-    const p = hrvPointSchema.safeParse(raw);
-    if (!p.success) return null;
-    const { date, averageHeartRateVariabilityMilliseconds } = p.data.dailyHeartRateVariability;
-    return { date, value: averageHeartRateVariabilityMilliseconds };
-  });
+/**
+ * One daily-heart-rate-variability response → ms (rounded) by date. Unreadable points are
+ * skipped and counted to `onSkip`.
+ */
+export function parseHrv(
+  json: unknown,
+  onSkip?: (skipped: number) => void,
+): Record<string, number> {
+  return daily(
+    'hrv',
+    json,
+    (raw) => {
+      const p = hrvPointSchema.safeParse(raw);
+      if (!p.success) return null;
+      const { date, averageHeartRateVariabilityMilliseconds } = p.data.dailyHeartRateVariability;
+      return { date, value: averageHeartRateVariabilityMilliseconds };
+    },
+    onSkip,
+  );
 }

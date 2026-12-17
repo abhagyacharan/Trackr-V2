@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HealthParseError, parseHrv, parseRestingHr, parseSleep } from './health';
 
 // Shapes from developers.google.com/health (dataTypes sleep, daily-resting-heart-rate,
@@ -60,6 +60,32 @@ const STAGES = [
 ];
 
 describe('parseSleep', () => {
+  it('counts points that do not fit the shape to onSkip (naps are not counted)', () => {
+    const night = {
+      start: '2026-12-16T22:00:00Z',
+      end: '2026-12-17T06:00:00Z',
+      asleep: '420',
+      inPeriod: '480',
+    };
+    const json = {
+      dataPoints: [
+        sleepPoint(night),
+        sleepPoint({
+          ...night,
+          start: '2026-12-17T13:00:00Z',
+          end: '2026-12-17T14:00:00Z',
+          main: false,
+        }),
+        { sleep: { interval: { startTime: '2026-12-16T22:00:00Z' } } },
+        { sleep: { interval: { endTime: 'yesterday' } } },
+        { steps: { count: '10' } },
+      ],
+    };
+    const onSkip = vi.fn();
+    expect(Object.keys(parseSleep(json, 'UTC', onSkip))).toEqual(['2026-12-17']);
+    expect(onSkip.mock.calls).toEqual([[3]]);
+  });
+
   it('reads a night in +05:30: int64 strings, stages, times; keyed by the local wake date', () => {
     // 23:10 IST on 16 Dec → 06:52 IST on 17 Dec; in UTC both are on 16 Dec.
     const json = sleepResponse([
@@ -361,6 +387,10 @@ describe('parseRestingHr', () => {
       ],
     };
     expect(parseRestingHr(json)).toEqual({ '2026-12-11': 62 });
+    // Every point that does not fit the shape is counted; a zero reading is not a mismatch.
+    const onSkip = vi.fn();
+    parseRestingHr(json, onSkip);
+    expect(onSkip.mock.calls).toEqual([[6]]);
     expect(parseRestingHr({})).toEqual({});
     expect(() => parseRestingHr([])).toThrow(HealthParseError);
   });
@@ -398,6 +428,11 @@ describe('parseHrv', () => {
       ],
     };
     expect(parseHrv(json)).toEqual({ '2026-12-18': 40 });
+    const onSkip = vi.fn();
+    parseHrv(json, onSkip);
+    expect(onSkip.mock.calls).toEqual([[3]]);
+    parseHrv({ dataPoints: [point('2026-12-18', 40)] }, onSkip);
+    expect(onSkip).toHaveBeenLastCalledWith(0);
     expect(() => parseHrv('oops')).toThrow(HealthParseError);
   });
 });
