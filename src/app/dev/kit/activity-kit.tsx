@@ -6,10 +6,12 @@ import { ActivityChart } from '@/modules/activity/components/activity-chart';
 import { ActivityTiles } from '@/modules/activity/components/activity-tiles';
 import { ConnectCard } from '@/modules/activity/components/connect-card';
 import { DayCard } from '@/modules/activity/components/day-card';
-import type { ActivityDayDto } from '@/modules/activity/types';
+import { SleepHeart } from '@/modules/activity/components/sleep-heart';
+import type { ActivityDayDto, HealthGrants } from '@/modules/activity/types';
 
-// The kit's M3 sections (screen 3a): the bar chart, today's tiles, the chart card with the
-// chosen day, and the connect card in its states. Sunday 13 Dec 2026.
+// The kit's M3 and M6 sections (screen 3a): the bar chart, today's tiles, sleep and heart in
+// its states, the chart card (with the sleep and heart chips) and the chosen day with its Night
+// line, and the connect card in its states. Sunday 13 Dec 2026.
 
 const TODAY = '2026-12-13';
 const STEPS = [
@@ -22,6 +24,46 @@ const LIFTS: Record<string, string[]> = {
   '2026-12-13': ['Push-ups', 'Incline dumbbell press'],
 };
 
+const SLEEP = [
+  432, 384, 456, 354, 408, 486, 432, 420, 398, 445, 372, 401, 0, 415, 430, 389, 452, 366, 410, 425,
+  440, 395, 432, 384, 456, 352, 408, 486, 418, 432,
+];
+
+/** Night i (ending on `date`): bed and wake in London time, stages that add up. */
+function night(date: string, i: number) {
+  const sleep = SLEEP[i] || null;
+  if (sleep == null) {
+    return {
+      sleepMin: null,
+      inBedMin: null,
+      deepMin: null,
+      lightMin: null,
+      remMin: null,
+      awakeMin: null,
+      sleepStart: null,
+      sleepEnd: null,
+      restingHr: 60,
+      hrvMs: 38,
+    };
+  }
+  const deep = Math.round(sleep * 0.19);
+  const rem = Math.round(sleep * 0.23);
+  const end = new Date(`${date}T06:52:00Z`);
+  const start = new Date(end.getTime() - (sleep + 20) * 60_000);
+  return {
+    sleepMin: sleep,
+    inBedMin: sleep + 20,
+    deepMin: deep,
+    lightMin: sleep - deep - rem,
+    remMin: rem,
+    awakeMin: 20,
+    sleepStart: start.toISOString(),
+    sleepEnd: end.toISOString(),
+    restingHr: 56 + (i % 6),
+    hrvMs: 36 + (i % 8),
+  };
+}
+
 const DAYS: ActivityDayDto[] = STEPS.map((s, i) => {
   const date = new Date(Date.UTC(2026, 10, 14 + i)).toISOString().slice(0, 10);
   const steps = i === 29 ? 8412 : i === 12 ? null : s;
@@ -31,21 +73,22 @@ const DAYS: ActivityDayDto[] = STEPS.map((s, i) => {
     activeMinutes: steps == null ? null : Math.round(steps / 180),
     caloriesKcal: steps == null ? null : 1900 + Math.round(steps / 20),
     distanceM: steps == null ? null : Math.round(steps * 0.73),
-    sleepMin: null,
-    inBedMin: null,
-    deepMin: null,
-    lightMin: null,
-    remMin: null,
-    awakeMin: null,
-    sleepStart: null,
-    sleepEnd: null,
-    restingHr: null,
-    hrvMs: null,
+    ...night(date, i),
     gym: !!LIFTS[date] || i % 3 === 0,
     lifts: LIFTS[date] ?? (i % 3 === 0 ? ['Pull-ups', 'Barbell row'] : []),
   };
 });
-const AVG = { steps: 7521, activeMinutes: 38, caloriesKcal: 2290, distanceM: 5300 };
+const AVG = {
+  steps: 7521,
+  activeMinutes: 38,
+  caloriesKcal: 2290,
+  distanceM: 5300,
+  sleepMin: 418,
+  restingHr: 59,
+  hrvMs: 40,
+};
+const ALL: HealthGrants = { sleep: true, heart: true };
+const TZ = 'Europe/London';
 const WEEK: Bar[] = DAYS.slice(-7).map((d, i) => ({
   key: d.date,
   value: d.steps,
@@ -96,10 +139,65 @@ export function ActivityKit({ H2 }: { H2: string }) {
       </section>
 
       <section className="grid gap-3">
+        <h2 className={H2}>Sleep and heart</h2>
+        <Sub>Both granted: last night, resting heart rate, HRV</Sub>
+        <SleepHeart grants={ALL} today={DAYS[29]} avg7={AVG} timeZone={TZ} />
+        <Sub>No night recorded (heart values still show)</Sub>
+        <SleepHeart
+          grants={ALL}
+          today={{ ...DAYS[29], sleepMin: null, sleepStart: null, sleepEnd: null }}
+          avg7={AVG}
+          timeZone={TZ}
+        />
+        <Sub>Access ended (stale)</Sub>
+        <SleepHeart grants={ALL} today={DAYS[28]} avg7={AVG} timeZone={TZ} stale />
+        <Sub>Heart not allowed</Sub>
+        <SleepHeart
+          grants={{ sleep: true, heart: false }}
+          today={DAYS[29]}
+          avg7={AVG}
+          timeZone={TZ}
+        />
+        <Sub>Sleep not allowed</Sub>
+        <SleepHeart
+          grants={{ sleep: false, heart: true }}
+          today={DAYS[29]}
+          avg7={AVG}
+          timeZone={TZ}
+        />
+        <Sub>Neither granted (a connection from before M6)</Sub>
+        <SleepHeart
+          grants={{ sleep: false, heart: false }}
+          today={DAYS[29]}
+          avg7={AVG}
+          timeZone={TZ}
+        />
+        <Sub>Neither granted, offline</Sub>
+        <SleepHeart
+          grants={{ sleep: false, heart: false }}
+          today={DAYS[29]}
+          avg7={AVG}
+          timeZone={TZ}
+          offline
+        />
+      </section>
+
+      <section className="grid gap-3">
         <h2 className={H2}>Activity chart and day card</h2>
+        <Sub>Sleep and heart granted: six chips</Sub>
+        <ActivityChart days={DAYS} today={TODAY} avg7={AVG} units="kg" grants={ALL} timeZone={TZ} />
+        <Sub>Activity only: three chips, no Night line</Sub>
         <ActivityChart days={DAYS} today={TODAY} avg7={AVG} units="kg" />
-        <Sub>Day card: a rest day</Sub>
-        <DayCard day={DAYS[27]} today={TODAY} units="kg" />
+        <Sub>Day card: a rest day, with its night</Sub>
+        <DayCard day={DAYS[27]} today={TODAY} units="kg" grants={ALL} timeZone={TZ} />
+        <Sub>Day card: no night recorded, heart not allowed</Sub>
+        <DayCard
+          day={DAYS[12]}
+          today={TODAY}
+          units="kg"
+          grants={{ sleep: true, heart: false }}
+          timeZone={TZ}
+        />
       </section>
 
       <section className="grid gap-3">
