@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FadeIn } from '@/components/ui/fade-in';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { SplitDayEditor } from '@/modules/split/components/split-day-editor';
@@ -14,5 +15,9 @@ export default async function SplitDayPage({ params }: { params: Promise<{ dayId
   const split = await getSplitEditor(user.id);
   const day = z.uuid().safeParse(dayId).success ? split.days.find((d) => d.id === dayId) : null;
   if (!day || day.isRest) notFound();
-  return <SplitDayEditor initial={split} dayId={day.id} />;
+  return (
+    <FadeIn>
+      <SplitDayEditor initial={split} dayId={day.id} />
+    </FadeIn>
+  );
 }

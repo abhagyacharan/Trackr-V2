@@ -1,5 +1,6 @@
-// PR rules (architecture.md "PRs", decisions 2026-12-13). Pure: the server stores the result
-// on `lift_set`, and the client runs the same function for its offline preview.
+// PR rules (architecture.md "PRs", decisions 2026-12-13; the first day's best set from spec
+// m5-polish). Pure: the server stores the result on `lift_set`, and the client runs the same
+// function for its offline preview.
 
 export type PrKind = 'reps' | 'e1rm' | 'both';
 
@@ -43,8 +44,37 @@ export function prOrder<T extends PrInputSet>(sets: readonly T[]): T[] {
 }
 
 /**
+ * The best set of an exercise's first day (decided 2026-12-17, spec m5-polish): the index in
+ * `day` (the first date's sets, in PR order) and its PR kind. Warm-ups are not PRs.
+ * - The highest estimated 1RM among sets with weight (reps ≤ 12): an `e1rm` PR.
+ * - No such set (every weighted set over 12 reps): the heaviest weighted set, then most reps:
+ *   an `e1rm` PR too (the day's best, though it has no estimate).
+ * - Only 0 g sets (bodyweight): the most reps: a `reps` PR.
+ * Ties go to the earliest set.
+ */
+function firstDayBest(day: readonly PrInputSet[]): { index: number; kind: PrKind } | null {
+  let best = -1;
+  let bestEst = -1;
+  for (const [i, s] of day.entries()) {
+    const est = s.weightG > 0 ? e1rmG(s.weightG, s.reps) : null;
+    if (est !== null && est > bestEst) [best, bestEst] = [i, est];
+  }
+  if (best >= 0) return { index: best, kind: 'e1rm' };
+
+  for (const [i, s] of day.entries()) {
+    const b = day[best];
+    if (!b || s.weightG > b.weightG || (s.weightG === b.weightG && s.reps > b.reps)) best = i;
+  }
+  if (best < 0) return null;
+  return { index: best, kind: day[best]!.weightG > 0 ? 'e1rm' : 'reps' };
+}
+
+/**
  * PR flags for every set of ONE exercise, in PR order (date, logged time, id):
- * - every set on the exercise's first date is `firstLog`, and gets no PR;
+ * - every set on the exercise's first date is `firstLog`; the first date's best set (see
+ *   firstDayBest: highest e1RM, else heaviest, else most reps at 0 g; ties to the earliest)
+ *   is its one PR, `e1rm` (`reps` at 0 g). The other first-day sets get none;
+ * - after the first date, sets compare with every earlier set (the first day's included):
  * - `reps`: an earlier set at the same rep count exists and this weight is higher than all of
  *   them (the first set at a new rep count sets the best silently);
  * - `e1rm`: reps ≤ 12 and the estimate beats the best earlier estimate (an earlier one must exist);
@@ -54,6 +84,9 @@ export function prOrder<T extends PrInputSet>(sets: readonly T[]): T[] {
 export function computePrs(sets: readonly PrInputSet[]): PrResult[] {
   const ordered = prOrder(sets);
   const firstDate = ordered[0]?.date;
+  const firstDay = ordered.filter((s) => s.date === firstDate);
+  const dayBest = firstDayBest(firstDay);
+  const bestId = dayBest ? firstDay[dayBest.index]!.id : null;
   const bestByReps = new Map<number, number>();
   let bestE1rm: number | null = null;
   let bestRepsAtZero: number | null = null;
@@ -75,7 +108,16 @@ export function computePrs(sets: readonly PrInputSet[]): PrResult[] {
     if (est !== null) bestE1rm = Math.max(bestE1rm ?? 0, est);
     if (s.weightG === 0) bestRepsAtZero = Math.max(bestRepsAtZero ?? 0, s.reps);
 
-    const prKind: PrKind | null = reps && e1rm ? 'both' : reps ? 'reps' : e1rm ? 'e1rm' : null;
+    const prKind: PrKind | null =
+      firstLog && s.id === bestId
+        ? dayBest!.kind
+        : reps && e1rm
+          ? 'both'
+          : reps
+            ? 'reps'
+            : e1rm
+              ? 'e1rm'
+              : null;
     return { id: s.id, prKind, firstLog, e1rmG: est };
   });
 }

@@ -121,7 +121,8 @@ describe('set.upsert and set.delete', () => {
     const r = await sync(u, [a, b, c]);
     expect(r.sets).toEqual([
       { id: a.set.id, prKind: null, firstLog: true },
-      { id: b.set.id, prKind: null, firstLog: true },
+      // The first day's best set is its PR (spec m5-polish).
+      { id: b.set.id, prKind: 'e1rm', firstLog: true },
       { id: c.set.id, prKind: 'both', firstLog: false },
     ]);
     const stored = await setsOf(u, ex);
@@ -135,26 +136,26 @@ describe('set.upsert and set.delete', () => {
     const b = m.upsert({ exerciseId: ex, date: day(-2), weightG: 145_000, reps: 3 });
     const c = m.upsert({ exerciseId: ex, date: today(), weightG: 150_000, reps: 3 });
     await sync(u, [a, b, c]);
-    expect((await setsOf(u, ex)).map((s) => s.prKind)).toEqual([null, 'both', 'both']);
+    expect((await setsOf(u, ex)).map((s) => s.prKind)).toEqual(['e1rm', 'both', 'both']);
 
     // Edit b above c: c is no longer a PR.
     const edit = m.upsert({ ...b.set, weightG: 155_000 });
     const r = await sync(u, [edit]);
-    expect((await setsOf(u, ex)).map((s) => s.prKind)).toEqual([null, 'both', null]);
+    expect((await setsOf(u, ex)).map((s) => s.prKind)).toEqual(['e1rm', 'both', null]);
     // The answer covers every set from the edited date on.
     expect(r.sets.map((s) => s.id)).toEqual([b.set.id, c.set.id]);
     expect(r.sets[1].prKind).toBeNull();
 
-    // Delete a: b becomes the first log; c (150) does not beat b (155).
+    // Delete a: b becomes the first log (and its day's best); c (150) does not beat b (155).
     const del = await sync(u, [m.del(a.set.id)]);
     expect(del.sets.map((s) => [s.id, s.prKind, s.firstLog])).toEqual([
-      [b.set.id, null, true],
+      [b.set.id, 'e1rm', true],
       [c.set.id, null, false],
     ]);
     // Delete b: c is now the first log.
     await sync(u, [m.del(b.set.id)]);
     expect(await setsOf(u, ex)).toEqual([
-      expect.objectContaining({ id: c.set.id, prKind: null, firstLog: true }),
+      expect.objectContaining({ id: c.set.id, prKind: 'e1rm', firstLog: true }),
     ]);
   });
 
@@ -168,7 +169,7 @@ describe('set.upsert and set.delete', () => {
     expect((await setsOf(u, ex1))[1].prKind).toBe('both');
     await sync(u, [m.upsert({ ...a.set, exerciseId: ex2 })]);
     expect(await setsOf(u, ex1)).toEqual([
-      expect.objectContaining({ id: b.set.id, firstLog: true, prKind: null }),
+      expect.objectContaining({ id: b.set.id, firstLog: true, prKind: 'e1rm' }),
     ]);
     expect((await setsOf(u, ex2)).map((s) => s.id)).toEqual([a.set.id]);
   });
@@ -235,7 +236,7 @@ describe('exercise.adopt', () => {
     const set = m.upsert({ exerciseId: adopt.id, date: today(), weightG: 30_000, reps: 10 });
     const r = await sync(u, [adopt, set]);
     expect(r.applied).toEqual([adopt.mid, set.mid]);
-    expect(r.sets).toEqual([{ id: set.set.id, prKind: null, firstLog: true }]);
+    expect(r.sets).toEqual([{ id: set.set.id, prKind: 'e1rm', firstLog: true }]);
     const [row] = await db.select().from(exercise).where(eq(exercise.id, adopt.id));
     expect(row).toMatchObject({
       userId: u.userId,
@@ -244,6 +245,7 @@ describe('exercise.adopt', () => {
       kind: 'weights',
       perDumbbell: true,
       muscle: 'chest',
+      subgroup: 'upper',
       catalogKey: 'incline-dumbbell-press',
     });
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseLift } from '@/modules/offline/use-progress';
@@ -30,10 +30,12 @@ vi.mock('@/modules/offline/use-progress', () => ({
 // The sheets are tested on their own: here only how 2b opens them.
 type SheetProps = { open: boolean; mode?: string; date?: string; target?: unknown };
 let logProps: SheetProps | null = null;
+let logSeen: SheetProps[] = [];
 let formProps: (SheetProps & { initial: { id?: string; name: string } }) | null = null;
 vi.mock('@/modules/lifts/components/log-sheet', () => ({
   LogSheet: (p: SheetProps) => {
     logProps = p;
+    logSeen.push(p);
     return null;
   },
 }));
@@ -70,6 +72,7 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   logProps = null;
+  logSeen = [];
   formProps = null;
   calls.length = 0;
   notFound.mockClear();
@@ -102,7 +105,7 @@ function bench(): LiftDto {
   const c = set(TODAY, 62.5, 5, true);
   return {
     profile: { units: 'kg' },
-    exercise: HEADER,
+    exercise: { ...HEADER, subgroup: null },
     metric: 'e1rm',
     range: '3m',
     points: [
@@ -161,25 +164,41 @@ describe('2b Lift', () => {
     expect(within(history).getByText('2 days')).toBeTruthy();
   });
 
-  it('a history day opens 2c: the log sheet locked to that day', () => {
+  it('a history day opens 2c: the log sheet locked to that day', async () => {
     state({ data: bench(), status: 'ready' });
     view();
     const history = screen.getByRole('region', { name: 'History' });
     fireEvent.click(within(history).getAllByRole('button')[1]);
-    expect(logProps).toMatchObject({ open: true, mode: 'day', date: '2026-12-12' });
+    await waitFor(() =>
+      expect(logProps).toMatchObject({ open: true, mode: 'day', date: '2026-12-12' }),
+    );
   });
 
-  it('Log opens 1b for this lift; the pencil opens 1e to edit it', () => {
+  it('Log opens 1b for this lift; the pencil opens 1e to edit it', async () => {
     state({ data: bench(), status: 'ready' });
     view();
     fireEvent.click(screen.getAllByRole('button', { name: 'Log Bench press' })[0]);
-    expect(logProps).toMatchObject({
-      open: true,
-      mode: 'today',
-      target: { exerciseId: 'ex' },
-    });
+    await waitFor(() =>
+      expect(logProps).toMatchObject({
+        open: true,
+        mode: 'today',
+        target: { exerciseId: 'ex' },
+      }),
+    );
     fireEvent.click(screen.getAllByRole('button', { name: /Edit/ })[0]);
-    expect(formProps).toMatchObject({ open: true, initial: { id: 'ex', name: 'Bench press' } });
+    await waitFor(() =>
+      expect(formProps).toMatchObject({ open: true, initial: { id: 'ex', name: 'Bench press' } }),
+    );
+  });
+
+  it('the sheet mounts closed on each opening, then opens (so it slides up)', async () => {
+    state({ data: bench(), status: 'ready' });
+    view();
+    logSeen = [];
+    fireEvent.click(screen.getAllByRole('button', { name: 'Log Bench press' })[0]);
+    // the first render of the new opening is closed
+    expect(logSeen[0]?.open).toBe(false);
+    await waitFor(() => expect(logSeen.at(-1)?.open).toBe(true));
   });
 
   it('the range changes the read', () => {
@@ -206,7 +225,7 @@ describe('2b Lift', () => {
       status: 'ready',
       data: {
         ...bench(),
-        exercise: { ...HEADER, name: 'Pull-ups', kind: 'bodyweight' },
+        exercise: { ...HEADER, name: 'Pull-ups', kind: 'bodyweight', subgroup: null },
         metric: 'reps',
         points: [
           { date: '2026-12-12', value: 10, pr: false },

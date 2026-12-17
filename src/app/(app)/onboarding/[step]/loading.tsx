@@ -1,3 +1,4 @@
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OnboardingFrame } from '@/modules/onboarding/components/onboarding-chrome';
 
@@ -5,6 +6,7 @@ import { OnboardingFrame } from '@/modules/onboarding/components/onboarding-chro
 export default function Loading() {
   return (
     <OnboardingFrame>
+      <SkeletonMark />
       <div className="mb-4 flex min-h-[56px] items-center" aria-hidden="true">
         <Skeleton className="h-[6px] flex-1 rounded-full" />
       </div>

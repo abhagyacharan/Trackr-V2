@@ -12,6 +12,8 @@ Notes:
 - "Log per dumbbell" only for Weights: the unit becomes "kg each".
 - Name must be unique among the user's exercises (case-insensitive). A name that matches a built-in exercise is fine: it becomes the user's own.
 - Muscle group is optional (one of six); it files the exercise under that chip in 1d. From 1d with a chip on, it is filled in.
+- Subgroup (added 2026-12-17, M5): appears once a muscle is chosen, optional, outlined chips (one at a time, tap again to clear);
+  None chosen files it under Other. Changing the muscle clears it. From 1d with a subgroup chip on, it is filled in.
 - The backdrop here is Today; when editing, the sheet opens over 4e Exercises.
 -->
 <html lang="en-GB">
@@ -35,6 +37,8 @@ const form = (o, v) => {
       <span class="hint">${o.type === 'bw' ? 'Logs reps, plus added weight if you wear a belt or vest.' : 'Logs weight × reps.'}</span></div>
     <div class="field"><span class="lbl" id="mus-l">Muscle group <span class="muted" style="font-weight:600">(optional)</span></span><div class="chips wrap" role="radiogroup" aria-labelledby="mus-l" style="margin-top:0">${A.D.muscles.map((m) => `<button class="chip chip-tap chip-filter" role="radio" aria-checked="${m === o.muscle}" aria-pressed="${m === o.muscle}">${A.MI(m)}${m}</button>`).join('')}</div>
       <span class="hint">Puts it under that chip in Log an exercise.</span></div>
+    ${o.muscle && SUBS[o.muscle] ? `<div class="field"><span class="lbl" id="sub-l">Subgroup <span class="muted" style="font-weight:600">(optional)</span></span><div class="chips wrap" role="radiogroup" aria-labelledby="sub-l" style="margin-top:0">${SUBS[o.muscle].map((g) => `<button class="chip chip-tap chip-filter${g === o.sub ? '' : ' chip-out'}" role="radio" aria-checked="${g === o.sub}" aria-pressed="${g === o.sub}">${g}</button>`).join('')}</div>
+      <span class="hint">${o.sub ? `Listed under ${o.sub} in ${o.muscle}.` : `Without one it's listed under Other in ${o.muscle}.`}</span></div>` : ''}
     ${o.type === 'bw' ? '' : `<div class="switch${o.perDb ? ' on' : ''}" role="switch" aria-checked="${!!o.perDb}" tabindex="0"><div><p class="b">Log per dumbbell</p><p class="t-sm muted">Enter the weight printed on one dumbbell.</p></div><span class="knob"></span></div>`}
     ${o.edit ? `<div class="card well"><p class="t-sm muted">Used in</p><p class="b">Push · Upper</p><p class="t-xs muted" style="margin-top:2px">Logged on 14 days since 5 Oct</p></div>` : ''}
   </div>
@@ -43,6 +47,7 @@ const form = (o, v) => {
     <button class="btn btn-primary btn-pill${o.busy ? ' is-busy' : ''}"${o.disabled ? ' disabled' : ''}${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Saving ${A.dots()}` : o.edit ? 'Save' : 'Save and log'}</button>
   </div>`;
 };
+const SUBS = { Chest: ['Upper', 'Middle', 'Lower'], Back: ['Lats', 'Mid back', 'Traps', 'Lower back'], Shoulders: ['Presses', 'Front delt', 'Side delt', 'Rear delt'], Arms: ['Biceps', 'Triceps', 'Forearms'], Legs: ['Quads', 'Hamstrings', 'Glutes & hips', 'Single-leg', 'Calves'], Core: ['Abs', 'Obliques', 'Stability'] };
 const st = (key, label, o) => ({ key, label, content: (v) => form({ name: '', ...o }, v) });
 K.mount({
   id: '1e', name: 'New / edit exercise', kind: 'sheet', label: 'Exercise',
@@ -50,8 +55,9 @@ K.mount({
   states: [
     st('empty', 'Empty', { disabled: true }),
     st('prefill', 'From search', { name: 'Viking press', muscle: 'Shoulders' }),
+    st('subgroup', 'With a subgroup', { name: 'Viking press', muscle: 'Shoulders', sub: 'Presses' }),
     st('bw', 'Bodyweight', { name: 'Ring dips', type: 'bw', muscle: 'Chest' }),
-    st('edit', 'Edit', { name: 'Incline dumbbell press', perDb: true, edit: true, muscle: 'Chest' }),
+    st('edit', 'Edit', { name: 'Incline dumbbell press', perDb: true, edit: true, muscle: 'Chest', sub: 'Upper' }),
     st('errempty', 'Name empty', { name: '', err: 'Give it a name.' }),
     st('errtaken', 'Name taken', { name: 'bench press', err: 'You already have Bench press. Pick it in Log an exercise instead.' }),
     st('saving', 'Saving', { name: 'Viking press', muscle: 'Shoulders', busy: true }),

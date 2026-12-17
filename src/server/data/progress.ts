@@ -35,6 +35,7 @@ const exerciseColumns = {
   kind: exercise.kind,
   perDumbbell: exercise.perDumbbell,
   muscle: exercise.muscle,
+  subgroup: exercise.subgroup,
   archivedAt: exercise.archivedAt,
 };
 
@@ -158,6 +159,7 @@ export async function getLift(
       kind: ex.kind,
       perDumbbell: ex.perDumbbell,
       muscle: ex.muscle,
+      subgroup: ex.subgroup,
     },
     metric,
     range,

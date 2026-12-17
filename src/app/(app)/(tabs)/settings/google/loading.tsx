@@ -1,3 +1,4 @@
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SubPage } from '@/modules/split/components/sub-page';
 
@@ -6,6 +7,7 @@ export default function Loading() {
   return (
     <SubPage title="Fitbit" lede="Google and Fitbit">
       <div aria-busy="true" aria-label="Loading your Fitbit connection">
+        <SkeletonMark />
         <div className="flex items-center gap-3 rounded-md bg-surface p-4">
           <Skeleton className="size-6 rounded-full" />
           <div className="grid gap-2">

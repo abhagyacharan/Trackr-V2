@@ -12,23 +12,29 @@ import {
 } from '@/components/ui/command';
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
+import { FadeIn, SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useIsDesktop } from '@/components/use-media-query';
+import { haptic } from '@/lib/haptics';
 import { SheetHeader } from '@/modules/today/components/sheet-header';
 import { shownDay } from '@/modules/today/summary';
 import type { TodayBootstrap } from '@/modules/today/types';
-import { MUSCLES, type Muscle } from '../catalog';
+import { MUSCLES, type Muscle, type Subgroup } from '../catalog';
 import {
   MUSCLE_LABEL,
   entrySub,
   filterEntries,
+  groupBySubgroup,
   hasExactName,
   mergeExercises,
   recentEntries,
+  subgroupHeading,
   type PickEntry,
+  type SubgroupFilter,
 } from './exercise-list';
 import { MuscleIcon } from './muscle-icon';
+import { SubgroupChips } from './subgroup-chips';
 
 // The prototype's .group-h (small muted label), over the kit's display-caps group heading.
 const GROUP_H =
@@ -59,11 +65,13 @@ export function AddExerciseSheet({
   loading: boolean;
   today: string;
   onPick: (entry: PickEntry) => void;
-  onCreate: (name: string, muscle: Muscle | null) => void;
+  onCreate: (name: string, muscle: Muscle | null, subgroup: Subgroup | null) => void;
 }) {
   const desktop = useIsDesktop();
   const [query, setQuery] = React.useState('');
   const [muscle, setMuscle] = React.useState<Muscle | null>(null);
+  // The second chip row: null is All. It resets whenever the muscle changes.
+  const [subgroup, setSubgroup] = React.useState<SubgroupFilter>(null);
 
   const entries = React.useMemo(
     () => mergeExercises(data?.exercises ?? [], data?.todaySets ?? []),
@@ -74,7 +82,15 @@ export function AddExerciseSheet({
   const trainingDay = shown && !shown.day.isRest ? shown.day : null;
 
   const item = (e: PickEntry) => (
-    <CommandItem key={e.key} value={e.key} onSelect={() => onPick(e)} className={ITEM}>
+    <CommandItem
+      key={e.key}
+      value={e.key}
+      onSelect={() => {
+        haptic('select');
+        onPick(e);
+      }}
+      className={ITEM}
+    >
       <span className="grid size-[36px] shrink-0 place-items-center rounded-sm bg-well text-muted">
         <MuscleIcon muscle={e.muscle} />
       </span>
@@ -86,10 +102,22 @@ export function AddExerciseSheet({
   );
 
   const q = query.trim();
+  // The subgroups of the chosen muscle that have entries (the chip row and the headings).
+  const groups = React.useMemo(
+    () => (muscle ? groupBySubgroup(muscle, entries) : []),
+    [muscle, entries],
+  );
+  // A chip whose group went empty (the data changed under it) falls back to All.
+  const activeSub: SubgroupFilter =
+    subgroup !== null && groups.some((g) => g.subgroup === subgroup) ? subgroup : null;
+  // Create from a search keeps the subgroup chip that is on (hidden while searching).
+  const createSub: Subgroup | null = activeSub && activeSub !== 'other' ? activeSub : null;
+  const showSkeleton = loading && !data;
   let body: React.ReactNode;
-  if (loading && !data) {
+  if (showSkeleton) {
     body = (
       <div className="mt-3" aria-busy="true" aria-label="Loading your exercises">
+        <SkeletonMark />
         <Skeleton className="mx-1 mb-2 h-4 w-[110px]" />
         <div className="grid gap-[2px] overflow-hidden rounded-md bg-background">
           {Array.from({ length: 7 }, (_, i) => (
@@ -105,7 +133,7 @@ export function AddExerciseSheet({
       </div>
     );
   } else if (q) {
-    const found = filterEntries(entries, { muscle, query: q });
+    const found = filterEntries(entries, { muscle, subgroup: null, query: q });
     body = found.length ? (
       <CommandGroup
         heading={`${found.length} ${found.length === 1 ? 'match' : 'matches'}`}
@@ -113,7 +141,11 @@ export function AddExerciseSheet({
       >
         {found.map(item)}
         {hasExactName(entries, q) ? null : (
-          <CommandItem value="create" onSelect={() => onCreate(q, muscle)} className={ITEM}>
+          <CommandItem
+            value="create"
+            onSelect={() => onCreate(q, muscle, createSub)}
+            className={ITEM}
+          >
             <span className="grid size-[36px] shrink-0 place-items-center rounded-sm bg-accent text-on-accent">
               <Plus />
             </span>
@@ -131,7 +163,7 @@ export function AddExerciseSheet({
         <EmptyTitle>No exercise called &ldquo;{q}&rdquo;</EmptyTitle>
         <EmptyDescription>Create it once and it&apos;s in your list from now on.</EmptyDescription>
         <EmptyContent>
-          <Button size="sm" onClick={() => onCreate(q, muscle)}>
+          <Button size="sm" onClick={() => onCreate(q, muscle, createSub)}>
             <Plus />
             Create &ldquo;{q}&rdquo;
           </Button>
@@ -139,14 +171,23 @@ export function AddExerciseSheet({
       </Empty>
     );
   } else if (muscle) {
-    const found = filterEntries(entries, { muscle, query: '' });
+    // All: the muscle under its subgroup headings; a subgroup chip: just that list
+    const shownGroups =
+      activeSub === null ? groups : groups.filter((g) => g.subgroup === activeSub);
     body = (
-      <CommandGroup
-        heading={`${MUSCLE_LABEL[muscle]} · ${found.length} exercises`}
-        className={`${GROUP_H} ${FIRST_GROUP}`}
-      >
-        {found.map(item)}
-      </CommandGroup>
+      <>
+        {shownGroups.map((g, i) => (
+          <CommandGroup
+            key={g.subgroup}
+            heading={`${
+              activeSub === null ? g.label : subgroupHeading(muscle, g.subgroup)
+            } · ${g.entries.length}`}
+            className={i === 0 ? `${GROUP_H} ${FIRST_GROUP}` : GROUP_H}
+          >
+            {g.entries.map(item)}
+          </CommandGroup>
+        ))}
+      </>
     );
   } else {
     const byId = new Map(entries.filter((e) => e.exerciseId).map((e) => [e.exerciseId!, e]));
@@ -230,7 +271,10 @@ export function AddExerciseSheet({
               variant="chip"
               aria-label="Muscle group"
               value={muscle ?? 'all'}
-              onValueChange={(v: string) => setMuscle(v && v !== 'all' ? (v as Muscle) : null)}
+              onValueChange={(v: string) => {
+                setMuscle(v && v !== 'all' ? (v as Muscle) : null);
+                setSubgroup(null);
+              }}
               className="mt-3"
             >
               <ToggleGroupItem value="all" className="min-w-tap justify-center">
@@ -244,11 +288,19 @@ export function AddExerciseSheet({
               ))}
             </ToggleGroup>
           </div>
+          {muscle && !q && !showSkeleton && groups.length > 0 ? (
+            <SubgroupChips
+              muscle={muscle}
+              groups={groups}
+              value={activeSub}
+              onChange={setSubgroup}
+            />
+          ) : null}
           <CommandList
             aria-label="Exercises"
             className="mt-[6px] max-h-none min-h-0 flex-1 lg:max-h-[440px] lg:flex-none"
           >
-            {body}
+            {showSkeleton ? body : <FadeIn>{body}</FadeIn>}
           </CommandList>
         </Command>
         {desktop ? (

@@ -14,6 +14,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { ALL_SUBGROUPS, type Subgroup } from '../../../modules/exercises/catalog';
 import { user } from './auth';
 
 // M1 core loop tables (architecture.md "Data model"). Every row carries `user_id`; children
@@ -21,6 +22,7 @@ import { user } from './auth';
 // reference another user's exercise or split day, whatever id the client sends.
 
 const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'] as const;
+const SUBGROUP_LIST = sql.raw(ALL_SUBGROUPS.map((g) => `'${g}'`).join(', '));
 
 export const exercise = pgTable(
   'exercise',
@@ -37,6 +39,9 @@ export const exercise = pgTable(
     muscle: text('muscle', { enum: MUSCLES }),
     // The built-in catalogue entry it was adopted from; null for the user's own exercises.
     catalogKey: text('catalog_key'),
+    // A subgroup of `muscle` (catalog.ts SUBGROUPS); null shows as Other. Adopted exercises copy
+    // the catalogue's. That it fits the muscle is checked in the actions, not here.
+    subgroup: text('subgroup', { enum: ALL_SUBGROUPS as [Subgroup, ...Subgroup[]] }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -50,6 +55,7 @@ export const exercise = pgTable(
       'exercise_muscle_check',
       sql`${t.muscle} in ('chest', 'back', 'shoulders', 'arms', 'legs', 'core')`,
     ),
+    check('exercise_subgroup_check', sql`${t.subgroup} in (${SUBGROUP_LIST})`),
   ],
 );
 

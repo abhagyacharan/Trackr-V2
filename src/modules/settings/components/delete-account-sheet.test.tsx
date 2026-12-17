@@ -27,6 +27,9 @@ vi.mock('@/modules/offline/clear', () => ({
 const signOut = vi.fn();
 vi.mock('@/lib/auth-client', () => ({ signOut: () => signOut() }));
 
+const haptic = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/haptics', () => ({ haptic }));
+
 import { DeleteAccountSheet } from './delete-account-sheet';
 
 const EMAIL = 'sam.lift@gmail.com';
@@ -103,6 +106,18 @@ describe('DeleteAccountSheet', () => {
     expect(screen.queryByText("That isn't this account's email.")).toBeNull();
     fireEvent.blur(field());
     expect(screen.queryByText("That isn't this account's email.")).toBeNull();
+  });
+
+  it('gives a warning haptic when Delete forever is confirmed, not before or for a mismatch', () => {
+    haptic.mockReset();
+    deleteAccount.mockResolvedValue({ ok: false, error: 'nope' });
+    open();
+    type('wrong@x.io');
+    fireEvent.click(del());
+    expect(haptic).not.toHaveBeenCalled();
+    type(EMAIL);
+    fireEvent.click(del());
+    expect(haptic).toHaveBeenCalledExactlyOnceWith('warning');
   });
 
   it('on success wipes the offline data (even unsynced), signs out, then replaces the location', async () => {

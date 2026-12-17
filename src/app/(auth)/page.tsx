@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import { LoadedBar } from '@/components/loaded-bar';
 import { toAuthError } from '@/lib/auth-errors';
 import { isGoogleEnabled } from '@/server/auth/auth';
@@ -18,7 +19,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Sear
   const next = one(params.next);
   const deleted = one(params.deleted) === '1';
   return (
-    <>
+    <FadeIn className={FADE_COLUMN}>
       <AuthTop />
       {deleted ? (
         <div
@@ -52,6 +53,6 @@ export default async function WelcomePage({ searchParams }: { searchParams: Sear
         next={next ? safeNext(next) : undefined}
         error={error ? { title: error.message, detail: error.detail } : null}
       />
-    </>
+    </FadeIn>
   );
 }

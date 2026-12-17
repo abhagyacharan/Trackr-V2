@@ -13,7 +13,7 @@ const upsert = (s: Omit<SetDto, 'prKind' | 'firstLog'>): Mutation => ({
 });
 
 describe('previewPr', () => {
-  it('is a first log, with no PR, when the exercise has no earlier session', () => {
+  it("is a first log when the exercise has no earlier session, and a PR when it is the day's best", () => {
     const ex = exercise({ bestByReps: { 5: 60_000 }, bestE1rmG: 70_000 });
     const s = {
       id: vid(),
@@ -23,7 +23,35 @@ describe('previewPr', () => {
       reps: 5,
       loggedAt: at(10),
     };
-    expect(previewPr(ex, [], s)).toEqual({ prKind: null, firstLog: true });
+    expect(previewPr(ex, [], s)).toEqual({ prKind: 'e1rm', firstLog: true });
+    const top = setDto({ exerciseId: ex.id, weightG: 220_000, reps: 5, loggedAt: at(9) });
+    expect(previewPr(ex, [top], s)).toEqual({ prKind: null, firstLog: true });
+  });
+
+  it('agrees with computePrs on the first day (same function)', () => {
+    const ex = exercise();
+    const day: [number, number][] = [
+      [20_000, 10],
+      [60_000, 5],
+      [80_000, 3],
+      [80_000, 3],
+      [100_000, 15],
+      [0, 20],
+    ];
+    const sets = day.map(([weightG, reps], i) => ({
+      id: vid(),
+      exerciseId: ex.id,
+      date: DATE,
+      weightG,
+      reps,
+      loggedAt: at(8 + i),
+    }));
+    const server = computePrs(sets);
+    for (const s of sets) {
+      const others = sets.filter((o) => o.id !== s.id).map((o) => setDto(o));
+      const r = server.find((x) => x.id === s.id)!;
+      expect(previewPr(ex, others, s)).toEqual({ prKind: r.prKind, firstLog: r.firstLog });
+    }
   });
 
   it('agrees with computePrs over a history summarised as bests', () => {
@@ -85,6 +113,69 @@ describe('previewPr', () => {
 });
 
 describe('applyMutations', () => {
+  it('moves the first day PR to a heavier set logged later, and back when it is deleted', () => {
+    const ex = exercise();
+    const a = setDto({ exerciseId: ex.id, loggedAt: at(9), prKind: 'e1rm', firstLog: true });
+    const boot = bootstrap({ exercises: [ex], todaySets: [a], trainedToday: true });
+    const b = {
+      id: vid(),
+      exerciseId: ex.id,
+      date: DATE,
+      weightG: 80_000,
+      reps: 5,
+      loggedAt: at(10),
+    };
+    const out = applyMutations(boot, [upsert(b)]);
+    expect(out.todaySets.map((s) => [s.id, s.prKind, s.firstLog])).toEqual([
+      [a.id, null, true],
+      [b.id, 'e1rm', true],
+    ]);
+    const back = applyMutations(boot, [upsert(b), { type: 'set.delete', mid: vid(), id: b.id }]);
+    expect(back.todaySets.map((s) => [s.id, s.prKind])).toEqual([[a.id, 'e1rm']]);
+  });
+
+  it("keeps the server's flags for an exercise when its queued sets are all answered", () => {
+    const ex = exercise();
+    const a = setDto({ exerciseId: ex.id, loggedAt: at(9), prKind: 'e1rm', firstLog: true });
+    const boot = bootstrap({ exercises: [ex], todaySets: [a], trainedToday: true });
+    const b = {
+      id: vid(),
+      exerciseId: ex.id,
+      date: DATE,
+      weightG: 80_000,
+      reps: 5,
+      loggedAt: at(10),
+    };
+    const serverFlags = new Map([
+      [a.id, { prKind: null, firstLog: true }],
+      [b.id, { prKind: 'e1rm' as const, firstLog: true }],
+    ]);
+    const out = applyMutations(boot, [upsert(b)], { serverFlags });
+    expect(out.todaySets.map((s) => [s.id, s.prKind])).toEqual([
+      [a.id, null],
+      [b.id, 'e1rm'],
+    ]);
+  });
+
+  it('leaves exercises with earlier sessions to the preview (day 2 as before)', () => {
+    const ex = exercise({
+      lastSession: { date: '2026-12-10', sets: [] },
+      bestByReps: { 5: 80_000 },
+      bestE1rmG: 93_333,
+    });
+    const boot = bootstrap({ exercises: [ex] });
+    const low = {
+      id: vid(),
+      exerciseId: ex.id,
+      date: DATE,
+      weightG: 60_000,
+      reps: 5,
+      loggedAt: at(9),
+    };
+    const out = applyMutations(boot, [upsert(low)]);
+    expect(out.todaySets.map((s) => [s.prKind, s.firstLog])).toEqual([[null, false]]);
+  });
+
   it('adds, edits and deletes sets on the date, keeping logged order', () => {
     const ex = exercise();
     const a = setDto({ exerciseId: ex.id, loggedAt: at(9), firstLog: true });

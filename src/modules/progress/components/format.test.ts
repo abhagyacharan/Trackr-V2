@@ -61,6 +61,7 @@ function lift(over: Partial<LiftDto> = {}): LiftDto {
       kind: 'weights',
       perDumbbell: false,
       muscle: 'chest',
+      subgroup: null,
     },
     metric: 'e1rm',
     range: '3m',

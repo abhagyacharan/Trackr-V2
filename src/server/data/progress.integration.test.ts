@@ -56,8 +56,8 @@ describe('getProgress', () => {
     const old = await addExercise(u.userId, 'Old lift', { archived: true });
     await addExercise(u.userId, 'Never logged');
     const r = await sync(u, [
-      m.upsert({ exerciseId: bench, date: '2025-11-28', weightG: 100_000, reps: 5 }), // first log
-      m.upsert({ exerciseId: pullups, date: '2025-11-29', weightG: 0, reps: 8 }), // first log
+      m.upsert({ exerciseId: bench, date: '2025-11-28', weightG: 100_000, reps: 5 }), // first log, the day's best: PR
+      m.upsert({ exerciseId: pullups, date: '2025-11-29', weightG: 0, reps: 8 }), // first log, the day's best: PR (reps)
       m.upsert({ exerciseId: bench, date: '2025-11-30', weightG: 105_000, reps: 5 }), // PR
       m.upsert({ exerciseId: bench, date: '2025-12-01', weightG: 110_000, reps: 5 }), // PR
       m.upsert({ exerciseId: bench, date: '2025-12-01', weightG: 112_500, reps: 5 }), // PR
@@ -70,9 +70,10 @@ describe('getProgress', () => {
     await addTicks(u.userId, water, ['2025-11-25', '2025-11-30', '2025-12-01']);
     await addTicks(u.userId, gone, ['2025-11-30']);
 
-    // UTC: today is Sun 30 Nov. November has 28, 29, 30 (3 gym days) and one PR set.
+    // UTC: today is Sun 30 Nov. November has 28, 29, 30 (3 gym days) and three PR sets (the
+    // first days' best sets count).
     const utc = await getProgress(u.userId, NOW);
-    expect(utc.month).toEqual({ gymDays: 3, prs: 1 });
+    expect(utc.month).toEqual({ gymDays: 3, prs: 3 });
     expect(utc.streak.weeks).toBe(1); // this week (24–30 Nov) met 3 of 3
     expect(utc.streak.thisWeek).toMatchObject({ start: '2025-11-24', done: 3, todayIndex: 6 });
     expect(utc.habitsWeek).toEqual([
@@ -113,7 +114,7 @@ describe('getProgress', () => {
       spark: [8, 10],
       lastPrDate: '2025-12-02',
       lastLogged: '2025-12-02',
-      prCount: 1,
+      prCount: 2,
     });
     expect(bp).toMatchObject({
       metric: 'e1rm',
@@ -122,7 +123,7 @@ describe('getProgress', () => {
       spark: [116_667, 122_500, 131_250],
       lastPrDate: '2025-12-01',
       lastLogged: '2025-12-01',
-      prCount: 3,
+      prCount: 4,
     });
   });
 
@@ -170,7 +171,14 @@ describe('getLift', () => {
     const old = await addExercise(u.userId, 'Old lift', { archived: true });
     expect(await getLift(u.userId, old, 'all', null, NOW)).toEqual({
       profile: { units: 'kg' },
-      exercise: { id: old, name: 'Old lift', kind: 'weights', perDumbbell: false, muscle: null },
+      exercise: {
+        id: old,
+        name: 'Old lift',
+        kind: 'weights',
+        perDumbbell: false,
+        muscle: null,
+        subgroup: null,
+      },
       metric: 'e1rm',
       range: 'all',
       points: [],
@@ -181,7 +189,7 @@ describe('getLift', () => {
     });
     await sync(u, [m.upsert({ exerciseId: old, date: '2025-11-01', weightG: 40_000, reps: 8 })]);
     const lift = await getLift(u.userId, old, 'all', null, NOW);
-    expect(lift?.points).toEqual([{ date: '2025-11-01', value: 50_667, pr: false }]);
+    expect(lift?.points).toEqual([{ date: '2025-11-01', value: 50_667, pr: true }]);
   });
 
   it('cuts points to the range; best and best by reps stay all-time', async () => {
@@ -227,7 +235,7 @@ describe('getLift', () => {
     const reps = (await getLift(u.userId, dips, '3m', null, NOW))!;
     expect(reps.metric).toBe('reps');
     expect(reps.points).toEqual([
-      { date: '2025-11-01', value: 10, pr: false },
+      { date: '2025-11-01', value: 10, pr: true },
       { date: '2025-11-03', value: 12, pr: true },
     ]);
     expect(reps.best).toEqual({ value: 12, date: '2025-11-03' });

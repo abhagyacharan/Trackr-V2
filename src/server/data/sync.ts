@@ -164,6 +164,7 @@ async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
           kind: entry.kind,
           perDumbbell: entry.perDumbbell,
           muscle: entry.muscle,
+          subgroup: entry.subgroup,
           catalogKey: entry.key,
         })
         .onConflictDoNothing()

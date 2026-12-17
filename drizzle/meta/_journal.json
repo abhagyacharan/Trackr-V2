@@ -29,6 +29,13 @@
       "when": 1797463479801,
       "tag": "0003_m3_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797490234263,
+      "tag": "0004_m5_polish",
+      "breakpoints": true
     }
   ]
 }

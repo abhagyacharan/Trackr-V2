@@ -1,11 +1,13 @@
 // The whole split editor state, returned by every split action (wp3) and read by 0k/4b/4c (wp5).
 // Frozen contract (spec m1-core-loop "Frozen contracts"): fields may be added, never renamed.
-import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
+import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
 
 export type SplitEditorExerciseDto = {
   id: string;
   name: string;
   muscle: Muscle | null;
+  /** A subgroup of `muscle`; null: Other. */
+  subgroup: Subgroup | null;
   kind: ExerciseKind;
   perDumbbell: boolean;
   catalogKey: string | null;

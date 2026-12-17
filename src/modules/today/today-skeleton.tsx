@@ -1,4 +1,5 @@
 import { ShellPanel } from '@/components/shell/shell-panel';
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const BLOCK = 'rounded-md bg-surface';
@@ -38,6 +39,7 @@ function Rows({ wide }: { wide: boolean }) {
 export function TodaySkeleton() {
   return (
     <>
+      <SkeletonMark />
       <ShellPanel>
         <div aria-hidden="true">
           <Skeleton className="h-[14px] w-[140px]" />

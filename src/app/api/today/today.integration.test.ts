@@ -129,6 +129,7 @@ describe('GET /api/today: the bootstrap', () => {
       kind: 'weights',
       perDumbbell: false,
       muscle: null,
+      subgroup: null,
       catalogKey: null,
     });
     expect(b.lastSession?.date).toBe(day(-2));
@@ -335,5 +336,19 @@ describe('GET /api/today: the Fitbit reconnect banner', () => {
       .set({ status: 'expired' })
       .where(eq(googleConnection.userId, a.userId));
     expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(true);
+  });
+});
+
+describe('exercise subgroups', () => {
+  it("lists an adopted exercise with the catalogue's subgroup", async () => {
+    const u = await user();
+    const adopt = m.adopt('face-pull');
+    expect((await sync(u, [adopt])).applied).toEqual([adopt.mid]);
+    const data = (await getToday(u, today())).body.data!;
+    expect(data.exercises.find((e) => e.id === adopt.id)).toMatchObject({
+      muscle: 'shoulders',
+      subgroup: 'rear_delt',
+      catalogKey: 'face-pull',
+    });
   });
 });

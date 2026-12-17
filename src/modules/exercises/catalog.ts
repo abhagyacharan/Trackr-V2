@@ -6,6 +6,31 @@
 export type Muscle = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core';
 export type ExerciseKind = 'weights' | 'bodyweight';
 
+/** A finer group inside one muscle (spec m5-polish "Subgroups"); null shows as Other, last. */
+export type Subgroup =
+  | 'upper'
+  | 'middle'
+  | 'lower'
+  | 'lats'
+  | 'mid_back'
+  | 'traps'
+  | 'lower_back'
+  | 'presses'
+  | 'front_delt'
+  | 'side_delt'
+  | 'rear_delt'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'single_leg'
+  | 'calves'
+  | 'abs'
+  | 'obliques'
+  | 'stability';
+
 export type CatalogExercise = {
   key: string;
   name: string;
@@ -13,9 +38,58 @@ export type CatalogExercise = {
   /** Logged per dumbbell, as printed on it ("kg each"). */
   perDumbbell: boolean;
   muscle: Muscle;
+  /** Null: Other. */
+  subgroup: Subgroup | null;
 };
 
 export const MUSCLES: readonly Muscle[] = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+
+/** Each muscle's subgroups, in the order the pickers show them. */
+export const SUBGROUPS: Record<Muscle, readonly Subgroup[]> = {
+  chest: ['upper', 'middle', 'lower'],
+  back: ['lats', 'mid_back', 'traps', 'lower_back'],
+  shoulders: ['presses', 'front_delt', 'side_delt', 'rear_delt'],
+  arms: ['biceps', 'triceps', 'forearms'],
+  legs: ['quads', 'hamstrings', 'glutes', 'single_leg', 'calves'],
+  core: ['abs', 'obliques', 'stability'],
+};
+
+export const SUBGROUP_LABEL: Record<Subgroup, string> = {
+  upper: 'Upper',
+  middle: 'Middle',
+  lower: 'Lower',
+  lats: 'Lats',
+  mid_back: 'Mid back',
+  traps: 'Traps',
+  lower_back: 'Lower back',
+  presses: 'Presses',
+  front_delt: 'Front delt',
+  side_delt: 'Side delt',
+  rear_delt: 'Rear delt',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  forearms: 'Forearms',
+  quads: 'Quads',
+  hamstrings: 'Hamstrings',
+  glutes: 'Glutes & hips',
+  single_leg: 'Single-leg',
+  calves: 'Calves',
+  abs: 'Abs',
+  obliques: 'Obliques',
+  stability: 'Stability',
+};
+
+/** Every subgroup key, in SUBGROUPS order. */
+export const ALL_SUBGROUPS: readonly Subgroup[] = MUSCLES.flatMap((m) => SUBGROUPS[m]);
+
+/**
+ * Whether `subgroup` may go with `muscle`: null always fits; otherwise it must be one of the
+ * muscle's subgroups (no muscle, no subgroup).
+ */
+export function subgroupFits(muscle: Muscle | null, subgroup: Subgroup | null): boolean {
+  if (subgroup === null) return true;
+  return muscle !== null && SUBGROUPS[muscle].includes(subgroup);
+}
 
 /** The key used to compare exercise names: trimmed, inner spaces collapsed, lower case. */
 export function nameKey(name: string): string {
@@ -189,6 +263,164 @@ const BY_MUSCLE: Record<Muscle, Row[]> = {
   ],
 };
 
+// Catalogue keys by subgroup (spec m5-polish "Assignment"). A key not listed is Other.
+const BY_SUBGROUP: Record<Subgroup, readonly string[]> = {
+  upper: [
+    'incline-bench-press',
+    'incline-dumbbell-press',
+    'incline-dumbbell-fly',
+    'low-to-high-cable-fly',
+    'incline-machine-press',
+    'smith-machine-incline-press',
+    // Feet up: the body is inclined, so it works the upper chest.
+    'decline-push-up',
+  ],
+  middle: [
+    'bench-press',
+    'dumbbell-bench-press',
+    'dumbbell-fly',
+    'dumbbell-squeeze-press',
+    'cable-fly',
+    'pec-deck',
+    'machine-chest-press',
+    'smith-machine-bench-press',
+    'floor-press',
+    'push-up',
+  ],
+  lower: [
+    'decline-bench-press',
+    'decline-dumbbell-press',
+    'high-to-low-cable-fly',
+    'chest-dip',
+    // Hands up: the body is declined, so it works the lower chest.
+    'incline-push-up',
+  ],
+  lats: [
+    'pull-up',
+    'chin-up',
+    'neutral-grip-pull-up',
+    'wide-grip-pull-up',
+    'lat-pulldown',
+    'close-grip-lat-pulldown',
+    'single-arm-lat-pulldown',
+    'straight-arm-pulldown',
+  ],
+  mid_back: [
+    'inverted-row',
+    'barbell-row',
+    'pendlay-row',
+    'dumbbell-row',
+    'chest-supported-dumbbell-row',
+    'seated-cable-row',
+    'single-arm-cable-row',
+    't-bar-row',
+    'machine-row',
+    'meadows-row',
+    'seal-row',
+  ],
+  traps: ['barbell-shrug', 'dumbbell-shrug'],
+  lower_back: ['back-extension'],
+  presses: [
+    'overhead-press',
+    'push-press',
+    'dumbbell-shoulder-press',
+    'arnold-press',
+    'machine-shoulder-press',
+    'smith-machine-shoulder-press',
+    'landmine-press',
+    'pike-push-up',
+    'handstand-push-up',
+  ],
+  front_delt: ['dumbbell-front-raise', 'cable-front-raise', 'plate-front-raise'],
+  side_delt: ['lateral-raise', 'cable-lateral-raise', 'machine-lateral-raise', 'upright-row'],
+  rear_delt: ['rear-delt-fly', 'cable-rear-delt-fly', 'reverse-pec-deck', 'face-pull'],
+  biceps: [
+    'barbell-curl',
+    'ez-bar-curl',
+    'dumbbell-curl',
+    'incline-dumbbell-curl',
+    'concentration-curl',
+    'preacher-curl',
+    'machine-preacher-curl',
+    'cable-curl',
+    'bayesian-cable-curl',
+    'drag-curl',
+  ],
+  triceps: [
+    'triceps-pushdown',
+    'rope-pushdown',
+    'overhead-cable-triceps-extension',
+    'dumbbell-overhead-triceps-extension',
+    'skull-crusher',
+    'close-grip-bench-press',
+    'jm-press',
+    'machine-triceps-extension',
+    'dumbbell-kickback',
+    'triceps-dip',
+    'bench-dip',
+    'diamond-push-up',
+  ],
+  forearms: ['hammer-curl', 'rope-hammer-curl', 'zottman-curl', 'reverse-curl', 'wrist-curl'],
+  quads: [
+    'back-squat',
+    'front-squat',
+    'box-squat',
+    'goblet-squat',
+    'hack-squat',
+    'belt-squat',
+    'smith-machine-squat',
+    'bodyweight-squat',
+    'pistol-squat',
+    'leg-press',
+    'leg-extension',
+  ],
+  hamstrings: [
+    'romanian-deadlift',
+    'dumbbell-romanian-deadlift',
+    'stiff-leg-deadlift',
+    'good-morning',
+    'lying-leg-curl',
+    'seated-leg-curl',
+    'nordic-curl',
+  ],
+  glutes: ['hip-thrust', 'glute-bridge', 'cable-glute-kickback', 'hip-abduction', 'hip-adduction'],
+  single_leg: [
+    'bulgarian-split-squat',
+    'dumbbell-lunge',
+    'dumbbell-walking-lunge',
+    'barbell-lunge',
+    'dumbbell-step-up',
+    'cossack-squat',
+  ],
+  calves: ['standing-calf-raise', 'seated-calf-raise', 'leg-press-calf-raise'],
+  abs: [
+    'crunch',
+    'sit-up',
+    'decline-sit-up',
+    'v-up',
+    'cable-crunch',
+    'machine-crunch',
+    'hanging-leg-raise',
+    'hanging-knee-raise',
+    'lying-leg-raise',
+    'dragon-flag',
+  ],
+  obliques: ['side-plank', 'russian-twist', 'pallof-press', 'cable-woodchop'],
+  // The spec's list leaves out farmer's walk; a loaded carry is a bracing (stability) move.
+  stability: [
+    'plank',
+    'hollow-hold',
+    'ab-wheel-rollout',
+    'dead-bug',
+    'mountain-climber',
+    'farmers-walk',
+  ],
+};
+
+const subgroupOfKey = new Map<string, Subgroup>(
+  ALL_SUBGROUPS.flatMap((g) => BY_SUBGROUP[g].map((key) => [key, g] as const)),
+);
+
 export const CATALOG: CatalogExercise[] = MUSCLES.flatMap((muscle) =>
   BY_MUSCLE[muscle].map(([key, name, k = 'w']) => ({
     key,
@@ -196,6 +428,7 @@ export const CATALOG: CatalogExercise[] = MUSCLES.flatMap((muscle) =>
     kind: k === 'bw' ? 'bodyweight' : 'weights',
     perDumbbell: k === 'db',
     muscle,
+    subgroup: subgroupOfKey.get(key) ?? null,
   })),
 );
 

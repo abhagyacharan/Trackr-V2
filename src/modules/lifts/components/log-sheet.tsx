@@ -12,6 +12,7 @@ import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { Toaster, toast } from '@/components/ui/sonner';
 import { useIsDesktop } from '@/components/use-media-query';
 import { cn } from '@/lib/cn';
+import { haptic } from '@/lib/haptics';
 import { catalogExercise, type ExerciseKind } from '@/modules/exercises/catalog';
 import { useToday } from '@/modules/offline/use-today';
 import { existingExerciseFor } from '@/modules/offline/view';
@@ -181,10 +182,13 @@ export function LogSheet({
     } else if (target.catalogKey) {
       result = day.logSet({ ...base, catalogKey: target.catalogKey, date });
     } else return;
-    if (result.preview.prKind && typeof navigator !== 'undefined') navigator.vibrate?.(30);
+    // On an exercise's first day each heavier set moves the PR badge (a warm-up ramp would buzz
+    // PR on every step), so the PR buzz waits for a beaten record from the second day on.
+    haptic(result.preview.prKind && !result.preview.firstLog ? 'pr' : 'success');
   }
 
   function remove(set: SetDto) {
+    haptic('warning');
     day.deleteSet(set.id);
     if (editingId === set.id) {
       setEditingId(null);

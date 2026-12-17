@@ -34,6 +34,7 @@ const EMPTY_FORM: ExerciseFormValues = {
   kind: 'weights',
   perDumbbell: false,
   muscle: null,
+  subgroup: null,
 };
 
 /**
@@ -95,6 +96,7 @@ export function ExerciseListPage({
               kind: e.kind,
               perDumbbell: e.perDumbbell,
               muscle: e.muscle,
+              subgroup: e.subgroup,
             })
           }
           className="disabled:opacity-60"

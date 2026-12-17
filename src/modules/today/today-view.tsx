@@ -10,10 +10,12 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { ErrorCard } from '@/components/ui/error-card';
+import { FadeIn } from '@/components/ui/fade-in';
 import { OfflineNote } from '@/components/ui/offline-note';
 import { cn } from '@/lib/cn';
+import { useOpenAfterMount } from '@/lib/use-open-after-mount';
 import type { ExerciseResult } from '@/modules/exercises/actions';
-import type { Muscle } from '@/modules/exercises/catalog';
+import type { Muscle, Subgroup } from '@/modules/exercises/catalog';
 import { AddExerciseSheet } from '@/modules/exercises/components/add-exercise-sheet';
 import type { PickEntry } from '@/modules/exercises/components/exercise-list';
 import {
@@ -56,6 +58,7 @@ const EMPTY_FORM: ExerciseFormValues = {
   kind: 'weights',
   perDumbbell: false,
   muscle: null,
+  subgroup: null,
 };
 
 type Overlay =
@@ -87,11 +90,15 @@ export function TodayView({
   const { data, status, pending, pendingIds, signedOut } = today;
   const searchParams = useSearchParams();
 
-  // The open sheet; each opening of 1b and 1e gets a new key, so it starts fresh.
+  // The open sheet; each opening of 1b and 1e gets a new key, so it starts fresh (mounted closed,
+  // then opened: useOpenAfterMount).
   const [overlay, setOverlay] = React.useState<Overlay | null>(null);
   const [lastLog, setLastLog] = React.useState<LogTarget>({});
   const [lastForm, setLastForm] = React.useState<ExerciseFormValues>(EMPTY_FORM);
   const [opens, setOpens] = React.useState(0);
+  // each opening mounts its sheet closed, then opens it, so the slide-up runs every time
+  const logOpen = useOpenAfterMount(opens, overlay?.kind === 'log');
+  const formOpen = useOpenAfterMount(opens, overlay?.kind === 'form');
   // 1c's popover hangs from the panel's day line, aligned with the panel (prototype)
   const changeRef = React.useRef<HTMLDivElement>(null);
 
@@ -367,7 +374,7 @@ export function TodayView({
   }
 
   return (
-    <>
+    <FadeIn>
       {offlineBar}
 
       <ShellPanel>
@@ -476,15 +483,15 @@ export function TodayView({
               : { catalogKey: entry.catalogKey! },
           });
         }}
-        onCreate={(name: string, muscle: Muscle | null) => {
+        onCreate={(name: string, muscle: Muscle | null, subgroup: Subgroup | null) => {
           dropAddParam();
-          open({ kind: 'form', initial: { ...EMPTY_FORM, name, muscle } });
+          open({ kind: 'form', initial: { ...EMPTY_FORM, name, muscle, subgroup } });
         }}
       />
 
       <LogSheet
         key={`log-${opens}`}
-        open={overlay?.kind === 'log'}
+        open={logOpen}
         onOpenChange={(o) => (o ? undefined : close())}
         target={lastLog}
         today={date}
@@ -492,7 +499,7 @@ export function TodayView({
 
       <ExerciseFormSheet
         key={`form-${opens}`}
-        open={overlay?.kind === 'form'}
+        open={formOpen}
         onOpenChange={(o) => (o ? undefined : close())}
         initial={lastForm}
         ownNames={data.exercises.map((e) => e.name)}
@@ -512,6 +519,6 @@ export function TodayView({
       />
 
       <InstallHint enabled={data.splitDays.length > 0} />
-    </>
+    </FadeIn>
   );
 }

@@ -27,6 +27,7 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
         id: exercise.id,
         name: exercise.name,
         muscle: exercise.muscle,
+        subgroup: exercise.subgroup,
         kind: exercise.kind,
         perDumbbell: exercise.perDumbbell,
         catalogKey: exercise.catalogKey,
@@ -43,6 +44,7 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
         id: exercise.id,
         name: exercise.name,
         muscle: exercise.muscle,
+        subgroup: exercise.subgroup,
         kind: exercise.kind,
         perDumbbell: exercise.perDumbbell,
         catalogKey: exercise.catalogKey,
@@ -65,6 +67,7 @@ export async function getSplitEditor(userId: string, q: Q = db): Promise<SplitEd
           id: r.id,
           name: r.name,
           muscle: r.muscle,
+          subgroup: r.subgroup,
           kind: r.kind,
           perDumbbell: r.perDumbbell,
           catalogKey: r.catalogKey,
@@ -104,6 +107,7 @@ export async function adoptCatalogExercise(
         kind: entry.kind,
         perDumbbell: entry.perDumbbell,
         muscle: entry.muscle,
+        subgroup: entry.subgroup,
         catalogKey: entry.key,
       })
       .onConflictDoNothing();

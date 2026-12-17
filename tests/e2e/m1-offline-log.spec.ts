@@ -43,7 +43,8 @@ test('a set logged offline waits, syncs when back online, and survives a reload'
   await log.getByRole('textbox', { name: /^Weight/ }).fill('60');
   await log.getByRole('textbox', { name: 'Reps' }).fill('5');
   await log.getByRole('button', { name: 'Log set' }).click();
-  await expect(log.getByRole('button', { name: '60 × 5, waiting to sync' })).toBeVisible();
+  // The first day's best set is a PR (M5), so the only set of a new exercise previews one.
+  await expect(log.getByRole('button', { name: '60 × 5, PR, waiting to sync' })).toBeVisible();
   await expect(log.getByText("Today's sets · 1 waiting to sync")).toBeVisible();
 
   if (info.project.name === 'phone') await log.getByRole('button', { name: 'Done' }).click();

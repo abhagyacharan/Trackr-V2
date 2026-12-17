@@ -1,6 +1,6 @@
 // Progress, streak, habits and exercise-list DTOs (spec m2-progress-habits "Frozen contracts").
 // Fields may be added; never renamed or removed.
-import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
+import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
 import type { Units } from '@/modules/lifts/units';
 import type { SetDto } from '@/modules/today/types';
 
@@ -75,6 +75,7 @@ export type LiftDto = {
     kind: ExerciseKind;
     perDumbbell: boolean;
     muscle: Muscle | null;
+    subgroup: Subgroup | null;
   };
   metric: Metric;
   range: LiftRange;
@@ -118,6 +119,8 @@ export type ExerciseListItem = {
   kind: ExerciseKind;
   perDumbbell: boolean;
   muscle: Muscle | null;
+  /** A subgroup of `muscle`; null: Other. */
+  subgroup: Subgroup | null;
   /** Distinct dates with sets. */
   daysLogged: number;
   /** Latest date with sets; null if never logged. */

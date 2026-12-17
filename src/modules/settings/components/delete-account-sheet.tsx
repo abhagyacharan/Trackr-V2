@@ -10,6 +10,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { useIsDesktop } from '@/components/use-media-query';
 import { signOut } from '@/lib/auth-client';
+import { haptic } from '@/lib/haptics';
 import { useOnline } from '@/lib/use-online';
 import { clearOfflineData } from '@/modules/offline/clear';
 import type { SettingsDto } from '@/server/data/settings';
@@ -73,6 +74,7 @@ export function DeleteAccountSheet({
     if (busy) return;
     setChecked(true);
     if (!matches || !online) return;
+    haptic('warning');
     setBusy(true);
     setFailure(null);
     setServerMismatch(false);
