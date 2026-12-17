@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CircleAlert, RefreshCw, SlidersHorizontal } from '@/components/icons';
 import { ShellPanel } from '@/components/shell/shell-panel';
 import { Alert, AlertAction, AlertContent } from '@/components/ui/alert';
@@ -45,8 +45,23 @@ export function ActivityView() {
   const params = useSearchParams();
   const connectedParam = params.get('connected') === '1';
   const errorParam = params.get('error');
-  const error = isConnectError(errorParam) ? errorParam : null;
+  // Kept for this visit, then dropped from the address so a reload does not say it again.
+  const [error] = React.useState(isConnectError(errorParam) ? errorParam : null);
+  React.useEffect(() => {
+    if (errorParam && !connectedParam) window.history.replaceState(null, '', '/activity');
+  }, [errorParam, connectedParam]);
   const failed = useNoDataFailed(!!data, status);
+
+  // The tab dot comes from the (tabs) layout, which a client navigation does not render again:
+  // when a sync here changes the connection's status (say active → expired), refresh it.
+  const router = useRouter();
+  const seenStatus = React.useRef<string | null>(null);
+  const connectionStatus = data?.connection.status ?? null;
+  React.useEffect(() => {
+    if (!connectionStatus) return;
+    if (seenStatus.current && seenStatus.current !== connectionStatus) router.refresh();
+    seenStatus.current = connectionStatus;
+  }, [connectionStatus, router]);
 
   // The on-open sync: decided once per visit.
   const decided = React.useRef(false);
@@ -133,7 +148,7 @@ export function ActivityView() {
       );
     }
     if (c.status === 'expired') {
-      const upTo = c.lastSyncedAt ? syncedDay(c.lastSyncedAt) : null;
+      const upTo = c.lastSyncedAt ? syncedDay(c.lastSyncedAt, data.timeZone) : null;
       top = (
         <>
           {top}
@@ -159,7 +174,7 @@ export function ActivityView() {
               <p>Couldn&apos;t sync with Fitbit</p>
               <p>
                 {c.lastSyncedAt
-                  ? `Showing data from ${syncedLabel(c.lastSyncedAt)}.`
+                  ? `Showing data from ${syncedLabel(c.lastSyncedAt, data.timeZone)}.`
                   : 'Nothing has synced yet.'}
               </p>
             </AlertContent>
@@ -295,7 +310,12 @@ function Header({ meta, manage = false }: { meta: string; manage?: boolean }) {
       </ShellPanel>
       <div className="flex items-end justify-between gap-3 px-1 lg:hidden">
         <h1 className={`${TITLE} text-2xl leading-[.86]`}>Activity</h1>
-        {meta ? <span className="pb-[2px] text-right text-sm text-muted">{meta}</span> : null}
+        {meta ? (
+          // At phone width the line can wrap: keep "synced 18:20" (or "Fri 11 Dec") together.
+          <span className="pb-[2px] text-right text-sm text-muted">
+            {meta.replace(/ (?=\d|[A-Z][a-z]{2} \d)/g, '\u00a0')}
+          </span>
+        ) : null}
       </div>
     </>
   );

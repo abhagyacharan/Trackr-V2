@@ -14,7 +14,8 @@ vi.mock('next/link', () => ({
 }));
 
 let search = new URLSearchParams();
-vi.mock('next/navigation', () => ({ useSearchParams: () => search }));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useSearchParams: () => search, useRouter: () => router }));
 
 let hook: UseActivity;
 const sync = vi.fn<() => Promise<void>>();
@@ -97,6 +98,8 @@ function data(
     },
     units: 'kg',
     today: TODAY,
+    // The expectations below are written on this machine's clock.
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     days: days(),
     avg7: { steps: 7521, activeMinutes: 38, caloriesKcal: 2290, distanceM: 5300 },
     accessContact: 'access@trackr.example',
@@ -170,6 +173,26 @@ describe('ActivityView states', () => {
       expect(screen.getByText(/Invite-only while in testing/)).toBeTruthy();
     },
   );
+
+  it('drops ?error= from the address once shown, and keeps saying it on this visit', () => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    search = new URLSearchParams({ error: 'denied' });
+    const { rerender } = show(data({ status: 'none', lastSyncedAt: null }));
+    expect(replace).toHaveBeenCalledWith(null, '', '/activity');
+    search = new URLSearchParams();
+    rerender(<ActivityView />);
+    expect(screen.getByRole('alert').textContent).toContain(CONNECT_ERRORS.denied.title);
+    replace.mockRestore();
+  });
+
+  it('refreshes the layout (the tab dot) when a sync here changes the status', () => {
+    router.refresh.mockClear();
+    const { rerender } = show(data({ lastSyncedAt: minutesAgo(5) }));
+    expect(router.refresh).not.toHaveBeenCalled();
+    hook = { ...hook, data: data({ status: 'expired', lastSyncedAt: minutesAgo(5) }) };
+    rerender(<ActivityView />);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
 
   it('denied copy is the prototype’s', () => {
     expect(CONNECT_ERRORS.denied).toEqual({
