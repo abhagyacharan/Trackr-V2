@@ -4,9 +4,11 @@ import type { CatalogExercise } from '../catalog';
 import {
   entrySub,
   filterEntries,
+  groupBySubgroup,
   hasExactName,
   mergeExercises,
   recentEntries,
+  subgroupHeading,
   type PickEntry,
 } from './exercise-list';
 
@@ -74,6 +76,7 @@ describe('recentEntries', () => {
     kind: 'weights',
     perDumbbell: false,
     muscle: null,
+    subgroup: null,
     lastDate: null,
     todayCount: 0,
     todayAt: null,
@@ -128,12 +131,72 @@ describe('filterEntries and hasExactName', () => {
 describe('entrySub', () => {
   const base = mergeExercises([], [], CAT);
   it('names the muscle, bodyweight, and when it was last logged', () => {
-    expect(entrySub(base.find((x) => x.name === 'Push-up')!)).toBe('Chest · bodyweight');
-    expect(entrySub({ ...base[0], lastDate: '2026-11-30' }, '2026-12-14')).toBe(
-      'Back · last Mon 30 Nov',
+    expect(entrySub(base.find((x) => x.name === 'Push-up')!)).toBe(
+      'Chest · several muscles · bodyweight',
     );
-    expect(entrySub({ ...base[0], todayCount: 4 })).toBe('Back · today, 4 sets');
-    expect(entrySub({ ...base[0], todayCount: 1 })).toBe('Back · today, 1 set');
+    expect(entrySub({ ...base[0], lastDate: '2026-11-30' }, '2026-12-14')).toBe(
+      'Back · several muscles · last Mon 30 Nov',
+    );
+    expect(entrySub({ ...base[0], todayCount: 4 })).toBe('Back · several muscles · today, 4 sets');
+    expect(entrySub({ ...base[0], todayCount: 1 })).toBe('Back · several muscles · today, 1 set');
     expect(entrySub({ ...base[0], muscle: null })).toBe('Weights');
+  });
+
+  it('names the subgroup in lower case; a user exercise without one has just the muscle', () => {
+    const e = base[0];
+    expect(entrySub({ ...e, subgroup: 'upper' })).toBe('Back · upper');
+    expect(entrySub({ ...e, subgroup: 'lower_back' })).toBe('Back · lower back');
+    expect(entrySub({ ...e, catalogKey: null, subgroup: null })).toBe('Back');
+  });
+});
+
+describe('subgroups', () => {
+  const sub = mergeExercises(
+    [exercise({ name: 'Viking press', muscle: 'chest', subgroup: 'lower', catalogKey: null })],
+    [],
+    [
+      cat('a', 'Incline press', { subgroup: 'upper' }),
+      cat('b', 'Bench', { subgroup: 'middle' }),
+      cat('c', 'Pullover'),
+      cat('d', 'Decline press', { subgroup: 'lower' }),
+      cat('e', 'Row', { muscle: 'back', subgroup: 'lats' }),
+    ],
+  );
+
+  it('carries the subgroup from the catalogue and from the user own exercise', () => {
+    expect(sub.find((x) => x.name === 'Viking press')?.subgroup).toBe('lower');
+    expect(sub.find((x) => x.name === 'Bench')?.subgroup).toBe('middle');
+  });
+
+  it('filters by subgroup, Other (no subgroup) and All, and ignores it without a muscle', () => {
+    const names = (subgroup: Parameters<typeof filterEntries>[1]['subgroup']) =>
+      filterEntries(sub, { muscle: 'chest', subgroup, query: '' }).map((x) => x.name);
+    expect(names('lower')).toEqual(['Decline press', 'Viking press']);
+    expect(names('other')).toEqual(['Pullover']);
+    expect(names(null)).toHaveLength(5);
+    expect(filterEntries(sub, { muscle: null, subgroup: 'upper', query: '' })).toHaveLength(6);
+  });
+
+  it('groups a muscle in SUBGROUPS order, Other last, leaving empty groups out', () => {
+    const groups = groupBySubgroup('chest', sub);
+    expect(groups.map((g) => [g.subgroup, g.label, g.entries.length])).toEqual([
+      ['upper', 'Upper', 1],
+      ['middle', 'Middle', 1],
+      ['lower', 'Lower', 2],
+      ['other', 'Other', 1],
+    ]);
+    expect(
+      groupBySubgroup(
+        'chest',
+        sub.filter((x) => x.subgroup !== null),
+      ).at(-1)?.subgroup,
+    ).toBe('lower');
+    expect(groupBySubgroup('core', sub)).toEqual([]);
+  });
+
+  it('heads a single subgroup list "Upper chest" for chest, the plain label elsewhere', () => {
+    expect(subgroupHeading('chest', 'upper')).toBe('Upper chest');
+    expect(subgroupHeading('back', 'lats')).toBe('Lats');
+    expect(subgroupHeading('back', 'other')).toBe('Other');
   });
 });

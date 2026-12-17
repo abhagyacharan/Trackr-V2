@@ -15,9 +15,18 @@ import {
   updateExercise,
   type ExerciseResult,
 } from '../actions';
-import { MUSCLES, nameKey, type ExerciseKind, type Muscle } from '../catalog';
+import {
+  MUSCLES,
+  SUBGROUPS,
+  SUBGROUP_LABEL,
+  nameKey,
+  type ExerciseKind,
+  type Muscle,
+  type Subgroup,
+} from '../catalog';
 import { MUSCLE_LABEL } from './exercise-list';
 import { MuscleIcon } from './muscle-icon';
+import { CHIP_OUT } from './subgroup-chips';
 
 export type ExerciseFormValues = {
   /** Set when editing one of the user's exercises. */
@@ -26,6 +35,11 @@ export type ExerciseFormValues = {
   kind: ExerciseKind;
   perDumbbell: boolean;
   muscle: Muscle | null;
+  /**
+   * A subgroup of `muscle`; null files it under Other. Left out (undefined) when the caller does
+   * not know it: the field is hidden and a save keeps the stored one.
+   */
+  subgroup?: Subgroup | null;
 };
 
 const LABEL = 'text-sm font-bold text-ink';
@@ -89,6 +103,9 @@ export function ExerciseFormSheet({
         kind: values.kind,
         perDumbbell: values.kind === 'weights' && values.perDumbbell,
         muscle: values.muscle,
+        ...(values.subgroup === undefined
+          ? {}
+          : { subgroup: values.muscle ? values.subgroup : null }),
       };
       const res = edit
         ? await updateExercise({ id: initial.id!, ...input })
@@ -184,7 +201,22 @@ export function ExerciseFormSheet({
               variant="chip"
               aria-labelledby="exercise-muscle"
               value={values.muscle ?? ''}
-              onValueChange={(v: string) => set('muscle', (v || null) as Muscle | null)}
+              onValueChange={(v: string) =>
+                setValues((s) => {
+                  const muscle = (v || null) as Muscle | null;
+                  // another muscle has other subgroups
+                  return {
+                    ...s,
+                    muscle,
+                    subgroup:
+                      s.subgroup === undefined
+                        ? undefined
+                        : muscle === s.muscle
+                          ? s.subgroup
+                          : null,
+                  };
+                })
+              }
             >
               {MUSCLES.map((m) => (
                 <ToggleGroupItem key={m} value={m} className="min-w-tap justify-center">
@@ -195,6 +227,35 @@ export function ExerciseFormSheet({
             </ToggleGroup>
             <FieldDescription>Puts it under that chip in Log an exercise.</FieldDescription>
           </Field>
+          {values.muscle && values.subgroup !== undefined ? (
+            <Field>
+              <span id="exercise-subgroup" className={LABEL}>
+                Subgroup <span className="font-semibold text-muted">(optional)</span>
+              </span>
+              <ToggleGroup
+                type="single"
+                variant="chip"
+                aria-labelledby="exercise-subgroup"
+                value={values.subgroup ?? ''}
+                onValueChange={(v: string) => set('subgroup', (v || null) as Subgroup | null)}
+              >
+                {SUBGROUPS[values.muscle].map((g) => (
+                  <ToggleGroupItem
+                    key={g}
+                    value={g}
+                    className={`min-w-tap justify-center ${CHIP_OUT}`}
+                  >
+                    {SUBGROUP_LABEL[g]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <FieldDescription>
+                {values.subgroup
+                  ? `Listed under ${SUBGROUP_LABEL[values.subgroup]} in ${MUSCLE_LABEL[values.muscle]}.`
+                  : `Without one it's listed under Other in ${MUSCLE_LABEL[values.muscle]}.`}
+              </FieldDescription>
+            </Field>
+          ) : null}
           {values.kind === 'weights' ? (
             <div className="flex min-h-[56px] items-center justify-between gap-4">
               <label htmlFor="exercise-per-db" className="cursor-pointer">

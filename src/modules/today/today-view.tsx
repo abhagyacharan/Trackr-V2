@@ -15,7 +15,7 @@ import { OfflineNote } from '@/components/ui/offline-note';
 import { cn } from '@/lib/cn';
 import { useOpenAfterMount } from '@/lib/use-open-after-mount';
 import type { ExerciseResult } from '@/modules/exercises/actions';
-import type { Muscle } from '@/modules/exercises/catalog';
+import type { Muscle, Subgroup } from '@/modules/exercises/catalog';
 import { AddExerciseSheet } from '@/modules/exercises/components/add-exercise-sheet';
 import type { PickEntry } from '@/modules/exercises/components/exercise-list';
 import {
@@ -58,6 +58,7 @@ const EMPTY_FORM: ExerciseFormValues = {
   kind: 'weights',
   perDumbbell: false,
   muscle: null,
+  subgroup: null,
 };
 
 type Overlay =
@@ -482,9 +483,9 @@ export function TodayView({
               : { catalogKey: entry.catalogKey! },
           });
         }}
-        onCreate={(name: string, muscle: Muscle | null) => {
+        onCreate={(name: string, muscle: Muscle | null, subgroup: Subgroup | null) => {
           dropAddParam();
-          open({ kind: 'form', initial: { ...EMPTY_FORM, name, muscle } });
+          open({ kind: 'form', initial: { ...EMPTY_FORM, name, muscle, subgroup } });
         }}
       />
 
