@@ -17,6 +17,10 @@ Notes (changed 2026-12-14: "Add exercise" becomes "Log an exercise", with a buil
   Picking a catalogue exercise copies it into the user's list on the first logged set.
 - Muscle chips (All, Chest, Back, Shoulders, Arms, Legs, Core) filter to one group A–Z, sections hidden. One chip at a time;
   the chip is filled and says so to screen readers (aria-pressed). Search and chip combine.
+- Subgroups (added 2026-12-17, M5): with a muscle chosen, a second row of outlined chips appears under it: All, each subgroup
+  that has exercises (Chest: Upper, Middle, Lower), and Other (exercises that work several muscles, and your own without a
+  subgroup). All lists the muscle under subgroup headings ("Upper · 7"), Other last; a subgroup chip shows just that list.
+  Choosing another muscle resets it to All. Typing a search hides the subgroup row and searches the whole muscle.
 - Row: muscle icon (the same icon as its chip; a custom exercise with no muscle shows a dumbbell), name, then muscle,
   "bodyweight" if it is, and "last <date>" or "today, N sets".
 - Search matches anywhere in the name. When the query is not an exact name, "Create '<query>'" sits at the end (1e, name and
@@ -56,7 +60,21 @@ const chips = (on = 'All') => `<div class="chips wrap" role="group" aria-label="
 const scroll = (html, v) => `<div class="scroll" style="margin-top:6px;${v === 'desktop' ? 'max-height:440px;overflow-y:auto;margin:6px -4px 0;padding:0 4px' : 'flex:1'}">${html}</div>`;
 const create = (q, sub = 'New exercise') => `<button class="row"><span class="lead" style="background:var(--accent);color:var(--on-accent)">${I('plus')}</span><div class="grow"><div class="nm">Create "${q}"</div><div class="sub">${sub}</div></div></button>`;
 const kbd = (v) => (v === 'desktop' ? '<p class="kbd-hint">↑ ↓ to move · Enter to pick · Esc closes</p>' : '');
-const page = (title, q, chip, body, v) => `${head(title, v)}${search(q, v)}${chips(chip, v)}${scroll(body, v)}${kbd(v)}`;
+const subChips = (muscle, subs, on = 'All') => `<div class="chips wrap" role="group" aria-label="${muscle} subgroup" style="margin-top:var(--space-2)">${['All', ...subs, 'Other'].map((g) => `<button class="chip chip-tap chip-filter${g === on ? '' : ' chip-out'}" aria-pressed="${g === on}">${g}</button>`).join('')}</div>`;
+const page = (title, q, chip, body, v, sub = '') => `${head(title, v)}${search(q, v)}${chips(chip, v)}${sub}${scroll(body, v)}${kbd(v)}`;
+
+/* M5: the real chest catalogue by subgroup (catalog.ts). */
+const CHEST = {
+  Upper: ['Decline push-up', 'Incline bench press', 'Incline dumbbell fly', 'Incline dumbbell press', 'Incline machine press', 'Low-to-high cable fly', 'Smith machine incline press'],
+  Middle: ['Bench press', 'Cable fly', 'Dumbbell bench press', 'Dumbbell fly', 'Dumbbell squeeze press', 'Floor press', 'Machine chest press', 'Pec deck', 'Push-up', 'Smith machine bench press'],
+  Lower: ['Chest dip', 'Decline bench press', 'Decline dumbbell press', 'High-to-low cable fly', 'Incline push-up'],
+  Other: ['Dumbbell pullover'],
+};
+const BW = ['Decline push-up', 'Push-up', 'Chest dip', 'Incline push-up'];
+const chestRow = (n, sub, o = {}) => `<button class="row${o.active ? ' is-active' : ''}"><span class="lead">${A.MI('Chest')}</span><div class="grow"><div class="nm">${n}</div><div class="sub">Chest · ${sub === 'Other' ? 'several muscles' : sub.toLowerCase()}${BW.includes(n) ? ' · bodyweight' : ''}</div></div></button>`;
+const chestList = (sub, o = {}) => `<div class="list">${CHEST[sub].map((n, i) => chestRow(n, sub, { active: o.active && i === 0 })).join('')}</div>`;
+const chestAll = (v) => Object.keys(CHEST).map((g, i) => `<p class="group-h" style="margin-top:${i ? 'var(--space-4)' : 'var(--space-3)'}">${g} · ${CHEST[g].length}</p>${chestList(g, { active: v === 'desktop' && i === 0 })}`).join('');
+const CHEST_SUBS = ['Upper', 'Middle', 'Lower'];
 
 const sections = (v, o = {}) => {
   const today = `<p class="group-h" style="margin-top:var(--space-3)">Today · Push</p>${list(PUSH, { active: v === 'desktop', fresh: o.fresh })}`;
@@ -70,8 +88,9 @@ K.mount({
   backdrop: { phone: () => A.todayPhone({ trained: true }), desktop: () => A.todayDesk({ trained: true }) },
   states: [
     { key: 'filled', label: 'Filled', content: (v) => page('Log an exercise', '', 'All', sections(v), v) },
-    { key: 'muscle', label: 'Muscle chip (Legs)', content: (v) => page('Log an exercise', '', 'Legs',
-      `<p class="group-h" style="margin-top:var(--space-3)">Legs · ${az((e) => e[2] === 'Legs').length} exercises</p>${list(az((e) => e[2] === 'Legs'), { active: v === 'desktop' })}`, v) },
+    { key: 'muscle', label: 'Muscle chip (Chest), by subgroup', content: (v) => page('Log an exercise', '', 'Chest', chestAll(v), v, subChips('Chest', CHEST_SUBS)) },
+    { key: 'subgroup', label: 'Subgroup chip (Chest · Upper)', content: (v) => page('Log an exercise', '', 'Chest',
+      `<p class="group-h" style="margin-top:var(--space-3)">Upper chest · ${CHEST.Upper.length}</p>${chestList('Upper', { active: v === 'desktop' })}`, v, subChips('Chest', CHEST_SUBS, 'Upper')) },
     { key: 'search', label: 'Searching', content: (v) => page('Log an exercise', 'row', 'All',
       `<p class="group-h" style="margin-top:var(--space-3)">5 matches</p>${list(az((e) => /row/i.test(e[0])), { active: v === 'desktop', after: create('row') })}`, v) },
     { key: 'nomatch', label: 'No match', content: (v) => page('Log an exercise', 'Viking press', 'All',
