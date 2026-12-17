@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { HEART_SCOPE, SLEEP_SCOPE } from '@/modules/activity/scopes';
 import { env, googleUrls } from '../env';
 import { GoogleError, googleFetch } from './health-client';
 
@@ -7,9 +8,15 @@ import { GoogleError, googleFetch } from './health-client';
 // m3-activity §2). Not Better Auth. Tokens returned here go straight to token-cipher and never
 // leave src/server/google/; nothing here logs a token, a code or a response body.
 
-/** The one scope Trackr asks for (CLAUDE.md: a new scope is a decision). */
+/** The required activity scope: without it the callback answers ?error=scope. */
 export const HEALTH_SCOPE =
   'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly';
+
+/**
+ * Every scope connect asks for (spec m6-sleep-heart §1; a further scope is a decision): activity
+ * (required), sleep and health metrics (optional: the person may untick them at Google).
+ */
+export const CONNECT_SCOPES = [HEALTH_SCOPE, SLEEP_SCOPE, HEART_SCOPE] as const;
 
 /** The cookie holding state + PKCE verifier between /api/google/connect and the callback. */
 export const OAUTH_COOKIE = 'trackr_google_oauth';
@@ -35,7 +42,7 @@ export function createAuthRequest(userId: string): { url: string; pending: OAuth
     client_id: env.GOOGLE_HEALTH_CLIENT_ID ?? '',
     redirect_uri: redirectUri(),
     response_type: 'code',
-    scope: HEALTH_SCOPE,
+    scope: CONNECT_SCOPES.join(' '),
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'false',

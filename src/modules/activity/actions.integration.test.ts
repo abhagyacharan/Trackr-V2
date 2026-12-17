@@ -22,7 +22,7 @@ vi.mock('next/cache', () => ({ revalidatePath }));
 const { eq } = await import('drizzle-orm');
 const { GUARD_ERRORS } = await import('@/lib/action-errors');
 const { db } = await import('@/server/db');
-const { activityDay, googleConnection } = await import('@/server/db/schema');
+const { activityDay, googleConnection, healthDay } = await import('@/server/db/schema');
 const { syncUser } = await import('@/server/google/sync');
 const { acting } = await import('../../../tests/setup/action-kit');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
@@ -55,6 +55,8 @@ const connectionOf = async (userId: string) =>
   (await db.select().from(googleConnection).where(eq(googleConnection.userId, userId)))[0];
 const dayCount = async (userId: string) =>
   (await db.select().from(activityDay).where(eq(activityDay.userId, userId))).length;
+const healthCount = async (userId: string) =>
+  (await db.select().from(healthDay).where(eq(healthDay.userId, userId))).length;
 
 describe('disconnectGoogle', () => {
   it('refuses a signed-out caller', async () => {
@@ -62,23 +64,28 @@ describe('disconnectGoogle', () => {
     expect(await disconnectGoogle({})).toEqual({ ok: false, error: GUARD_ERRORS.unauthenticated });
   });
 
-  it('revokes the grant and deletes the connection and every activity_day of that user only', async () => {
+  it('revokes the grant and deletes the connection, every activity_day and health_day of that user only', async () => {
     const a = await connectedAndSynced('fake-health-user-a');
     const b = await connectedAndSynced('fake-health-user-b');
     expect(await dayCount(a.u.userId)).toBe(fakeRowCount('fake-health-user-a'));
     expect(await dayCount(b.u.userId)).toBe(fakeRowCount('fake-health-user-b'));
+    expect(await healthCount(a.u.userId)).toBeGreaterThan(0);
+    const healthB = await healthCount(b.u.userId);
+    expect(healthB).toBeGreaterThan(0);
 
     acting.user = a.u;
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
     expect(fake.isRevoked(a.grant)).toBe(true);
     expect(await connectionOf(a.u.userId)).toBeUndefined();
     expect(await dayCount(a.u.userId)).toBe(0);
+    expect(await healthCount(a.u.userId)).toBe(0);
     expect(revalidatePath).toHaveBeenCalledWith('/settings/google');
 
     // B untouched.
     expect(fake.isRevoked(b.grant)).toBe(false);
     expect((await connectionOf(b.u.userId)).status).toBe('active');
     expect(await dayCount(b.u.userId)).toBe(fakeRowCount('fake-health-user-b'));
+    expect(await healthCount(b.u.userId)).toBe(healthB);
 
     // Idempotent.
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
@@ -94,6 +101,7 @@ describe('disconnectGoogle', () => {
     expect(fake.isRevoked(a.grant)).toBe(false);
     expect((await connectionOf(a.u.userId)).status).toBe('active');
     expect(await dayCount(a.u.userId)).toBe(fakeRowCount());
+    expect(await healthCount(a.u.userId)).toBeGreaterThan(0);
   });
 
   it('still deletes everything when Google cannot be reached to revoke', async () => {
@@ -112,6 +120,7 @@ describe('disconnectGoogle', () => {
     expect(url).toBe(fake.url);
     expect(await connectionOf(a.u.userId)).toBeUndefined();
     expect(await dayCount(a.u.userId)).toBe(0);
+    expect(await healthCount(a.u.userId)).toBe(0);
     expect(logs.lines.some((l) => l === '[google] revoke answered 503')).toBe(true);
   });
 

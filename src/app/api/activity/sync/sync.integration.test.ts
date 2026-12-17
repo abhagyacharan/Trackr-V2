@@ -14,7 +14,7 @@ const logs = captureConsole();
 
 const { eq } = await import('drizzle-orm');
 const { db } = await import('@/server/db');
-const { activityDay, googleConnection } = await import('@/server/db/schema');
+const { activityDay, googleConnection, healthDay } = await import('@/server/db/schema');
 const { appUrl, cleanup, newIp } = await import('../../../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../../../tests/setup/lift-kit');
 const { POST } = await import('./route');
@@ -42,6 +42,9 @@ async function post(u: Who, origin: string | null = appUrl()) {
 const rollups = () => fake.calls.filter((c) => c.type).length;
 const daysOf = (userId: string) =>
   db.select().from(activityDay).where(eq(activityDay.userId, userId));
+const healthOf = (userId: string) =>
+  db.select().from(healthDay).where(eq(healthDay.userId, userId));
+const healthReads = () => fake.calls.filter((c) => c.dataType).length;
 
 describe('POST /api/activity/sync', () => {
   it('refuses a signed-out caller (401) and another origin (403)', async () => {
@@ -74,6 +77,8 @@ describe('POST /api/activity/sync', () => {
     expect(first.body.data!.lastSyncedAt).not.toBeNull();
     expect(rollups() - before).toBe(12);
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
+    // Sleep and heart came with it (spec m6-sleep-heart §3).
+    expect((await healthOf(u.userId)).length).toBeGreaterThan(0);
 
     const after = rollups();
     const second = await post(u);
@@ -95,9 +100,11 @@ describe('POST /api/activity/sync', () => {
     const b = await makeUser(ips, userIds);
     expect((await connectFlow(a)).location).toBe('/activity?connected=1');
     const before = rollups();
+    const beforeHealth = healthReads();
     const { res } = await post(b);
     expect(res.status).toBe(404);
     expect(rollups()).toBe(before);
+    expect(healthReads()).toBe(beforeHealth);
     const [rowA] = await db
       .select()
       .from(googleConnection)
@@ -105,6 +112,8 @@ describe('POST /api/activity/sync', () => {
     expect(rowA.lastSyncedAt).toBeNull();
     expect(rowA.claimedUntil).toBeNull();
     expect(await daysOf(b.userId)).toEqual([]);
+    expect(await healthOf(a.userId)).toEqual([]);
+    expect(await healthOf(b.userId)).toEqual([]);
   });
 
   it('never logs a token, a code or an email', () => {

@@ -14,6 +14,11 @@ export type GoogleErrorCode =
   | 'google_5xx'
   /** Another 4xx we did not expect. */
   | 'google_4xx'
+  /**
+   * HTTP 403 on a sleep or heart read: the token lacks that scope (the person unticked it or
+   * withdrew it at Google). Only the M6 reads map 403 to this; activity calls keep google_4xx.
+   */
+  | 'permission_denied'
   /** HTTP 401 from the Health API (the access token was refused). */
   | 'unauthorized'
   /** 400 FAILED_PRECONDITION, reason ACCOUNT_NOT_LINKED: no Fitbit / Google Health data. */
@@ -111,4 +116,98 @@ export async function dailyRollUp(
   const json: unknown = await res.json().catch(() => undefined);
   if (json === undefined) throw new GoogleError('parse');
   return json;
+}
+
+// ---- M6: sleep, daily resting heart rate, daily HRV (spec m6-sleep-heart "What Google offers";
+// reference read 2026-12-18: `dataPoints:reconcile` and `dataPoints` list are both GET with the
+// query in the URL; daily types filter on `{filter_name}.date`, sleep on
+// `sleep.interval.civil_end_time`, both with >= and <). Each read returns one `{ dataPoints }`
+// response joined across pages, for the parsers in src/modules/activity/health.ts.
+
+/** Sleep allows at most 25 points per page (list and reconcile). */
+export const SLEEP_PAGE_SIZE = 25;
+/** A loop guard: more pages than this for one window is not a response we trust. */
+const MAX_PAGES = 50;
+
+const Page = z.looseObject({
+  dataPoints: z.array(z.unknown()).optional(),
+  nextPageToken: z.string().optional(),
+});
+
+/**
+ * GET `path` with `query`, following nextPageToken; → `{ dataPoints }` of every page. A 403 is
+ * GoogleError('permission_denied'); other failures map like the activity calls.
+ */
+async function readAllPages(
+  accessToken: string,
+  path: string,
+  query: Record<string, string>,
+): Promise<{ dataPoints: unknown[] }> {
+  const dataPoints: unknown[] = [];
+  let pageToken = '';
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = new URL(`${api()}/${path}`);
+    for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+    const res = await googleFetch(url.toString(), {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (res.status === 403) throw new GoogleError('permission_denied');
+    if (!res.ok) throw await healthError(res);
+    const parsed = Page.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GoogleError('parse');
+    dataPoints.push(...(parsed.data.dataPoints ?? []));
+    pageToken = parsed.data.nextPageToken ?? '';
+    if (!pageToken) return { dataPoints };
+  }
+  throw new GoogleError('parse');
+}
+
+/** `{field} >= "start" AND {field} < "endExclusive"` (AIP-160, as Google's examples). */
+const range = (field: string, start: string, endExclusive: string) =>
+  `${field} >= "${start}" AND ${field} < "${endExclusive}"`;
+
+/**
+ * GET /users/me/dataTypes/sleep/dataPoints:reconcile?filter=sleep.interval.civil_end_time in
+ * [start, endExclusive)&pageSize=25, every page: the sessions that end (local time) on those
+ * days. → `{ dataPoints }` for parseSleep.
+ */
+export function readSleep(
+  accessToken: string,
+  start: string,
+  endExclusive: string,
+): Promise<{ dataPoints: unknown[] }> {
+  return readAllPages(accessToken, 'users/me/dataTypes/sleep/dataPoints:reconcile', {
+    filter: range('sleep.interval.civil_end_time', start, endExclusive),
+    pageSize: String(SLEEP_PAGE_SIZE),
+  });
+}
+
+/**
+ * GET /users/me/dataTypes/daily-resting-heart-rate/dataPoints?filter=daily_resting_heart_rate.date
+ * in [start, endExclusive), every page. → `{ dataPoints }` for parseRestingHr.
+ */
+export function readRestingHr(
+  accessToken: string,
+  start: string,
+  endExclusive: string,
+): Promise<{ dataPoints: unknown[] }> {
+  return readAllPages(accessToken, 'users/me/dataTypes/daily-resting-heart-rate/dataPoints', {
+    filter: range('daily_resting_heart_rate.date', start, endExclusive),
+  });
+}
+
+/**
+ * GET /users/me/dataTypes/daily-heart-rate-variability/dataPoints?filter=
+ * daily_heart_rate_variability.date in [start, endExclusive), every page. → `{ dataPoints }` for
+ * parseHrv.
+ */
+export function readHrv(
+  accessToken: string,
+  start: string,
+  endExclusive: string,
+): Promise<{ dataPoints: unknown[] }> {
+  return readAllPages(accessToken, 'users/me/dataTypes/daily-heart-rate-variability/dataPoints', {
+    filter: range('daily_heart_rate_variability.date', start, endExclusive),
+  });
 }
