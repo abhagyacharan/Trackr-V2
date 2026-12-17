@@ -6,6 +6,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["dev"],
       "port": 3000
+    },
+    {
+      "name": "trackr-dev-fitbit",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev-fitbit.mjs"],
+      "port": 3002
     }
   ]
 }
