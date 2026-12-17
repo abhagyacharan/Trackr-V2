@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
 import { fakeDay } from '../fake-google/server.mjs';
 import { signUpOnboarded } from './helpers';
+
+// The database the e2e server uses (playwright.config.ts).
+const DATABASE_URL =
+  process.env.DATABASE_URL ?? 'postgres://trackr:trackr@127.0.0.1:5434/trackr_dev';
 
 /**
  * M3 activity (spec m3-activity): 3a shows the connect card; Connect goes through the fake
@@ -75,7 +80,9 @@ test('activity: connect Fitbit, first sync, 4f connected, disconnect deletes the
     const want = fakeDay('fake-health-user-1', day.date);
     expect({ date: day.date, ...pick(day) }).toEqual({ date: day.date, ...pick(want) });
   }
-  expect(data.connection.syncedDays.count).toBe(30);
+  // A day the fake sends nothing for gets no row.
+  const stored = storedDays(data.days.map((d) => d.date));
+  expect(data.connection.syncedDays.count).toBe(stored);
   await expectAxeClean(page);
 
   // 4f: Connected; Disconnect → 4g → Not connected.
@@ -84,7 +91,7 @@ test('activity: connect Fitbit, first sync, 4f connected, disconnect deletes the
   await expectAxeClean(page);
   await page.getByRole('button', { name: 'Disconnect' }).locator('visible=true').first().click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('30');
+  await expect(dialog).toContainText(`${stored} days`);
   await dialog.getByRole('button', { name: 'Disconnect and delete data' }).click();
   await expect(
     page.getByText('Not connected', { exact: true }).locator('visible=true'),
@@ -101,6 +108,13 @@ test('activity: connect Fitbit, first sync, 4f connected, disconnect deletes the
   ).toBeVisible();
 });
 
+/** How many of `dates` the fake sends any value for: the rows Trackr stores. */
+function storedDays(dates: string[]) {
+  return dates.filter((date) =>
+    Object.values(pick(fakeDay('fake-health-user-1', date))).some((v) => v != null),
+  ).length;
+}
+
 function pick(d: {
   steps: number | null;
   activeMinutes: number | null;
@@ -114,3 +128,57 @@ function pick(d: {
     distanceM: d.distanceM,
   };
 }
+
+/**
+ * Testing mode ends Google's access every 7 days. Google's side (invalid_grant, the refresh
+ * expiry) is covered by the integration tests against the fake; here the connection is marked
+ * expired in the database, as the sync does, and the screens take it from there: the 1a banner
+ * and the Activity tab dot, 3a with its data kept, then Reconnect through the fake → active again
+ * with the same days.
+ */
+test('activity: expired → banner, tab dot and kept data; Reconnect makes it active again', async ({
+  page,
+  baseURL,
+}) => {
+  await page.addInitScript(() => window.localStorage.setItem('trackr:install-hint', 'seen'));
+  const { email } = await signUpOnboarded(page, baseURL!);
+  await page.goto('/activity');
+  await page.getByRole('link', { name: 'Connect Fitbit' }).locator('visible=true').click();
+  await page.waitForURL(/\/activity$/);
+  await expect
+    .poll(async () => (await activity(page)).data.connection.lastSyncedAt, { timeout: 15_000 })
+    .not.toBeNull();
+
+  const sql = postgres(DATABASE_URL, { max: 1 });
+  try {
+    await sql`update google_connection set status = 'expired'
+              where user_id = (select id from "user" where email = ${email})`;
+  } finally {
+    await sql.end();
+  }
+
+  // Today: the reconnect banner first, and a dot on the Activity tab.
+  await page.goto('/today');
+  await expect(page.getByText('Fitbit needs reconnecting').locator('visible=true')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Activity, needs reconnecting/ }).locator('visible=true'),
+  ).toBeVisible();
+
+  // 3a: the synced days are kept, with Reconnect.
+  await page.goto('/activity');
+  const reconnect = page.getByRole('link', { name: 'Reconnect Fitbit' }).locator('visible=true');
+  await expect(reconnect).toBeVisible();
+  const before = await activity(page);
+  const stored = storedDays(before.data.days.map((d) => d.date));
+  expect(before.data.connection.syncedDays.count).toBe(stored);
+  await expectAxeClean(page);
+
+  // Reconnect the same account: active again, the same days, no banner, no dot.
+  await reconnect.click();
+  await page.waitForURL(/\/activity$/);
+  await expect.poll(async () => (await activity(page)).data.connection.status).toBe('active');
+  expect((await activity(page)).data.connection.syncedDays.count).toBe(stored);
+  await page.goto('/today');
+  await expect(page.getByText('Fitbit needs reconnecting')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /needs reconnecting/ })).toHaveCount(0);
+});
