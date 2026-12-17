@@ -5,7 +5,14 @@ import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
-import { exercise, liftSet, splitDayExercise, user, workoutDay } from '../db/schema';
+import {
+  exercise,
+  googleConnection,
+  liftSet,
+  splitDayExercise,
+  user,
+  workoutDay,
+} from '../db/schema';
 import { getHabitsOn } from './habits';
 import { getProfile } from './profile';
 import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
@@ -68,6 +75,7 @@ export async function getTodayBootstrap(
 
   const [
     [account],
+    [fitbit],
     days,
     dayExercises,
     [chosen],
@@ -81,6 +89,10 @@ export async function getTodayBootstrap(
     week,
   ] = await Promise.all([
     db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
+    db
+      .select({ status: googleConnection.status })
+      .from(googleConnection)
+      .where(eq(googleConnection.userId, userId)),
     splitDaysOf(db, userId),
     db
       .select({ splitDayId: splitDayExercise.splitDayId, exerciseId: splitDayExercise.exerciseId })
@@ -211,7 +223,10 @@ export async function getTodayBootstrap(
     trainedToday,
     exercises,
     todaySets,
-    banners: { verifyEmail: account ? !account.emailVerified : false },
+    banners: {
+      verifyEmail: account ? !account.emailVerified : false,
+      fitbitReconnect: fitbit?.status === 'expired',
+    },
     habits,
     week,
   };

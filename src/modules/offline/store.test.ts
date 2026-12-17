@@ -38,9 +38,19 @@ describe('normalizeBootstrap', () => {
     expect(normalizeBootstrap(m1Bootstrap({ date: wed })).week.gymDates).toEqual([]);
   });
 
-  it('leaves an M2 bootstrap as it is', () => {
+  it('leaves a current bootstrap as it is', () => {
     const b = bootstrap();
     expect(normalizeBootstrap(b)).toBe(b);
+  });
+
+  it('fills banners.fitbitReconnect (false) in a bootstrap cached before M3, keeping the rest', () => {
+    const b = bootstrap({ banners: { verifyEmail: true } as TodayBootstrap['banners'] });
+    const out = normalizeBootstrap(b);
+    expect(out.banners).toEqual({ verifyEmail: true, fitbitReconnect: false });
+    expect(out.week).toBe(b.week);
+    expect(normalizeBootstrap(m1Bootstrap()).banners.fitbitReconnect).toBe(false);
+    const kept = bootstrap({ banners: { verifyEmail: false, fitbitReconnect: true } });
+    expect(normalizeBootstrap(kept)).toBe(kept);
   });
 });
 

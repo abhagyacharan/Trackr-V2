@@ -73,7 +73,8 @@ export type TodayBootstrap = {
   exercises: ExerciseDto[];
   /** Every set on `date`, in logged order. */
   todaySets: SetDto[];
-  banners: { verifyEmail: boolean };
+  /** `fitbitReconnect`: the Google connection is expired (M3; absent in older cached copies). */
+  banners: { verifyEmail: boolean; fitbitReconnect: boolean };
   /** Active habits by position, each ticked on `date` or not. Added in M2. */
   habits: HabitTodayDto[];
   /**

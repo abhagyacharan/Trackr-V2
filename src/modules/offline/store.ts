@@ -55,13 +55,20 @@ export const BLOCKED_MS = 3_000;
  */
 export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
   const old = data as Partial<TodayBootstrap> & Pick<TodayBootstrap, 'date' | 'todaySets'>;
-  if (old.habits && old.week && typeof old.profile?.daysPerWeek === 'number') return data;
+  const banners = {
+    ...data.banners,
+    fitbitReconnect: (data.banners as Partial<TodayBootstrap['banners']>)?.fitbitReconnect ?? false,
+  };
+  if (old.habits && old.week && typeof old.profile?.daysPerWeek === 'number') {
+    return data.banners?.fitbitReconnect === undefined ? { ...data, banners } : data;
+  }
   const start = weekStart(data.date);
   const gymDates = [...new Set((old.todaySets ?? []).map((s) => s.date))]
     .filter((d) => d >= start && weekStart(d) === start)
     .sort();
   return {
     ...data,
+    banners,
     profile: { ...data.profile, daysPerWeek: old.profile?.daysPerWeek ?? DEFAULT_TARGET },
     habits: old.habits ?? [],
     week: old.week ?? { start, gymDates, streakBefore: 0 },
