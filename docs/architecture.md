@@ -119,6 +119,7 @@ erDiagram
   }
   GOOGLE_CONNECTION {
     text user_id PK
+    text health_user_id "from GET /users/me/identity"
     text google_sub
     text google_email
     text scopes
@@ -126,11 +127,13 @@ erDiagram
     bytea access_token_enc
     timestamptz access_expires_at
     timestamptz refresh_expires_at
-    text status "active | expired | revoked | error"
+    text status "active | expired | error"
     timestamptz last_synced_at
     timestamptz next_sync_at
     timestamptz claimed_until
-    text last_error
+    text last_error "short code, never a response body"
+    timestamptz created_at
+    timestamptz updated_at
   }
   ACTIVITY_DAY {
     text user_id PK
@@ -198,7 +201,7 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `POST /api/sync` | `{ mutations: Mutation[] (1..100) }`, see below | `{ ok, data: { applied: string[], rejected: { id, error }[], sets: { id, prKind, firstLog }[] } }` | signed-in, same-origin | 60 / min |
 | `GET /api/google/connect` | — | 302 to Google consent (state + PKCE in an httpOnly cookie, 10 min) | signed-in | 10 / hour |
 | `GET /api/google/callback` | `code`, `state` | 302 to `/activity?connected=1` or `?error=` | Google redirect | state must match |
-| `POST /api/activity/sync` | — | `{ ok, data: { lastSyncedAt } }` | signed-in, connected | 1 per 5 min (later calls return the last result) |
+| `POST /api/activity/sync` | — | `{ ok, data: ActivitySyncResult }` (`{ status, lastSyncedAt, error }`) | signed-in, connected, same-origin | 1 per 5 min through `claimed_until` (a held claim returns the stored result) |
 | `GET /api/export?format=json\|csv` | `format` | file download (JSON, or zip of CSVs) | signed-in | 5 / hour |
 | `GET /api/health` | — | `{ ok, db, version }` | anyone | — |
 
@@ -232,8 +235,8 @@ Reads for server-rendered screens are data functions in `src/server/data/` (`get
 
 | Name | Trigger | Payload | Idempotency |
 | --- | --- | --- | --- |
-| `fitbit.sync` | tick every 60 s claims `google_connection` where `status = 'active' and next_sync_at <= now()` (claim: `claimed_until = now() + 5 min`), up to 10 per tick; also `POST /api/activity/sync` | user id | upsert `activity_day` by `(user_id, date)`; sets `next_sync_at` to the next 03:00 in the user's time zone |
-| `fitbit.first-sync` | right after a connect | user id | the same upsert, 30 days in windows of 14 days (calories and active minutes allow 14 days a call) |
+| `fitbit.sync` (`src/server/jobs/tick.ts`, `src/server/google/sync.ts`) | tick every 60 s (not with `DISABLE_JOBS=1` or Health off) claims, in one statement, up to 10 `google_connection` rows where `status = 'active' and next_sync_at <= now()` and the claim is free (`claimed_until = now() + 5 min`); also `POST /api/activity/sync` | user id | fetches from the day before the last sync (at most 30 days; 30 on the first sync) to today, in windows of 14 days; upserts `activity_day` by `(user_id, date)`, a missing day stays null; every write checks the grant is unchanged (a disconnect or reconnect mid-sync stores nothing); `next_sync_at` = the next 03:00 in the user's time zone, or `refresh_expires_at` if sooner; 429 / 5xx back off 15–20 min |
+| first sync | the return from Google (`/activity?connected=1` calls `POST /api/activity/sync`); the tick is the fallback after 5 min | user id | as `fitbit.sync`, 30 days |
 | `fitbit.token-check` | inside `fitbit.sync` | — | `invalid_grant` or `refresh_expires_at` passed → `status = 'expired'` (Today and Activity show reconnect) |
 | `backup` | `trackr-backup` container, 02:30 UTC | — | file name by date; rclone keeps 30 days |
 
@@ -261,6 +264,8 @@ Planned names (M0 creates `.env.example` with these and the env module that fail
 | `TOKEN_ENC_KEY` | with Health | 32-byte base64 key for AES-256-GCM token encryption |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional in dev (in-memory outbox) | verification, reset, deletion emails |
 | `FITBIT_ACCESS_CONTACT` | optional | address shown on "Request access" (3a) |
+| `GOOGLE_OAUTH_URL`, `GOOGLE_TOKEN_URL`, `GOOGLE_HEALTH_API_URL` | dev and e2e only | point the Health flow at the fake Google (`tests/fake-google/`); refused when `BETTER_AUTH_URL` is https |
+| `DISABLE_JOBS` | optional | `1` turns the 60 s tick off (e2e) |
 | `BACKUP_AGE_RECIPIENT`, `RCLONE_*` | backup container only | encrypted off-site backups |
 
 Sources for the Health API facts (read 2026-12-13): [steps](https://developers.google.com/health/data-types/steps), [aggregate data](https://developers.google.com/health/aggregate-data), [scopes](https://developers.google.com/health/scopes), [rate limits](https://developers.google.com/health/rate-limits), [app verification](https://developers.google.com/health/app-verification), [webhooks](https://developers.google.com/health/webhooks), [first API call](https://developers.google.com/health/codelabs/make-your-first-api-call), [release notes](https://developers.google.com/health/release-notes).

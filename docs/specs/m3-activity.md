@@ -1,6 +1,6 @@
 # Spec: M3 activity (Fitbit through the Google Health API)
 
-> **Status:** draft 2026-12-17, waiting for approval of the build plan (stop point 1). Branch `feat/m3-activity` from `main` at 4429e4a (after PR #22).
+> **Status:** approved 2026-12-17; built on `feat/m3-activity` (wp1–wp4), reviewed and fixed 2026-12-17 (decisions 2026-12-17). Waiting for the push, CI, the maker's Google Cloud setup and the check on the phone.
 
 ## Goal
 
@@ -34,9 +34,9 @@ Specs this follows: `docs/architecture.md` (`google_connection`, `activity_day`,
 
 ### 2. Google flow, sync and jobs (server)
 
-- `GET /api/google/connect` (signed in, 10 / hour): state + PKCE verifier in an httpOnly, `SameSite=Lax`, `Secure` (on https), `Path=/api/google` cookie for 10 min; 302 to Google consent with the one scope, `access_type=offline`, `prompt=consent`, `include_granted_scopes=false`. 503 page state when `features().health` is off.
+- `GET /api/google/connect` (signed in, 10 / hour): state + PKCE verifier in an httpOnly, `SameSite=Lax`, `Secure` (on https), `Path=/api/google` cookie for 10 min; 302 to Google consent with the one scope, `access_type=offline`, `prompt=consent`, `include_granted_scopes=false`. When `features().health` is off: 302 to `/activity?error=failed` (3a then says Activity is not set up on this server).
 - `GET /api/google/callback`: state must match the cookie (else `?error=state`); `error=access_denied` → `/activity?error=denied`; exchange the code (with the verifier); the granted scope must contain the activity scope (else `?error=scope`); `GET /users/me/identity` for `healthUserId`; a `ACCOUNT_NOT_LINKED` 400 → `/activity?error=no_fitbit` (store nothing, revoke the token); upsert the connection (`status active`, `next_sync_at now()`, `last_synced_at` null when the account is new or changed, with rule 2); 302 `/activity?connected=1`. The cookie is cleared on every outcome.
-- `syncUser(userId, { now })`: refresh the access token when it expires within 60 s (`invalid_grant` → `status expired`); fetch the four types (first sync, or `last_synced_at` older than 14 days: the last 30 days in windows of 14; otherwise yesterday and today), upsert `activity_day`, set `last_synced_at`, `next_sync_at` (the next 03:00 in the profile's time zone), clear `last_error`. 429 / 5xx → keep data, `last_error`, retry no sooner than 15 min. `refresh_expires_at` passed → `expired` without calling Google.
+- `syncUser(userId, { now })`: refresh the access token when it expires within 60 s (`invalid_grant` → `status expired`); fetch the four types from the day before the last sync (its date in the profile's time zone), or yesterday if that is later, to today, at most 30 days, in windows of 14 (a first sync: 30 days), so no day is skipped after an expiry, a backoff or a late phone sync, upsert `activity_day`, set `last_synced_at`, `next_sync_at` (the next 03:00 in the profile's time zone, or `refresh_expires_at` if sooner), clear `last_error`. 429 / 5xx → keep data, `last_error`, retry no sooner than 15 min. `refresh_expires_at` passed → `expired` without calling Google.
 - **Tick** (`src/server/jobs/tick.ts`, started from `instrumentation.ts` in the Node runtime, every 60 s, not when `DISABLE_JOBS=1`): claims up to 10 `active` connections with `next_sync_at <= now()` and `claimed_until` null or past (one conditional `UPDATE … RETURNING`), runs `syncUser` for each. A failure in one never stops the others.
 - `POST /api/activity/sync` (signed in, connected, same-origin): runs `syncUser` unless the last run for this user was under 5 min ago (then returns the last result).
 - `disconnectGoogle` action: revoke the token at Google (best effort, failure logged by name only), then in one transaction delete `google_connection` and every `activity_day` row of the user.

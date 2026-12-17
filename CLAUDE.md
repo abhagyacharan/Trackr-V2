@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M2 progress and habits: built and reviewed 2026-12-16 on `feat/m2-progress-habits` (spec `docs/specs/m2-progress-habits.md`); left: push, CI, check on the phone. M1 core loop merged 2026-12-15 (PR #14); left for M1: check it on the phone at the gym. M0 done 2026-12-15 (first nightly backup confirmed offsite, memory limits set; runbook complete).
+- **Milestone:** M3 activity: built and reviewed 2026-12-17 on `feat/m3-activity` (spec `docs/specs/m3-activity.md`); left: push, CI, the Google Cloud setup and VM env (spec "Open"), the freshness spike, the maker's Fitbit connected on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
@@ -81,12 +81,13 @@ Keep this list equal to `package.json`.
 ```
 src/app/          routes
 src/modules/<m>/  one folder per module: components, actions, schema (Zod), pure logic with tests
-src/server/       server-only code: db, auth, env, data functions (all take userId)
+src/server/       server-only code: db, auth, env, data functions (all take userId), google/ (Health OAuth, client, sync, token cipher), jobs/ (the 60 s tick)
 src/components/   UI kit (ui/), app shell (shell/), icons, LoadedBar: tokens only
 src/lib/          client-safe helpers: auth-client, auth-errors, safe-next, cn
 drizzle/          generated migrations (pnpm db:generate), run in production by scripts/migrate.mjs
 deploy/           compose.yaml for the VM, backup image, systemd timer; docs/runbook.md says how
 tests/e2e/        Playwright; helpers.ts gives each test its own client IP (rate limits are per IP)
+tests/fake-google/  a fake Google (OAuth, token, Health API) for integration tests, e2e and the `trackr-dev-fitbit` launch entry (scripts/dev-fitbit.mjs, app on 3002)
 docs/brief.md  docs/backlog.md  docs/decisions.md
 docs/specs/       one spec per feature, opening with a Status line
 docs/design/      DESIGN.md + tokens.css, components.md (source of every component), flows/, directions/, screens/ (HTML prototypes), prompts/
@@ -111,4 +112,4 @@ Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`),
 
 ## Environment variables
 
-See `.env.example` (every variable, with a comment). The env is checked when the server starts (`src/instrumentation.ts`) and optional features log whether they are on. An `https` `BETTER_AUTH_URL` requires `RESEND_API_KEY` and `EMAIL_FROM` and refuses `ENABLE_DEV_OUTBOX` (dev/e2e only: serves emails at `/api/dev/outbox`). On the VM: `deploy/env.example`, which adds `POSTGRES_*`, `TRACKR_TAG` (image tag; a SHA pins a version) and the backup variables.
+See `.env.example` (every variable, with a comment). The env is checked when the server starts (`src/instrumentation.ts`) and optional features log whether they are on. An `https` `BETTER_AUTH_URL` requires `RESEND_API_KEY` and `EMAIL_FROM` and refuses `ENABLE_DEV_OUTBOX` (dev/e2e only: serves emails at `/api/dev/outbox`) and the `GOOGLE_OAUTH_URL` / `GOOGLE_TOKEN_URL` / `GOOGLE_HEALTH_API_URL` overrides (dev/e2e only: the fake Google). The Fitbit tick runs only when Health is configured and `DISABLE_JOBS` is not `1`. On the VM: `deploy/env.example`, which adds `POSTGRES_*`, `TRACKR_TAG` (image tag; a SHA pins a version) and the backup variables.
