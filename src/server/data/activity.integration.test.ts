@@ -12,6 +12,7 @@ import {
   deleteActivity,
   getActivity,
   getGoogleConnection,
+  getGoogleStatus,
   upsertActivityDays,
 } from './activity';
 
@@ -82,6 +83,22 @@ describe('getGoogleConnection', () => {
       syncedDays: { count: 3, first: '2025-11-02', last: '2025-11-30' },
     });
     expect(JSON.stringify(c)).not.toMatch(/token|ciphertext/i);
+  });
+});
+
+describe('getGoogleStatus', () => {
+  it("is the caller's status only: none, then expired; another user's row never counts", async () => {
+    const a = await user();
+    const b = await user();
+    await connect(b.userId, { status: 'expired' });
+    expect(await getGoogleStatus(a.userId)).toBe('none');
+    await connect(a.userId);
+    expect(await getGoogleStatus(a.userId)).toBe('active');
+    await db
+      .update(googleConnection)
+      .set({ status: 'expired' })
+      .where(eq(googleConnection.userId, a.userId));
+    expect(await getGoogleStatus(a.userId)).toBe('expired');
   });
 });
 
