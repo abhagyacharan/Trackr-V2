@@ -18,6 +18,9 @@ const online = vi.hoisted(() => ({ value: true }));
 vi.mock('@/lib/use-online', () => ({ useOnline: () => online.value }));
 vi.mock('@/components/use-media-query', () => ({ useIsDesktop: () => false }));
 
+const engine = vi.hoisted(() => ({ deleteCache: vi.fn() }));
+vi.mock('@/modules/offline/provider', () => ({ useOfflineEngine: () => engine }));
+
 const disconnectGoogle = vi.hoisted(() => vi.fn());
 vi.mock('@/modules/activity/actions', () => ({ disconnectGoogle }));
 
@@ -187,7 +190,7 @@ describe('4g Disconnect', () => {
   it('says how many days go and their range, and what stays', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
-    const dialog = screen.getByRole('dialog', { name: 'Disconnect Fitbit' });
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Fitbit?' });
     expect(dialog.textContent).toContain('64 days');
     expect(dialog.textContent).toContain('11 Oct to 13 Dec 2026');
     expect(dialog.textContent).toContain('Your lifts, PRs, streak and habits stay');
@@ -220,6 +223,8 @@ describe('4g Disconnect', () => {
     expect(screen.getByText('Not connected')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Connect Fitbit' })).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
+    // 3a's offline copy of the deleted days goes too.
+    expect(engine.deleteCache).toHaveBeenCalledWith('activity');
   });
 
   it('fails: stays open, says nothing was deleted, offers Try again', async () => {

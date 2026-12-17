@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { OfflineNote } from '@/components/ui/offline-note';
 import { useOnline } from '@/lib/use-online';
 import type { ActivitySyncResult, GoogleConnectionDto } from '@/modules/activity/types';
+import { ACTIVITY_KEY } from '@/modules/offline/activity-read';
 import { KeepPageOffline } from '@/modules/offline/keep-page-offline';
+import { useOfflineEngine } from '@/modules/offline/provider';
 import { SubPage } from '@/modules/split/components/sub-page';
 import {
   connectionKind,
@@ -58,6 +60,7 @@ export function GoogleSettings({
   enabled: boolean;
 }) {
   const router = useRouter();
+  const engine = useOfflineEngine();
   const online = useOnline();
   const [connection, setConnection] = React.useState(initial);
   const [sync, setSync] = React.useState<SyncState>({ state: 'idle' });
@@ -116,7 +119,11 @@ export function GoogleSettings({
       Icon: CircleAlert,
       tone: 'text-bad',
       title: 'Sync failed',
-      detail: "We couldn't get your Fitbit data. We'll try again tonight, or try now.",
+      // The nightly run retries only active connections; an error row waits for a tap.
+      detail:
+        connection.status === 'error'
+          ? "We couldn't get your Fitbit data. Try again now, or reconnect."
+          : "We couldn't get your Fitbit data. We'll try again tonight, or try now.",
     },
   }[kind];
 
@@ -240,6 +247,8 @@ export function GoogleSettings({
           setConnection({ ...NONE });
           setSync({ state: 'idle' });
           setSyncedAt(null);
+          // The deleted days must not stay readable offline on 3a.
+          engine?.deleteCache(ACTIVITY_KEY);
           router.refresh();
         }}
       />
