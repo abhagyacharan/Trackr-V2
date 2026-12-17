@@ -1,19 +1,23 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { ActivityDayValues } from '@/modules/activity/types';
+import { HEART_SCOPE, SLEEP_SCOPE } from '@/modules/activity/scopes';
+import type { ActivityDayValues, HealthDayValues } from '@/modules/activity/types';
 import { addDays } from '@/modules/today/dates';
 import { db } from '@/server/db';
-import { activityDay, googleConnection, profile } from '@/server/db/schema';
+import { activityDay, googleConnection, healthDay, profile } from '@/server/db/schema';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import { addExercise, m, makeUser, sync } from '../../../tests/setup/lift-kit';
 import {
   ACTIVITY_DAYS,
   average7,
   deleteActivity,
+  deleteHealth,
+  deleteHealthColumns,
   getActivity,
   getGoogleConnection,
   getGoogleStatus,
   upsertActivityDays,
+  upsertHealthDays,
 } from './activity';
 
 const userIds: string[] = [];
@@ -32,6 +36,38 @@ const v = (
   caloriesKcal: number | null = null,
   distanceM: number | null = null,
 ): ActivityDayValues => ({ steps, activeMinutes, caloriesKcal, distanceM });
+
+const ACTIVITY_SCOPE = 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly';
+
+const NO_HEALTH: HealthDayValues = {
+  sleepMin: null,
+  inBedMin: null,
+  deepMin: null,
+  lightMin: null,
+  remMin: null,
+  awakeMin: null,
+  sleepStart: null,
+  sleepEnd: null,
+  restingHr: null,
+  hrvMs: null,
+};
+
+/** A night as parseSleep gives it: every sleep key, nulls included. */
+const night = (sleepMin: number | null, over: Partial<HealthDayValues> = {}) => ({
+  sleepMin,
+  inBedMin: sleepMin == null ? null : sleepMin + 30,
+  deepMin: null,
+  lightMin: null,
+  remMin: null,
+  awakeMin: null,
+  sleepStart: null,
+  sleepEnd: null,
+  ...over,
+});
+
+async function healthRows(userId: string) {
+  return db.select().from(healthDay).where(eq(healthDay.userId, userId)).orderBy(healthDay.date);
+}
 
 async function setProfile(userId: string, set: { timeZone?: string; units?: 'kg' | 'lb' }) {
   await db.update(profile).set(set).where(eq(profile.userId, userId));
@@ -62,6 +98,7 @@ describe('getGoogleConnection', () => {
       accessEndsAt: null,
       lastError: null,
       syncedDays: { count: 0, first: null, last: null },
+      grants: { sleep: false, heart: false },
     });
   });
 
@@ -81,8 +118,42 @@ describe('getGoogleConnection', () => {
       accessEndsAt: '2025-12-05T20:00:00.000Z',
       lastError: 'rate_limited',
       syncedDays: { count: 3, first: '2025-11-02', last: '2025-11-30' },
+      grants: { sleep: false, heart: false },
     });
     expect(JSON.stringify(c)).not.toMatch(/token|ciphertext/i);
+  });
+
+  it('gives the grants from the stored scopes', async () => {
+    const u = await user();
+    await connect(u.userId, { scopes: `openid ${ACTIVITY_SCOPE} ${SLEEP_SCOPE}` });
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: true, heart: false });
+    await db
+      .update(googleConnection)
+      .set({ scopes: `${HEART_SCOPE} ${ACTIVITY_SCOPE} ${SLEEP_SCOPE}` })
+      .where(eq(googleConnection.userId, u.userId));
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: true, heart: true });
+    // an expired connection keeps what it was granted
+    await db
+      .update(googleConnection)
+      .set({ status: 'expired', scopes: `${ACTIVITY_SCOPE} ${HEART_SCOPE}` })
+      .where(eq(googleConnection.userId, u.userId));
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: false, heart: true });
+  });
+
+  it('counts a date once whether it has activity, health or both', async () => {
+    const u = await user();
+    await connect(u.userId);
+    await upsertActivityDays(u.userId, { '2025-11-10': v(1), '2025-11-12': v(2) }, SYNCED);
+    await upsertHealthDays(
+      u.userId,
+      { '2025-11-08': { restingHr: 60 }, '2025-11-12': night(400), '2025-11-20': { hrvMs: 40 } },
+      SYNCED,
+    );
+    expect((await getGoogleConnection(u.userId)).syncedDays).toEqual({
+      count: 4,
+      first: '2025-11-08',
+      last: '2025-11-20',
+    });
   });
 });
 
@@ -170,9 +241,16 @@ describe('getActivity', () => {
     expect(a.days[0].date).toBe('2025-11-01');
     expect(a.days.at(-1)!.date).toBe('2025-11-30');
     for (const [i, d] of a.days.entries()) {
-      expect(d).toEqual({ date: addDays('2025-11-01', i), ...v(null), gym: false, lifts: [] });
+      expect(d).toEqual({
+        date: addDays('2025-11-01', i),
+        ...v(null),
+        ...NO_HEALTH,
+        gym: false,
+        lifts: [],
+      });
     }
-    expect(a.avg7).toEqual(v(null));
+    expect(a.avg7).toEqual({ ...v(null), sleepMin: null, restingHr: null, hrvMs: null });
+    expect(a.grants).toEqual({ sleep: false, heart: false });
     expect(a.connection.status).toBe('none');
     // integration-env sets no Health trio
     expect(a.enabled).toBe(false);
@@ -262,6 +340,9 @@ describe('getActivity', () => {
       activeMinutes: 10, // (0 + 10 + 21) / 3 = 10.33
       caloriesKcal: 1001,
       distanceM: null,
+      sleepMin: null,
+      restingHr: null,
+      hrvMs: null,
     });
   });
 
@@ -281,9 +362,10 @@ describe('getActivity', () => {
       accessEndsAt: null,
       lastError: null,
       syncedDays: { count: 0, first: null, last: null },
+      grants: { sleep: false, heart: false },
     });
     expect(seen.days.every((d) => d.steps == null && !d.gym && d.lifts.length === 0)).toBe(true);
-    expect(seen.avg7).toEqual(v(null));
+    expect(seen.avg7).toEqual({ ...v(null), sleepMin: null, restingHr: null, hrvMs: null });
     expect(await getGoogleConnection(b.userId)).toEqual(seen.connection);
 
     // and A still sees its own
@@ -315,5 +397,285 @@ describe('average7', () => {
     expect(average7([])).toEqual(v(null));
     const days = [v(10), v(null), v(null), v(20)];
     expect(average7(days).steps).toBe(15);
+  });
+});
+
+describe('upsertHealthDays', () => {
+  it('writes only the keys present: sleep and heart updates never null each other', async () => {
+    const u = await user();
+    await upsertHealthDays(
+      u.userId,
+      {
+        '2025-11-29': night(420, {
+          deepMin: 70,
+          lightMin: 240,
+          remMin: 90,
+          awakeMin: 20,
+          sleepStart: '2025-11-28T23:05:00.000Z',
+          sleepEnd: '2025-11-29T06:35:00.000Z',
+        }),
+      },
+      SYNCED,
+    );
+    const later = new Date('2025-12-01T03:00:00Z');
+    // heart only, on the same date and a new one
+    await upsertHealthDays(
+      u.userId,
+      { '2025-11-29': { restingHr: 58, hrvMs: 41 }, '2025-11-30': { restingHr: 60 } },
+      later,
+    );
+    // HRV alone later: resting HR stays
+    await upsertHealthDays(u.userId, { '2025-11-30': { hrvMs: 38 } }, later);
+    expect(await healthRows(u.userId)).toEqual([
+      {
+        userId: u.userId,
+        date: '2025-11-29',
+        sleepMin: 420,
+        inBedMin: 450,
+        deepMin: 70,
+        lightMin: 240,
+        remMin: 90,
+        awakeMin: 20,
+        sleepStart: new Date('2025-11-28T23:05:00Z'),
+        sleepEnd: new Date('2025-11-29T06:35:00Z'),
+        restingHr: 58,
+        hrvMs: 41,
+        syncedAt: later,
+      },
+      {
+        userId: u.userId,
+        date: '2025-11-30',
+        sleepMin: null,
+        inBedMin: null,
+        deepMin: null,
+        lightMin: null,
+        remMin: null,
+        awakeMin: null,
+        sleepStart: null,
+        sleepEnd: null,
+        restingHr: 60,
+        hrvMs: 38,
+        syncedAt: later,
+      },
+    ]);
+
+    // a new night overwrites every sleep key (nulls too) and leaves the heart values
+    await upsertHealthDays(u.userId, { '2025-11-29': night(300) }, later);
+    expect((await healthRows(u.userId))[0]).toMatchObject({
+      sleepMin: 300,
+      inBedMin: 330,
+      deepMin: null,
+      sleepStart: null,
+      restingHr: 58,
+      hrvMs: 41,
+    });
+  });
+
+  it('skips dates with no keys, and refuses a bad date, instant or value', async () => {
+    const u = await user();
+    await upsertHealthDays(u.userId, {}, SYNCED);
+    await upsertHealthDays(u.userId, { '2025-11-29': {} }, SYNCED);
+    expect(await healthRows(u.userId)).toEqual([]);
+    await expect(
+      upsertHealthDays(u.userId, { '2025-02-30': { hrvMs: 1 } }, SYNCED),
+    ).rejects.toThrow(/bad date/);
+    await expect(
+      upsertHealthDays(u.userId, { '2025-11-29': { sleepStart: 'last night' } }, SYNCED),
+    ).rejects.toThrow(/bad sleepStart/);
+    await expect(
+      upsertHealthDays(u.userId, { '2025-11-29': { restingHr: 58.5 } }, SYNCED),
+    ).rejects.toThrow(/bad restingHr/);
+    await expect(
+      upsertHealthDays(u.userId, { '2025-11-29': { sleepMin: -1 } }, SYNCED),
+    ).rejects.toThrow(/bad sleepMin/);
+    expect(await healthRows(u.userId)).toEqual([]);
+  });
+
+  it('never writes another user’s rows', async () => {
+    const a = await user();
+    const b = await user();
+    await upsertHealthDays(a.userId, { '2025-11-29': { restingHr: 55 } }, SYNCED);
+    await upsertHealthDays(b.userId, { '2025-11-29': { restingHr: 70 } }, SYNCED);
+    expect((await healthRows(a.userId)).map((r) => r.restingHr)).toEqual([55]);
+    expect((await healthRows(b.userId)).map((r) => r.restingHr)).toEqual([70]);
+  });
+});
+
+describe('deleteHealth and deleteHealthColumns', () => {
+  it('deleteHealth deletes only the given user’s days, inside a transaction too', async () => {
+    const a = await user();
+    const b = await user();
+    await upsertHealthDays(
+      a.userId,
+      { '2025-11-29': night(400), '2025-11-30': { hrvMs: 40 } },
+      SYNCED,
+    );
+    await upsertHealthDays(b.userId, { '2025-11-30': night(380) }, SYNCED);
+    await upsertActivityDays(b.userId, { '2025-11-30': v(100) }, SYNCED);
+    expect(await db.transaction((tx) => deleteHealth(b.userId, tx))).toBe(1);
+    expect(await healthRows(b.userId)).toEqual([]);
+    // activity is not health
+    expect((await getGoogleConnection(b.userId)).syncedDays.count).toBe(1);
+    expect(await healthRows(a.userId)).toHaveLength(2);
+    expect(await deleteHealth(a.userId)).toBe(2);
+    expect(await healthRows(a.userId)).toEqual([]);
+  });
+
+  it('nulls one group, deletes rows left empty, and keeps the other group', async () => {
+    const a = await user();
+    const b = await user();
+    const full = (min: number) => ({ ...night(min, { deepMin: 60 }), restingHr: 58, hrvMs: 40 });
+    await upsertHealthDays(
+      a.userId,
+      {
+        '2025-11-27': night(400), // sleep only: goes with sleep
+        '2025-11-28': full(410), // both: keeps heart
+        '2025-11-29': { restingHr: 61 }, // heart only: stays
+      },
+      SYNCED,
+    );
+    await upsertHealthDays(b.userId, { '2025-11-28': full(390) }, SYNCED);
+
+    await db.transaction((tx) => deleteHealthColumns(a.userId, 'sleep', tx));
+    expect(
+      (await healthRows(a.userId)).map((r) => [
+        r.date,
+        r.sleepMin,
+        r.deepMin,
+        r.restingHr,
+        r.hrvMs,
+      ]),
+    ).toEqual([
+      ['2025-11-28', null, null, 58, 40],
+      ['2025-11-29', null, null, 61, null],
+    ]);
+    expect((await healthRows(a.userId))[0]).toMatchObject({
+      ...NO_HEALTH,
+      restingHr: 58,
+      hrvMs: 40,
+    });
+
+    await deleteHealthColumns(a.userId, 'heart');
+    expect(await healthRows(a.userId)).toEqual([]);
+
+    // B is untouched
+    expect(await healthRows(b.userId)).toEqual([
+      expect.objectContaining({ sleepMin: 390, deepMin: 60, restingHr: 58, hrvMs: 40 }),
+    ]);
+    await deleteHealthColumns(b.userId, 'heart');
+    expect(await healthRows(b.userId)).toEqual([
+      expect.objectContaining({ sleepMin: 390, deepMin: 60, restingHr: null, hrvMs: null }),
+    ]);
+  });
+});
+
+describe('getActivity: sleep and heart', () => {
+  it('places health values on their dates with gaps as null, and the grants', async () => {
+    const u = await user();
+    await connect(u.userId, { scopes: `${ACTIVITY_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}` });
+    await upsertActivityDays(u.userId, { '2025-11-30': v(4321) }, SYNCED);
+    await upsertHealthDays(
+      u.userId,
+      {
+        '2025-10-31': { restingHr: 99 }, // outside the window
+        '2025-11-15': { restingHr: 57 },
+        '2025-11-30': {
+          ...night(432, {
+            deepMin: 78,
+            lightMin: 231,
+            remMin: 103,
+            awakeMin: 41,
+            sleepStart: '2025-11-29T23:10:00Z',
+            sleepEnd: '2025-11-30T07:12:00Z',
+          }),
+          restingHr: 58,
+          hrvMs: 42,
+        },
+        '2025-12-01': { restingHr: 77 }, // after today
+      },
+      SYNCED,
+    );
+    const a = await getActivity(u.userId, NOW);
+    expect(a.grants).toEqual({ sleep: true, heart: true });
+    expect(a.connection.grants).toEqual(a.grants);
+    expect(a.connection.syncedDays.count).toBe(4);
+    const byDate = Object.fromEntries(a.days.map((d) => [d.date, d]));
+    expect(byDate['2025-11-30']).toEqual({
+      date: '2025-11-30',
+      ...v(4321),
+      sleepMin: 432,
+      inBedMin: 462,
+      deepMin: 78,
+      lightMin: 231,
+      remMin: 103,
+      awakeMin: 41,
+      sleepStart: '2025-11-29T23:10:00.000Z',
+      sleepEnd: '2025-11-30T07:12:00.000Z',
+      restingHr: 58,
+      hrvMs: 42,
+      gym: false,
+      lifts: [],
+    });
+    expect(byDate['2025-11-15']).toMatchObject({ ...NO_HEALTH, restingHr: 57, steps: null });
+    expect(byDate['2025-11-14']).toMatchObject(NO_HEALTH);
+    expect(a.days.filter((d) => d.restingHr != null).map((d) => d.date)).toEqual([
+      '2025-11-15',
+      '2025-11-30',
+    ]);
+  });
+
+  it('averages sleep, resting HR and HRV each over its own last 7 days with a value', async () => {
+    const u = await user();
+    const days: Record<string, Partial<HealthDayValues>> = {};
+    // sleep on 9 nights (22–30 Nov), 400..480: the last 7 are 420..480 → 450
+    for (let i = 0; i < 9; i++) days[addDays('2025-11-22', i)] = night(400 + 10 * i);
+    // resting HR on 3 dates, far apart: 55, 56, 58 → 56.33 → 56
+    days['2025-11-02'] = { restingHr: 55 };
+    days['2025-11-10'] = { ...days['2025-11-10'], restingHr: 56 };
+    days['2025-11-25'] = { ...days['2025-11-25'], restingHr: 58 };
+    // HRV on 2 dates: 40 and 41 → 40.5 → 41
+    days['2025-11-29'] = { ...days['2025-11-29'], hrvMs: 40 };
+    days['2025-11-30'] = { ...days['2025-11-30'], hrvMs: 41 };
+    await upsertHealthDays(u.userId, days, SYNCED);
+    const a = await getActivity(u.userId, NOW);
+    expect(a.avg7).toEqual({
+      ...v(null),
+      sleepMin: 450,
+      restingHr: 56,
+      hrvMs: 41,
+    });
+    // not connected: no grants, but stored days still read
+    expect(a.grants).toEqual({ sleep: false, heart: false });
+  });
+
+  it('never shows user B user A’s health days or grants', async () => {
+    const a = await user();
+    const b = await user();
+    await connect(a.userId, { scopes: `${ACTIVITY_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}` });
+    await connect(b.userId);
+    await upsertHealthDays(
+      a.userId,
+      { '2025-11-30': { ...night(420), restingHr: 58, hrvMs: 42 } },
+      SYNCED,
+    );
+
+    const seen = await getActivity(b.userId, NOW);
+    expect(seen.grants).toEqual({ sleep: false, heart: false });
+    expect(seen.connection.grants).toEqual({ sleep: false, heart: false });
+    expect(seen.connection.syncedDays.count).toBe(0);
+    for (const d of seen.days) expect(d).toMatchObject(NO_HEALTH);
+    expect(seen.avg7).toMatchObject({ sleepMin: null, restingHr: null, hrvMs: null });
+    expect(await healthRows(b.userId)).toEqual([]);
+
+    const own = await getActivity(a.userId, NOW);
+    expect(own.grants).toEqual({ sleep: true, heart: true });
+    expect(own.days.at(-1)).toMatchObject({ sleepMin: 420, restingHr: 58, hrvMs: 42 });
+  });
+
+  it('cascades: deleting the user removes the health days', async () => {
+    const u = await user();
+    await upsertHealthDays(u.userId, { '2025-11-30': night(400) }, SYNCED);
+    await cleanup([u.userId], []);
+    expect(await healthRows(u.userId)).toEqual([]);
   });
 });

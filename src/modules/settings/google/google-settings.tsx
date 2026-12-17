@@ -33,6 +33,7 @@ const NONE: GoogleConnectionDto = {
   accessEndsAt: null,
   lastError: null,
   syncedDays: { count: 0, first: null, last: null },
+  grants: { sleep: false, heart: false },
 };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

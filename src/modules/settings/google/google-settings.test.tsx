@@ -51,6 +51,7 @@ const conn = (c: Partial<GoogleConnectionDto> = {}): GoogleConnectionDto => ({
   accessEndsAt: '2026-12-19T12:00:00Z',
   lastError: null,
   syncedDays: { count: 64, first: '2026-10-11', last: '2026-12-13' },
+  grants: { sleep: false, heart: false },
   ...c,
 });
 const show = (c: Partial<GoogleConnectionDto> = {}, enabled = true) =>

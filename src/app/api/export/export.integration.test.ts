@@ -72,7 +72,8 @@ describe('GET /api/export', () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(res.headers.get('content-length')).toBe(String(bytes.byteLength));
     const files = unzipSync(bytes);
-    expect(Object.keys(files)).toHaveLength(11);
+    expect(Object.keys(files)).toHaveLength(12);
+    expect(files).toHaveProperty(['health_days.csv']);
     expect(strFromU8(files['account.csv']!)).toMatch(
       /^email,name,email_verified,image,methods,created_at\r\n/,
     );

@@ -36,6 +36,13 @@
       "when": 1797490234263,
       "tag": "0004_m5_polish",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797535589096,
+      "tag": "0005_m6_sleep_heart",
+      "breakpoints": true
     }
   ]
 }

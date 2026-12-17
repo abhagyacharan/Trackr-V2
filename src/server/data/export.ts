@@ -8,6 +8,7 @@ import {
   googleConnection,
   habit,
   habitTick,
+  healthDay,
   liftSet,
   profile,
   splitDay,
@@ -40,6 +41,8 @@ export type ExportData = {
   sets: Row[];
   habits: (Row & { ticks: string[] })[];
   activityDays: Row[];
+  /** Sleep, resting heart rate and HRV by date (M6); sleepStart / sleepEnd as ISO instants. */
+  healthDays: Row[];
   googleConnection: {
     status: string;
     connectedAt: string;
@@ -66,55 +69,71 @@ function plain<T extends Row>(row: T): Row {
 
 /** The signed-in user's whole data set (4h). */
 export async function buildExport(userId: string, now: Date = new Date()): Promise<ExportData> {
-  const [acc, [prof], exercises, days, dayExercises, workoutDays, sets, habits, ticks, activity] =
-    await Promise.all([
-      getAccount(userId),
-      db.select(columnsOf(profile)).from(profile).where(eq(profile.userId, userId)).limit(1),
-      db
-        .select(columnsOf(exercise))
-        .from(exercise)
-        .where(eq(exercise.userId, userId))
-        .orderBy(asc(exercise.createdAt), asc(exercise.id)),
-      db
-        .select(columnsOf(splitDay))
-        .from(splitDay)
-        .where(eq(splitDay.userId, userId))
-        .orderBy(asc(splitDay.position), asc(splitDay.id)),
-      db
-        .select(columnsOf(splitDayExercise))
-        .from(splitDayExercise)
-        .where(eq(splitDayExercise.userId, userId))
-        .orderBy(
-          asc(splitDayExercise.splitDayId),
-          asc(splitDayExercise.position),
-          asc(splitDayExercise.exerciseId),
-        ),
-      db
-        .select(columnsOf(workoutDay))
-        .from(workoutDay)
-        .where(eq(workoutDay.userId, userId))
-        .orderBy(asc(workoutDay.date)),
-      db
-        .select(columnsOf(liftSet))
-        .from(liftSet)
-        .where(eq(liftSet.userId, userId))
-        .orderBy(asc(liftSet.date), asc(liftSet.loggedAt), asc(liftSet.id)),
-      db
-        .select(columnsOf(habit))
-        .from(habit)
-        .where(eq(habit.userId, userId))
-        .orderBy(asc(habit.createdAt), asc(habit.id)),
-      db
-        .select({ habitId: habitTick.habitId, date: habitTick.date })
-        .from(habitTick)
-        .where(eq(habitTick.userId, userId))
-        .orderBy(asc(habitTick.date)),
-      db
-        .select(columnsOf(activityDay))
-        .from(activityDay)
-        .where(eq(activityDay.userId, userId))
-        .orderBy(asc(activityDay.date)),
-    ]);
+  const [
+    acc,
+    [prof],
+    exercises,
+    days,
+    dayExercises,
+    workoutDays,
+    sets,
+    habits,
+    ticks,
+    activity,
+    health,
+  ] = await Promise.all([
+    getAccount(userId),
+    db.select(columnsOf(profile)).from(profile).where(eq(profile.userId, userId)).limit(1),
+    db
+      .select(columnsOf(exercise))
+      .from(exercise)
+      .where(eq(exercise.userId, userId))
+      .orderBy(asc(exercise.createdAt), asc(exercise.id)),
+    db
+      .select(columnsOf(splitDay))
+      .from(splitDay)
+      .where(eq(splitDay.userId, userId))
+      .orderBy(asc(splitDay.position), asc(splitDay.id)),
+    db
+      .select(columnsOf(splitDayExercise))
+      .from(splitDayExercise)
+      .where(eq(splitDayExercise.userId, userId))
+      .orderBy(
+        asc(splitDayExercise.splitDayId),
+        asc(splitDayExercise.position),
+        asc(splitDayExercise.exerciseId),
+      ),
+    db
+      .select(columnsOf(workoutDay))
+      .from(workoutDay)
+      .where(eq(workoutDay.userId, userId))
+      .orderBy(asc(workoutDay.date)),
+    db
+      .select(columnsOf(liftSet))
+      .from(liftSet)
+      .where(eq(liftSet.userId, userId))
+      .orderBy(asc(liftSet.date), asc(liftSet.loggedAt), asc(liftSet.id)),
+    db
+      .select(columnsOf(habit))
+      .from(habit)
+      .where(eq(habit.userId, userId))
+      .orderBy(asc(habit.createdAt), asc(habit.id)),
+    db
+      .select({ habitId: habitTick.habitId, date: habitTick.date })
+      .from(habitTick)
+      .where(eq(habitTick.userId, userId))
+      .orderBy(asc(habitTick.date)),
+    db
+      .select(columnsOf(activityDay))
+      .from(activityDay)
+      .where(eq(activityDay.userId, userId))
+      .orderBy(asc(activityDay.date)),
+    db
+      .select(columnsOf(healthDay))
+      .from(healthDay)
+      .where(eq(healthDay.userId, userId))
+      .orderBy(asc(healthDay.date)),
+  ]);
   const [image] = await db
     .select({ image: user.image })
     .from(user)
@@ -158,6 +177,7 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
     sets: sets.map((s) => ({ ...plain(s), weightKg: s.weightG / 1000 })),
     habits: habits.map((h) => ({ ...plain(h), ticks: ticksOf.get(h.id) ?? [] })),
     activityDays: activity.map(plain),
+    healthDays: health.map(plain),
     googleConnection: connection
       ? {
           status: connection.status,
@@ -223,6 +243,7 @@ export function exportCsvFiles(data: ExportData): Record<string, string> {
       data.habits.flatMap((h) => h.ticks.map((date) => ({ habitId: h.id, date }))),
     ),
     'activity_days.csv': toCsv(keysOf(activityDay), data.activityDays),
+    'health_days.csv': toCsv(keysOf(healthDay), data.healthDays),
     'google_connection.csv': toCsv(
       CONNECTION_COLUMNS,
       data.googleConnection ? [data.googleConnection] : [],
