@@ -171,7 +171,14 @@ describe('getLift', () => {
     const old = await addExercise(u.userId, 'Old lift', { archived: true });
     expect(await getLift(u.userId, old, 'all', null, NOW)).toEqual({
       profile: { units: 'kg' },
-      exercise: { id: old, name: 'Old lift', kind: 'weights', perDumbbell: false, muscle: null },
+      exercise: {
+        id: old,
+        name: 'Old lift',
+        kind: 'weights',
+        perDumbbell: false,
+        muscle: null,
+        subgroup: null,
+      },
       metric: 'e1rm',
       range: 'all',
       points: [],

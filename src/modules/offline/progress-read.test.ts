@@ -31,7 +31,14 @@ function lift(history: string[], nextCursor: string | null, over: Partial<LiftDt
   const ex = exercise();
   return {
     profile: { units: 'kg' },
-    exercise: { id: ex.id, name: ex.name, kind: ex.kind, perDumbbell: false, muscle: 'chest', subgroup: null },
+    exercise: {
+      id: ex.id,
+      name: ex.name,
+      kind: ex.kind,
+      perDumbbell: false,
+      muscle: 'chest',
+      subgroup: null,
+    },
     metric: 'e1rm',
     range: '3m',
     points: [],
