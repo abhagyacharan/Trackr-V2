@@ -79,6 +79,58 @@ export function nextNightly(timeZone: string, now: Date): Date {
 }
 
 /**
+ * When an active connection syncs next: the next 03:00 in `timeZone`, or when access ends if
+ * that is sooner (so Today and Activity show "reconnect" on time).
+ */
+export function nextScheduledSync(
+  timeZone: string,
+  refreshExpiresAt: Date | null,
+  now: Date,
+): Date {
+  const next = nextNightly(timeZone, now);
+  const endsSooner = refreshExpiresAt && refreshExpiresAt > now && refreshExpiresAt < next;
+  return endsSooner ? refreshExpiresAt : next;
+}
+
+/**
+ * After the profile's time zone changed (updatePreferences): moves an active connection's
+ * next_sync_at to the next 03:00 in the new zone (capped by refresh_expires_at). A pending
+ * first sync or retry after an error (last_synced_at null or last_error set) keeps its sooner
+ * time. Returns whether a row moved.
+ */
+export async function rescheduleForTimeZone(
+  userId: string,
+  timeZone: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [row] = await db
+    .select({
+      status: googleConnection.status,
+      lastSyncedAt: googleConnection.lastSyncedAt,
+      lastError: googleConnection.lastError,
+      refreshExpiresAt: googleConnection.refreshExpiresAt,
+    })
+    .from(googleConnection)
+    .where(eq(googleConnection.userId, userId))
+    .limit(1);
+  if (!row || row.status !== 'active' || row.lastSyncedAt == null || row.lastError != null) {
+    return false;
+  }
+  const moved = await db
+    .update(googleConnection)
+    .set({ nextSyncAt: nextScheduledSync(timeZone, row.refreshExpiresAt, now) })
+    .where(
+      and(
+        eq(googleConnection.userId, userId),
+        eq(googleConnection.status, 'active'),
+        isNull(googleConnection.lastError),
+      ),
+    )
+    .returning({ userId: googleConnection.userId });
+  return moved.length > 0;
+}
+
+/**
  * The civil-date windows [start, endExclusive) to fetch for `today`, in windows of at most 14
  * days. `lastSyncedDate` is the last sync's date in the profile's time zone (null: never). The
  * range starts the day before the last sync (Fitbit may have added data to it since), or
@@ -197,11 +249,7 @@ export async function syncUser(
     }
     const days = mergeRollups(parts);
 
-    let next = nextNightly(timeZone, now);
-    // Wake up when access ends, so Today and Activity show "reconnect" on time.
-    if (refreshExpiresAt && refreshExpiresAt > now && refreshExpiresAt < next) {
-      next = refreshExpiresAt;
-    }
+    const next = nextScheduledSync(timeZone, refreshExpiresAt, now);
 
     await db.transaction(async (tx) => {
       const [still] = await tx
@@ -328,22 +376,29 @@ export async function saveConnection(
 }
 
 /**
+ * Revokes the user's Health grant at Google, best effort: a missing connection, an unreadable
+ * token or a Google failure is logged by name only (never the token) and never throws. Writes
+ * nothing. Used by disconnect and by account deletion.
+ */
+export async function revokeGrant(userId: string): Promise<void> {
+  try {
+    const [row] = await db
+      .select({ refreshTokenEnc: googleConnection.refreshTokenEnc })
+      .from(googleConnection)
+      .where(eq(googleConnection.userId, userId))
+      .limit(1);
+    if (row) await revokeToken(decryptToken(row.refreshTokenEnc, userId));
+  } catch (err) {
+    console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
+  }
+}
+
+/**
  * Disconnects the user's Google account: revokes the grant at Google (best effort), then in one
  * transaction deletes the connection and every activity_day row of the user. Idempotent.
  */
 export async function disconnect(userId: string): Promise<{ deletedDays: number }> {
-  const [row] = await db
-    .select({ refreshTokenEnc: googleConnection.refreshTokenEnc })
-    .from(googleConnection)
-    .where(eq(googleConnection.userId, userId))
-    .limit(1);
-  if (row) {
-    try {
-      await revokeToken(decryptToken(row.refreshTokenEnc, userId));
-    } catch (err) {
-      console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
-    }
-  }
+  await revokeGrant(userId);
   const deletedDays = await db.transaction(async (tx) => {
     await tx.delete(googleConnection).where(eq(googleConnection.userId, userId));
     return deleteActivity(userId, tx);

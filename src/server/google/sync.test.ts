@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextNightly, syncWindows } from './sync';
+import { nextNightly, nextScheduledSync, syncWindows } from './sync';
 
 describe('syncWindows', () => {
   it('a first sync is the last 30 days in windows of at most 14, end exclusive', () => {
@@ -53,6 +53,25 @@ describe('nextNightly', () => {
     );
     expect(nextNightly('Asia/Kolkata', new Date('2026-12-17T20:00:00Z'))).toEqual(
       new Date('2026-12-17T21:30:00Z'),
+    );
+  });
+});
+
+describe('nextScheduledSync', () => {
+  const now = new Date('2026-12-17T12:00:00Z');
+
+  it('is the next 03:00 in the zone when access does not end sooner', () => {
+    expect(nextScheduledSync('Asia/Tokyo', null, now)).toEqual(new Date('2026-12-17T18:00:00Z'));
+    expect(nextScheduledSync('UTC', new Date('2026-12-20T00:00:00Z'), now)).toEqual(
+      new Date('2026-12-18T03:00:00Z'),
+    );
+  });
+
+  it('is when access ends if that is sooner, but never a past end', () => {
+    const ends = new Date('2026-12-17T15:00:00Z');
+    expect(nextScheduledSync('UTC', ends, now)).toEqual(ends);
+    expect(nextScheduledSync('UTC', new Date('2026-12-17T11:00:00Z'), now)).toEqual(
+      new Date('2026-12-18T03:00:00Z'),
     );
   });
 });
