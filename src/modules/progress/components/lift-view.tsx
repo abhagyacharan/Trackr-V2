@@ -9,11 +9,13 @@ import { ShellPanel } from '@/components/shell/shell-panel';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { ErrorCard } from '@/components/ui/error-card';
+import { FadeIn, SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AnimatedNumber } from '@/components/ui/number';
 import { FOCUS } from '@/components/ui/styles';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
+import { useOpenAfterMount } from '@/lib/use-open-after-mount';
 import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
 import {
   ExerciseFormSheet,
@@ -115,6 +117,9 @@ export function LiftView({
     setOverlay(next);
   };
   const close = () => setOverlay(null);
+  // each opening mounts its sheet closed, then opens it, so the slide-up runs every time
+  const logOpen = useOpenAfterMount(opens, overlay?.kind === 'log' || overlay?.kind === 'day');
+  const formOpen = useOpenAfterMount(opens, overlay?.kind === 'form');
 
   if (lift.status === 'not_found') notFound();
 
@@ -216,17 +221,19 @@ export function LiftView({
       {lift.status === 'offline' && data ? <OfflineBar show="phone" /> : null}
 
       {data ? (
-        <Filled
-          lift={data}
-          today={today}
-          range={range}
-          onRange={setRange}
-          stale={lift.status === 'error'}
-          onRetry={lift.retry}
-          loadMore={lift.loadMore}
-          loadingMore={lift.loadingMore}
-          onOpenDay={(date) => open({ kind: 'day', date })}
-        />
+        <FadeIn>
+          <Filled
+            lift={data}
+            today={today}
+            range={range}
+            onRange={setRange}
+            stale={lift.status === 'error'}
+            onRetry={lift.retry}
+            loadMore={lift.loadMore}
+            loadingMore={lift.loadingMore}
+            onOpenDay={(date) => open({ kind: 'day', date })}
+          />
+        </FadeIn>
       ) : errorState ? (
         <ErrorCard
           className="mt-2 lg:mt-[88px] lg:max-w-[680px]"
@@ -239,7 +246,7 @@ export function LiftView({
 
       <LogSheet
         key={`log-${opens}`}
-        open={overlay?.kind === 'log' || overlay?.kind === 'day'}
+        open={logOpen}
         onOpenChange={(o) => (o ? undefined : close())}
         target={logTarget}
         today={today}
@@ -249,7 +256,7 @@ export function LiftView({
 
       <ExerciseFormSheet
         key={`form-${opens}`}
-        open={overlay?.kind === 'form'}
+        open={formOpen}
         onOpenChange={(o) => (o ? undefined : close())}
         initial={formInitial}
         ownNames={[]}
@@ -507,6 +514,7 @@ function Filled({
 function LiftSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading the lift">
+      <SkeletonMark />
       <div className="lg:hidden">
         <Skeleton className="m-1 h-[56px] w-[150px]" />
         <Skeleton className="mx-1 mt-[10px] h-[14px] w-[220px]" />
