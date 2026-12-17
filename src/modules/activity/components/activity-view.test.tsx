@@ -604,9 +604,14 @@ describe('ActivityView sleep and heart', () => {
 describe('ActivityView chart: sleep and heart', () => {
   const group = () => screen.getByRole('group', { name: /per (day|night) for/ });
 
-  it('the chips are radios; the range switch sits after them', () => {
+  it('the chips are radios in their own wrapping group; the range switch sits after them', () => {
     show(health());
     const metric = screen.getByRole('radiogroup', { name: 'Metric' });
+    // a box of its own (display: contents would drop its role and label in some browsers)
+    expect(metric.className).not.toMatch(/\bcontents\b/);
+    expect(metric.className).toMatch(/\bflex-wrap\b/);
+    // the range is not inside the chips' group
+    expect(within(metric).queryByRole('radio', { name: '7d' })).toBeNull();
     const radios = within(metric).getAllByRole('radio');
     expect(radios).toHaveLength(6);
     expect(radios[0].getAttribute('aria-checked')).toBe('true');
@@ -619,6 +624,7 @@ describe('ActivityView chart: sleep and heart', () => {
     ).toEqual(['7d', '30d']);
     // the range follows the chips in the same row
     expect(metric.parentElement).toBe(range.parentElement);
+    expect(range.className).toMatch(/\bml-auto\b/);
     expect(metric.compareDocumentPosition(range) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

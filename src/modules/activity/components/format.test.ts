@@ -11,6 +11,7 @@ import {
   durationShort,
   durationSpoken,
   metricsFor,
+  weekdayName,
   wokeDay,
   chartSummary,
   dayTitle,
@@ -210,6 +211,9 @@ describe('sleep and heart (M6)', () => {
     expect(clockTime('nope', 'UTC')).toBe('');
     expect(wokeDay('2026-12-13', '2026-12-13')).toBe('today');
     expect(wokeDay('2026-12-10', '2026-12-13')).toBe('Thursday');
+    // a calendar day: no time zone moves it, another year still names its weekday
+    expect(weekdayName('2026-12-13')).toBe('Sunday');
+    expect(weekdayName('2025-12-31')).toBe('Wednesday');
   });
 
   it('offers only the granted metrics, activity first', () => {

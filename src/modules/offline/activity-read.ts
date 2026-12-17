@@ -9,6 +9,7 @@
 //
 // A copy cached before M6 has no `grants` and days without sleep and heart fields: the view
 // reads it as not granted, every value null (normaliseActivity).
+import { NO_HEALTH } from '@/modules/activity/empty';
 import type { ActivityDayDto, ActivityDto, HealthGrants } from '@/modules/activity/types';
 import type { OfflineEngine } from './engine';
 import { CachedRead, getJson, type Fetched, type ReadStatus } from './progress-read';
@@ -22,20 +23,7 @@ export type ActivitySnapshot = {
   syncing: boolean;
 };
 
-const NO_HEALTH = {
-  sleepMin: null,
-  inBedMin: null,
-  deepMin: null,
-  lightMin: null,
-  remMin: null,
-  awakeMin: null,
-  sleepStart: null,
-  sleepEnd: null,
-  restingHr: null,
-  hrvMs: null,
-} as const;
-
-function grantsOf(g: Partial<HealthGrants> | null | undefined): HealthGrants {
+function normaliseGrants(g: Partial<HealthGrants> | null | undefined): HealthGrants {
   return { sleep: g?.sleep === true, heart: g?.heart === true };
 }
 
@@ -52,10 +40,10 @@ export function normaliseActivity(d: ActivityDto): ActivityDto {
     'sleepMin' in raw.avg7 &&
     raw.days.every((day) => 'sleepMin' in day && 'restingHr' in day);
   if (complete) return d;
-  const grants = grantsOf(raw.grants ?? raw.connection?.grants);
+  const grants = normaliseGrants(raw.grants ?? raw.connection?.grants);
   return {
     ...d,
-    connection: { ...d.connection, grants: grantsOf(raw.connection?.grants ?? raw.grants) },
+    connection: { ...d.connection, grants: normaliseGrants(raw.connection?.grants ?? raw.grants) },
     grants,
     days: d.days.map(
       (day): ActivityDayDto =>

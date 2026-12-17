@@ -37,22 +37,7 @@ export function metricsFor(grants: HealthGrants): typeof CHART_METRICS {
   return CHART_METRICS.filter((m) => !m.grant || grants[m.grant]);
 }
 
-/** No sleep or heart scope granted (an ActivityDto cached before M6 reads as this). */
-export const NO_GRANTS: HealthGrants = { sleep: false, heart: false };
-
-/** A day without sleep or heart values. */
-export const NO_HEALTH: HealthDayValues = {
-  sleepMin: null,
-  inBedMin: null,
-  deepMin: null,
-  lightMin: null,
-  remMin: null,
-  awakeMin: null,
-  sleepStart: null,
-  sleepEnd: null,
-  restingHr: null,
-  hrvMs: null,
-};
+export { NO_GRANTS, NO_HEALTH } from '../empty';
 
 /** Whole minutes as hours and minutes: 432 → { h: 7, m: 12 }. */
 export function hoursMinutes(min: number): { h: number; m: number } {
@@ -96,7 +81,12 @@ export function bedWake(day: Partial<HealthDayValues>, timeZone: string): string
 
 /** "today", or the weekday of the wake date ("Thursday"): the day card's "woke …". */
 export function wokeDay(date: string, today: string): string {
-  return date === today ? 'today' : format(new Date(`${date}T12:00:00`), 'EEEE');
+  return date === today ? 'today' : weekdayName(date);
+}
+
+/** "Thursday": the weekday of a floating date, read as a calendar day (formatDay). */
+export function weekdayName(date: string): string {
+  return formatDay(date, 'long').split(' ')[0];
 }
 
 /** How old the last sync may be before opening 3a syncs again (flows/03 "Sync"). */
@@ -256,7 +246,7 @@ export function chartSummary(
   const gym = days.filter((d) => d.gym);
   let gymText = 'No gym days.';
   if (gym.length && days.length <= 7) {
-    const names = gym.map((d) => format(new Date(`${d.date}T12:00:00`), 'EEEE'));
+    const names = gym.map((d) => weekdayName(d.date));
     gymText = `Gym days: ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.`;
   } else if (gym.length) {
     gymText = `${gym.length} gym ${gym.length === 1 ? 'day' : 'days'}.`;
