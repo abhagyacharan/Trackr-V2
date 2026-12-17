@@ -80,6 +80,30 @@ test('account: export JSON and CSV, then delete the account; axe', async ({ page
   };
   expect(await rowsOf(me.user.id)).toBeGreaterThan(0);
 
+  // Something still waiting to sync: the delete must wipe the offline copy anyway.
+  const dbName = `trackr-offline-${me.user.id}`;
+  await page.evaluate(
+    (name) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('queue', 'readwrite');
+          tx.objectStore('queue').put({
+            mid: 'e2e-pending',
+            mutation: { type: 'habit.tick', habitId: 'x', date: '2026-01-01', done: true },
+          });
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    dbName,
+  );
+
   // 4i: Delete forever only once the typed email matches.
   await page.getByRole('button', { name: /Delete account/ }).click();
   const dlg = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: /Delete/ }));
@@ -95,6 +119,12 @@ test('account: export JSON and CSV, then delete the account; axe', async ({ page
   await page.waitForURL(/\/\?deleted=1$/);
   await expect(page.getByText('Your account and data are deleted')).toBeVisible();
   expect(await rowsOf(me.user.id)).toBe(0);
+  const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+  expect(dbs).not.toContain(dbName);
+  // The auth cookies are gone too: 0a stays put instead of sending a stale cookie on to /today.
+  expect((await page.context().cookies()).filter((c) => c.name.includes('better-auth'))).toEqual(
+    [],
+  );
   const mail = await latestEmail(page, email);
   expect(mail.subject).toMatch(/deleted/i);
   await page.goto('/settings');
