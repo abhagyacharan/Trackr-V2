@@ -24,6 +24,9 @@ vi.mock('@/modules/offline/clear', () => ({
   clearOfflineData: (u: string, o: unknown) => clearOfflineData(u, o),
 }));
 
+const signOut = vi.fn();
+vi.mock('@/lib/auth-client', () => ({ signOut: () => signOut() }));
+
 import { DeleteAccountSheet } from './delete-account-sheet';
 
 const EMAIL = 'sam.lift@gmail.com';
@@ -102,7 +105,8 @@ describe('DeleteAccountSheet', () => {
     expect(screen.queryByText("That isn't this account's email.")).toBeNull();
   });
 
-  it('on success wipes the offline data, then replaces the location', async () => {
+  it('on success wipes the offline data (even unsynced), signs out, then replaces the location', async () => {
+    signOut.mockResolvedValue({});
     deleteAccount.mockResolvedValue({ ok: true, data: { redirectTo: '/?deleted=1' } });
     open();
     type(EMAIL);
@@ -110,8 +114,12 @@ describe('DeleteAccountSheet', () => {
     expect(del().getAttribute('aria-busy')).toBe('true');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/?deleted=1'));
     expect(deleteAccount).toHaveBeenCalledWith({ confirmEmail: EMAIL });
-    expect(clearOfflineData).toHaveBeenCalledWith('u1', { dropFailed: true });
+    // force: the account is gone, so a queued set can never sync and must not keep the copy.
+    expect(clearOfflineData).toHaveBeenCalledWith('u1', { force: true });
     expect(clearOfflineData.mock.invocationCallOrder[0]).toBeLessThan(
+      signOut.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(signOut.mock.invocationCallOrder[0]).toBeLessThan(
       replace.mock.invocationCallOrder[0] ?? 0,
     );
   });
@@ -119,19 +127,22 @@ describe('DeleteAccountSheet', () => {
   it('still leaves when wiping the offline data fails', async () => {
     deleteAccount.mockResolvedValue({ ok: true, data: { redirectTo: '/?deleted=1' } });
     clearOfflineData.mockRejectedValue(new Error('idb'));
+    signOut.mockRejectedValue(new Error('net'));
     open();
     type(EMAIL);
     fireEvent.click(del());
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/?deleted=1'));
   });
 
-  it('on an error shows the form error and keeps everything', async () => {
+  it('on a lost connection shows the form error and keeps everything', async () => {
     deleteAccount.mockRejectedValue(new Error('network'));
     open();
     type(EMAIL);
     fireEvent.click(del());
     expect(await screen.findByText("Couldn't delete your account")).toBeTruthy();
-    expect(screen.getByText(/Nothing was deleted/)).toBeTruthy();
+    // The request may have reached the server, so it does not promise nothing was deleted.
+    expect(screen.queryByText(/Nothing was deleted/)).toBeNull();
+    expect(screen.getByText(/Check your connection/)).toBeTruthy();
     expect(clearOfflineData).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     expect(del().disabled).toBe(false);

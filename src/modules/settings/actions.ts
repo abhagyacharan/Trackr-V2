@@ -2,7 +2,6 @@
 
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { ActionError, guarded } from '@/server/actions/guarded';
 import { db } from '@/server/db';
 import { profile } from '@/server/db/schema';
@@ -55,34 +54,9 @@ export const updatePreferences = guarded(
 /** 3 an hour per user (architecture.md Actions). */
 const deleteLimiter = createLimiter({ limit: 3, windowMs: 60 * 60_000 });
 
-/** Better Auth's cookies (`better-auth.*`, with the `__Secure-` prefix on https; chunked `.0`). */
-const AUTH_COOKIE = /^(__Secure-|__Host-)?better-auth\./;
-const KNOWN_AUTH_COOKIES = ['session_token', 'session_data', 'dont_remember', 'account_data'];
-
-/** Expires every Better Auth cookie on this response (the sessions are gone with the user). */
-async function clearAuthCookies(): Promise<void> {
-  const jar = await cookies();
-  const names = new Set(
-    jar
-      .getAll()
-      .map((c) => c.name)
-      .filter((n) => AUTH_COOKIE.test(n)),
-  );
-  for (const n of KNOWN_AUTH_COOKIES) {
-    names.add(`better-auth.${n}`);
-    names.add(`__Secure-better-auth.${n}`);
-  }
-  for (const name of names) {
-    // A __Secure- cookie is only replaced by a Set-Cookie that is itself Secure.
-    const secure = name.startsWith('__Secure-') || name.startsWith('__Host-');
-    jar.set(name, '', { maxAge: 0, path: '/', httpOnly: true, sameSite: 'lax', secure });
-  }
-}
-
 /**
  * Deletes the signed-in user's account when `confirmEmail` is its email (trimmed, any case):
- * revokes the Health grant (best effort), deletes every row in one transaction, clears the auth
- * cookies, then sends the confirmation email (best effort). The client wipes its offline data
+ * revokes the Health grant (best effort), deletes every row in one transaction, then sends the confirmation email (best effort). The client wipes its offline data
  * and goes to `redirectTo`.
  */
 export const deleteAccount = guarded(
@@ -92,8 +66,10 @@ export const deleteAccount = guarded(
     if (!email || !emailMatches(input.confirmEmail, email)) {
       throw new ActionError(SETTINGS_ERRORS.emailMismatch);
     }
+    // No cookies are set here: setting one makes Next re-render /settings in this response, for
+    // a user who no longer exists. The sessions are deleted with the user; the client expires
+    // the cookies with signOut() before it leaves (delete-account-sheet.tsx).
     const { email: to } = await deleteUserAccount(userId);
-    await clearAuthCookies();
     try {
       await sendEmail({ to, ...accountDeletedMessage() });
     } catch (err) {

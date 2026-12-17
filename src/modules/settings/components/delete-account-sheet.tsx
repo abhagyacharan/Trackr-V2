@@ -9,6 +9,7 @@ import { OfflineNote } from '@/components/ui/offline-note';
 import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { useIsDesktop } from '@/components/use-media-query';
+import { signOut } from '@/lib/auth-client';
 import { useOnline } from '@/lib/use-online';
 import { clearOfflineData } from '@/modules/offline/clear';
 import type { SettingsDto } from '@/server/data/settings';
@@ -83,13 +84,18 @@ export function DeleteAccountSheet({
         setBusy(false);
         return;
       }
-      // The account is gone: its offline copy goes too (a failure here changes nothing).
-      await clearOfflineData(userId, { dropFailed: true }).catch(() => undefined);
+      // The account is gone, so nothing queued can ever sync: its offline copy goes too, whatever
+      // is still waiting (`force`). Then the auth cookies (the sessions are already deleted; this
+      // only expires them, so 0a does not send a stale cookie on to /today). Neither failing
+      // changes anything for the account.
+      await clearOfflineData(userId, { force: true }).catch(() => undefined);
+      await signOut().catch(() => undefined);
       window.location.replace(res.data.redirectTo);
     } catch {
       setFailure({
         title: "Couldn't delete your account",
-        detail: 'Nothing was deleted. Check your connection and try again.',
+        // The request may have reached the server before the connection dropped.
+        detail: 'Check your connection and try again. If it was deleted, signing in will fail.',
       });
       setBusy(false);
     }

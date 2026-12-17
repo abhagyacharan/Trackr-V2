@@ -223,7 +223,7 @@ describe('deleteAccount', () => {
     expect(deletedMails()).toEqual([]);
   });
 
-  it('deletes the account on its email (trimmed, any case), clears cookies, sends the email', async () => {
+  it('deletes the account on its email (trimmed, any case), sets no cookie, sends the email', async () => {
     const u = await makeUser(ips, userIds);
     acting.user = u;
     await addExercise(u.userId, 'Bench press');
@@ -237,21 +237,8 @@ describe('deleteAccount', () => {
     expect(await deleteAccount({ confirmEmail: `  ${email.toUpperCase()} ` })).toEqual(deleted);
 
     expect(await emailOf(u.userId)).toBeUndefined();
-    const cleared = jar.store.sets.map((s) => s.name).sort();
-    expect(cleared).toEqual(
-      expect.arrayContaining([
-        'better-auth.session_token',
-        'better-auth.session_data.0',
-        '__Secure-better-auth.session_token',
-        '__Secure-better-auth.session_data',
-      ]),
-    );
-    expect(cleared).not.toContain('trackr_tz');
-    for (const s of jar.store.sets) {
-      expect(s.value).toBe('');
-      expect(s.options).toMatchObject({ maxAge: 0, path: '/' });
-      expect(s.options.secure).toBe(s.name.startsWith('__Secure-'));
-    }
+    // Setting a cookie would make Next re-render /settings for a deleted user; the client signs out.
+    expect(jar.store.sets).toEqual([]);
     expect(deletedMails()).toEqual([email]);
   });
 
