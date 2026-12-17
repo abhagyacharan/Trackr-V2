@@ -1,6 +1,6 @@
 # Spec: M6 sleep and heart (Fitbit through the Google Health API)
 
-> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18. Screens drawn 2026-12-18 (3a, 4f, 4g, 4h, 4i), waiting for the maker's approval; then the build plan.
+> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18. Screens approved 2026-12-18 (3a, 4f, 4g, 4h, 4i). Build plan below; building on `feat/m6-sleep-heart`.
 
 ## Goal
 
@@ -70,6 +70,65 @@ Readiness and recovery insights, intraday heart rate, heart rate zones, SpO2, br
 3. **Main sleep only** (`metadata.mainSleep`); naps do not change a night's numbers.
 4. **Total, stages and times**: minutes asleep, deep / light / REM / awake minutes, bed and wake times.
 
+## Frozen contracts
+
+```ts
+// src/modules/activity/types.ts (added; existing types keep their fields)
+export type HealthDayValues = {
+  sleepMin: number | null;   inBedMin: number | null;
+  deepMin: number | null;    lightMin: number | null;  remMin: number | null;  awakeMin: number | null;
+  sleepStart: string | null; sleepEnd: string | null;   // ISO instants of the main session
+  restingHr: number | null;  hrvMs: number | null;
+};
+export type HealthGrants = { sleep: boolean; heart: boolean };
+export type ActivityDayDto = ActivityDayValues & HealthDayValues & { date: string; gym: boolean; lifts: string[] };
+export type ActivityDto = { /* as M3, plus */ grants: HealthGrants;
+  avg7: ActivityDayValues & { sleepMin: number | null; restingHr: number | null; hrvMs: number | null } };
+export type GoogleConnectionDto = { /* as M3, plus */ grants: HealthGrants };
+// syncedDays counts dates that have an activity_day or a health_day row.
+```
+
+| Name | Shape | Owner |
+| --- | --- | --- |
+| `SLEEP_SCOPE`, `HEART_SCOPE` (full URLs), `grantsOf(scopes: string): HealthGrants` | `src/modules/activity/scopes.ts` (client-safe) | wp1 |
+| `parseSleep(json, timeZone)` → `Record<date, Partial<HealthDayValues>>` (main sleep only, keyed by the local wake date); `parseRestingHr(json)`, `parseHrv(json)` → `Record<date, number>` | `src/modules/activity/health.ts` | wp1 |
+| `upsertHealthDays(userId, Record<date, Partial<HealthDayValues>>, syncedAt)`, `deleteHealth(userId, tx?)`, `deleteHealthColumns(userId, 'sleep' \| 'heart', tx?)` | `src/server/data/activity.ts` | wp1 |
+| `GET /api/activity` | as M3 with the new fields | wp1 |
+| Export JSON key `healthDays`, CSV `health_days.csv` | `src/server/data/export.ts`, `export-file.ts` | wp1 |
+| Connect asks for the three scopes, `prompt=consent`; the callback requires only the activity scope | `src/server/google/oauth.ts` | wp2 |
+
 ## Build plan
 
-Written after the answers and the approved screens.
+Order: **wp1 alone** (committed before the rest), then **wp2, wp3, wp4 in parallel** worktrees. The orchestrator writes the e2e (`tests/e2e/m6-sleep-heart.spec.ts`, the fake Google serving sleep, resting HR and HRV) and the docs after the merge.
+
+### wp1: data, parsers, read route, export
+Model: opus (data model, parsing real shapes)
+Depends on: none
+Files: `src/server/db/schema/activity.ts`, `drizzle/0005_*` + `drizzle/meta/*` (generated), `src/server/db/migrations.integration.test.ts`, `src/modules/activity/{types,scopes,health}.ts` (+ tests), `src/server/data/activity.ts` (+ integration test), `src/app/api/activity/route.ts` (+ test), `src/server/data/export.ts` (+ integration test), `src/modules/settings/components/export-file.ts` (+ test), `src/server/data/account.integration.test.ts` (delete cascades), fixtures that build `ActivityDto` in existing tests (add the new fields).
+Do: §2, the DTO fields, export. `health_day` as §2 (PK `(user_id, date)`, FK cascade, `synced_at`). Missing day = null. `avg7` for sleep, resting HR and HRV over the last 7 days that have that value.
+Done when: migration applies on a fresh and an M5 database; parsers tested on the documented shapes (int64 strings, `mainSleep`, stages, wake date in the session's own offset, missing days); user B cannot read A's health days (integration); `getActivity` returns the new fields with gaps as null and the grants from the stored scopes; export includes `healthDays`.
+Out of scope: Google HTTP calls, UI.
+
+### wp2: scopes, sync, disconnect, fake Google
+Model: opus (OAuth, sync)
+Depends on: wp1
+Files: `src/server/google/{oauth,health-client,sync}.ts` (+ tests), `src/app/api/google/callback/route.ts`, `src/app/api/google/google.integration.test.ts`, `src/app/api/activity/sync/*`, `src/modules/activity/actions.ts` (+ test), `tests/fake-google/server.mjs`.
+Do: §1 and §3. Sleep with `reconcile` (page size 25, filter on `sleep.interval.civil_end_time`), resting HR and HRV with `list` filtered on the date; same windows as activity; only granted scopes are read; a 403 on one type drops that grant (update `scopes`) and deletes its columns, keeps the rest. Disconnect deletes `health_day` too. The fake serves the three types and can withhold either scope.
+Done when: integration tests against the fake: connect with all three scopes → first sync fills `health_day`; connect with activity only → no health calls, grants false; a withheld scope → its 403 handled; a different account deletes old health days; disconnect deletes every `health_day` row; no sleep or heart value in any log line.
+Out of scope: UI.
+
+### wp3: 3a sleep and heart
+Model: opus (many states, chart, offline)
+Depends on: wp1
+Files: `src/modules/activity/components/*` (+ tests), `src/modules/offline/{activity-read,use-activity}.ts` (+ tests), `src/app/dev/kit/*`, `docs/design/components.md` (rows).
+Do: §4 3a as the approved prototype `3a-activity.html` (states filled, day, sleep chart, add sleep and heart, sleep not allowed, heart not allowed, no night recorded, plus the existing ones), the connect card's new copy. A cached M5 `ActivityDto` without the new fields still reads (treat as not granted, no values).
+Done when: component tests for each new state, the six metric chips and the range, the day card's Night line, durations read as hours and minutes to screen readers ("7 hours 12 minutes"); tokens only.
+Out of scope: Settings, the Google routes.
+
+### wp4: 4f, 4g, 4h, 4i, privacy
+Model: sonnet
+Depends on: wp1
+Files: `src/app/(app)/(tabs)/settings/google/*`, `src/modules/settings/google/*` (+ tests), `src/modules/settings/components/{export-sheet,delete-account-sheet}.tsx` (+ tests, copy only), `src/app/(legal)/privacy/page.tsx`.
+Do: §4 4f (Reads line from the grants, "Not allowed" row and "Add sleep and heart rate" when a grant is missing), 4g copy ("activity, sleep and heart rate"), 4h and 4i copy, privacy page (what is read, same rules).
+Done when: tests for 4f with both grants, none, one; 4g copy; privacy page names sleep and heart data and says they are never logged or shared.
+Out of scope: 3a, the Google routes.
