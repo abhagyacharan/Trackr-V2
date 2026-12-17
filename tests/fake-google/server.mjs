@@ -34,6 +34,7 @@ const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-
  * @property {'invalid_grant' | 429 | 500 | null} refreshError  How the refresh grant fails.
  * @property {429 | 500 | 503 | null} healthStatus  Every Health API call answers this status.
  * @property {string | null} clientId  When set, the client id the token endpoint accepts.
+ * @property {number} rollupDelayMs  dailyRollUp answers after this long (in-flight tests).
  */
 
 /** @returns {Control} */
@@ -47,6 +48,7 @@ const defaultControl = () => ({
   refreshError: null,
   healthStatus: null,
   clientId: null,
+  rollupDelayMs: 0,
 });
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -68,19 +70,21 @@ const hash = (s) => {
  * The deterministic day the fake serves for `healthUserId` on `date` (YYYY-MM-DD), as Trackr
  * should store it: null values are days Google leaves out. Every 7th day has no steps,
  * distance or active minutes (the watch was off), but calories (a resting estimate) are there.
+ * A day whose number is 5 mod 11 has no data point of any type (all four null: no row).
  */
 export function fakeDay(healthUserId, date) {
   const h = hash(`${healthUserId}|${date}`);
   const off = dayNumber(date) % 7 === 3;
+  const blank = dayNumber(date) % 11 === 5;
   const light = 20 + (h % 40);
   const moderate = h % 5 === 0 ? 0 : 5 + (h % 25);
   const vigorous = h % 3 === 0 ? 0 : h % 17;
   return {
-    steps: off ? null : 3000 + (h % 9000),
+    steps: blank || off ? null : 3000 + (h % 9000),
     // MODERATE + VIGOROUS; LIGHT never counts (decisions M3).
-    activeMinutes: off ? null : moderate + vigorous,
-    caloriesKcal: Math.round(1800 + (h % 1200) + 0.4),
-    distanceM: off ? null : Math.round((2_000_000 + (h % 7_000_000) + 400) / 1000),
+    activeMinutes: blank || off ? null : moderate + vigorous,
+    caloriesKcal: blank ? null : Math.round(1800 + (h % 1200) + 0.4),
+    distanceM: blank || off ? null : Math.round((2_000_000 + (h % 7_000_000) + 400) / 1000),
     // Raw parts, for building the response.
     raw: {
       light,
@@ -154,6 +158,7 @@ export async function startFakeGoogle(opts = {}) {
   const refreshTokens = new Map(); // token → grant
   const grants = new Map(); // grant id → { healthUserId, scope, revoked }
   let seq = 0;
+  let rollupsStarted = 0;
 
   const newGrant = (healthUserId, scope) => {
     const id = `g${++seq}`;
@@ -169,6 +174,7 @@ export async function startFakeGoogle(opts = {}) {
   const reset = () => {
     Object.assign(control, defaultControl());
     calls.length = 0;
+    rollupsStarted = 0;
     codes.clear();
     accessTokens.clear();
     refreshTokens.clear();
@@ -341,6 +347,10 @@ export async function startFakeGoogle(opts = {}) {
         if (m && req.method === 'POST') {
           const type = m[1];
           call.type = type;
+          rollupsStarted += 1;
+          if (control.rollupDelayMs > 0) {
+            await new Promise((r) => setTimeout(r, control.rollupDelayMs));
+          }
           if (!(type in MAX_RANGE_DAYS)) return send(404, { error: { code: 404 } });
           const body = JSON.parse((await readBody(req)) || '{}');
           const s = body?.range?.start?.date;
@@ -363,7 +373,7 @@ export async function startFakeGoogle(opts = {}) {
             const has = {
               steps: day.steps != null,
               distance: day.distanceM != null,
-              'total-calories': true,
+              'total-calories': day.caloriesKcal != null,
               'active-minutes': day.activeMinutes != null,
             }[type];
             if (has) points.push(rollupPoint(type, d, day));
@@ -394,6 +404,8 @@ export async function startFakeGoogle(opts = {}) {
       const grant = refreshTokens.get(token) ?? accessTokens.get(token)?.grant;
       return grant ? grants.get(grant)?.revoked === true : false;
     },
+    /** dailyRollUp requests received so far (counted on arrival, before any delay). */
+    rollupsStarted: () => rollupsStarted,
     /** Every refresh token issued so far, oldest first. */
     refreshTokens: () => [...refreshTokens.keys()],
     close: () =>
