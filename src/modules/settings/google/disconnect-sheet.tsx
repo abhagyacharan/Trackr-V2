@@ -66,8 +66,9 @@ export function DisconnectSheet({
         <b>
           {count} {count === 1 ? 'day' : 'days'}
         </b>{' '}
-        of synced activity{first && last ? ` (${formatRange(first, last)})` : ''} from Trackr and
-        ends Trackr&apos;s access to your Google account.
+        of synced activity, sleep and heart rate
+        {first && last ? ` (${formatRange(first, last)})` : ''} from Trackr and ends Trackr&apos;s
+        access to your Google account.
       </>
     ) : (
       <>This ends Trackr&apos;s access to your Google account. No synced days are stored.</>

@@ -33,8 +33,10 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
             such as units and time zone.
           </li>
           <li>
-            <b>Your Fitbit activity, if you connect Fitbit:</b> steps, active minutes, calories and
-            distance for each day, the ID Google gives your Fitbit account, and the keys that let
+            <b>Your Fitbit activity, sleep and heart, if you connect Fitbit:</b> steps, active
+            minutes, calories and distance for each day; if you allow it, your sleep (time asleep,
+            stages, and bed and wake times) and your resting heart rate and heart rate variability
+            (HRV), once a day each; the ID Google gives your Fitbit account, and the keys that let
             Trackr read it (encrypted). Trackr keeps these only while Fitbit is connected.
           </li>
           <li>
@@ -86,9 +88,12 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
 
       <Section title="Data from Google">
         <P>
-          When you connect Fitbit, Trackr reads your daily activity from Google, read-only. It uses
-          that data only to show it to you. It does not pass it on to anyone, except when you ask,
-          for example when you export your data.
+          When you connect Fitbit, Trackr reads your daily activity from Google, read-only. If you
+          allow it on Google&apos;s page, it also reads your sleep, and your resting heart rate and
+          HRV, once a day each. You can untick any of these there, and Trackr stops reading them.
+          Trackr never reads your heart rate through the day. It uses that data only to show it to
+          you. It does not pass it on to anyone, except when you ask, for example when you export
+          your data.
         </P>
         <P>
           Trackr&apos;s use and transfer of information received from Google APIs to any other app

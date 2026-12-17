@@ -20,8 +20,25 @@ import {
 } from './connection-view';
 import { DisconnectSheet } from './disconnect-sheet';
 
-const READS = 'Steps, active minutes, calories, distance';
-const NEVER_READS = 'Sleep, heart rate, location, weight, anything else';
+const ACTIVITY = 'Steps, active minutes, calories, distance';
+const SLEEP = 'sleep';
+const HEART = 'resting heart rate, HRV';
+const READS_ALL = `${ACTIVITY}, ${SLEEP}, ${HEART}`;
+const NEVER_READS = 'Heart rate through the day, location, weight, anything else';
+
+/** Activity plus what the person allowed on Google's page. */
+function readsOf(grants: GoogleConnectionDto['grants']): string {
+  return [ACTIVITY, grants.sleep ? SLEEP : null, grants.heart ? HEART : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** What was left unticked, or null when nothing is missing. */
+function notAllowedOf(grants: GoogleConnectionDto['grants']): string | null {
+  const parts = [grants.sleep ? null : SLEEP, grants.heart ? null : HEART];
+  const text = parts.filter(Boolean).join(', ');
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
+}
 const CONNECT = '/api/google/connect';
 
 type SyncState = { state: 'idle' } | { state: 'syncing' } | { state: 'failed' };
@@ -178,12 +195,18 @@ export function GoogleSettings({
       </Button>
     );
 
+  const notAllowed = notAllowedOf(connection.grants);
+  const partial = kind === 'connected' && notAllowed !== null;
+
   const foot =
     kind === 'connected' ? (
-      <div className="grid grid-cols-2 gap-2">
-        {disconnect('Disconnect')}
-        {syncButton}
-      </div>
+      <>
+        {partial && enabled ? connect('Add sleep and heart rate') : null}
+        <div className="grid grid-cols-2 gap-2">
+          {disconnect('Disconnect')}
+          {syncButton}
+        </div>
+      </>
     ) : kind === 'expired' ? (
       <>
         {enabled ? connect('Reconnect Fitbit') : null}
@@ -219,7 +242,10 @@ export function GoogleSettings({
           {connection.googleEmail ? (
             <Row label="Google account">{connection.googleEmail}</Row>
           ) : null}
-          <Row label="Reads">{READS}</Row>
+          <Row label="Reads">{kind === 'none' ? READS_ALL : readsOf(connection.grants)}</Row>
+          {(kind === 'connected' || kind === 'failed') && notAllowed ? (
+            <Row label="Not allowed">{notAllowed}</Row>
+          ) : null}
           {kind === 'none' ? <Row label="Never reads">{NEVER_READS}</Row> : null}
           {kind !== 'none' ? (
             <Row label={kind === 'failed' ? 'Last good sync' : 'Last synced'}>

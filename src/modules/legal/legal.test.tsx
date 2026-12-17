@@ -52,6 +52,9 @@ describe('/privacy', () => {
     for (const fact of [
       'steps, active minutes, calories and distance for each day',
       'only while Fitbit is connected',
+      'your sleep (time asleep, stages, and bed and wake times)',
+      'resting heart rate and heart rate variability (HRV)',
+      'never reads your heart rate through the day',
       'Oracle Cloud',
       'kept for 30 days',
       'Resend',

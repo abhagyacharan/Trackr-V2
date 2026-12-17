@@ -63,7 +63,7 @@ describe('ExportSheet', () => {
     expect(screen.getByRole('radio', { name: /JSON/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('radio', { name: /CSV/ }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByText('1,284 sets')).toBeTruthy();
-    expect(screen.getByText('64 Fitbit days')).toBeTruthy();
+    expect(screen.getByText('64 Fitbit days (activity, sleep, heart)')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Download' }) as HTMLButtonElement).disabled).toBe(
       false,
     );

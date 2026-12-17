@@ -43,7 +43,7 @@ describe('counts wording', () => {
       '24 exercises',
       '1,284 sets',
       '6 habits and their ticks',
-      '64 Fitbit days',
+      '64 Fitbit days (activity, sleep, heart)',
     ]);
   });
   it('leaves Fitbit out when there are no days, and says one set in the singular', () => {
@@ -55,7 +55,7 @@ describe('counts wording', () => {
     expect(deletionRows(counts)).toEqual([
       ['sets', '1,284'],
       ['days logged', '96'],
-      ['Fitbit days', '64'],
+      ['Fitbit days (activity, sleep, heart)', '64'],
       ['habits and their ticks', '6'],
     ]);
   });
