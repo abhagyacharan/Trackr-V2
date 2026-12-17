@@ -15,7 +15,6 @@ import {
   user,
   workoutDay,
 } from '../db/schema';
-import { ensureProfile } from './profile';
 import { getAccount, type SettingsDto } from './settings';
 
 // 4h export (spec m4-account-data §1; architecture.md "Data model", Exported column). One
@@ -32,8 +31,8 @@ export type ExportData = {
   exportedAt: string;
   /** As on 4a, plus the profile picture URL Google sign-in gave (null without one). */
   account: SettingsDto['account'] & { image: string | null };
-  /** Every profile column except user_id, camelCase. */
-  profile: Row;
+  /** Every profile column except user_id, camelCase; null if the row is missing. */
+  profile: Row | null;
   exercises: Row[];
   split: { days: (Row & { exerciseIds: string[] })[] };
   workoutDays: Row[];
@@ -67,7 +66,6 @@ function plain<T extends Row>(row: T): Row {
 
 /** The signed-in user's whole data set (4h). */
 export async function buildExport(userId: string, now: Date = new Date()): Promise<ExportData> {
-  await ensureProfile(userId);
   const [acc, [prof], exercises, days, dayExercises, workoutDays, sets, habits, ticks, activity] =
     await Promise.all([
       getAccount(userId),
@@ -150,7 +148,8 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
     version: EXPORT_VERSION,
     exportedAt: now.toISOString(),
     account: { ...acc, image: image?.image ?? null },
-    profile: prof ? plain(prof) : {},
+    // Read only: a missing profile row is exported as null, not created here.
+    profile: prof ? plain(prof) : null,
     exercises: exercises.map(plain),
     split: {
       days: days.map((d) => ({ ...plain(d), exerciseIds: exerciseIdsOf.get(d.id) ?? [] })),
@@ -207,7 +206,7 @@ const CONNECTION_COLUMNS = ['status', 'connectedAt', 'lastSyncedAt', 'googleEmai
 export function exportCsvFiles(data: ExportData): Record<string, string> {
   return {
     'account.csv': toCsv(ACCOUNT_COLUMNS, [data.account]),
-    'profile.csv': toCsv(keysOf(profile), [data.profile]),
+    'profile.csv': toCsv(keysOf(profile), data.profile ? [data.profile] : []),
     'exercises.csv': toCsv(keysOf(exercise), data.exercises),
     'split_days.csv': toCsv(keysOf(splitDay), data.split.days),
     'split_day_exercises.csv': toCsv(

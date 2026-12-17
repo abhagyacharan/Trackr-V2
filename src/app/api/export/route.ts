@@ -1,6 +1,5 @@
 import { todayIn } from '@/modules/today/dates';
 import { buildExport, exportCsvZip } from '@/server/data/export';
-import { getProfile } from '@/server/data/profile';
 import { fail, sessionUserId } from '@/server/http';
 import { createLimiter } from '@/server/rate-limit';
 
@@ -25,8 +24,10 @@ export async function GET(request: Request) {
   if (!limit.ok) return fail(429, 'rate_limited', { 'Retry-After': String(limit.retryAfterS) });
 
   try {
-    const [data, { timeZone }] = await Promise.all([buildExport(userId), getProfile(userId)]);
-    const date = todayIn(timeZone, new Date(data.exportedAt));
+    const data = await buildExport(userId);
+    // The filename's date in the profile's zone (UTC, as everywhere, if the row is missing).
+    const zone = data.profile?.timeZone;
+    const date = todayIn(typeof zone === 'string' ? zone : 'UTC', new Date(data.exportedAt));
     const headers = {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',

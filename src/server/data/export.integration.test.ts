@@ -139,7 +139,7 @@ describe('buildExport', () => {
 
   it('gives every profile column except user_id', () => {
     const want = Object.keys(getTableColumns(profile)).filter((k) => k !== 'userId');
-    expect(Object.keys(data.profile).sort()).toEqual(want.sort());
+    expect(Object.keys(data.profile!).sort()).toEqual(want.sort());
   });
 
   it('includes archived exercises and habits, the split with its exercises, days and ticks', () => {
@@ -228,6 +228,16 @@ describe('buildExport', () => {
     for (const s of await secrets(b.u)) expect(json).not.toContain(s);
     const theirs = await buildExport(b.u.userId);
     expect(JSON.stringify(theirs)).not.toMatch(/usera/);
+  });
+
+  it('only reads: a missing profile row is null and is not created', async () => {
+    const u = await makeUser(ips, userIds);
+    await db.delete(profile).where(eq(profile.userId, u.userId));
+    const got = await buildExport(u.userId);
+    expect(got.profile).toBeNull();
+    expect(await db.select().from(profile).where(eq(profile.userId, u.userId))).toEqual([]);
+    const csv = strFromU8(unzipSync(exportCsvZip(got))['profile.csv']!);
+    expect(csv.split('\r\n').filter(Boolean)).toHaveLength(1);
   });
 
   it('works for a user with nothing logged', async () => {

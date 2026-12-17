@@ -57,7 +57,7 @@ describe('GET /api/export', () => {
     const data = (await res.json()) as ExportData;
     expect(data.version).toBe(1);
     expect(data.exercises.map((e) => e.id)).toEqual([bench]);
-    expect(data.profile.timeZone).toBe('Pacific/Kiritimati');
+    expect(data.profile?.timeZone).toBe('Pacific/Kiritimati');
   });
 
   it('gives the CSV zip, which opens', async () => {
