@@ -3,6 +3,7 @@ import type { ActivitySyncResult } from '@/modules/activity/types';
 import {
   captureConsole,
   connectFlow,
+  fakeRowCount,
   SECRET_PATTERNS,
   withFakeGoogle,
 } from '../../../../../tests/fake-google/kit';
@@ -17,6 +18,7 @@ const { activityDay, googleConnection } = await import('@/server/db/schema');
 const { appUrl, cleanup, newIp } = await import('../../../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../../../tests/setup/lift-kit');
 const { POST } = await import('./route');
+const { claimDue } = await import('@/server/jobs/tick');
 
 const userIds: string[] = [];
 const ips: string[] = [];
@@ -60,6 +62,8 @@ describe('POST /api/activity/sync', () => {
   it('runs the sync, then within 5 minutes answers the last result without calling Google', async () => {
     const u = await makeUser(ips, userIds);
     expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    // A tick right after the callback leaves the row to this POST (no first-sync race).
+    expect(await claimDue(1000)).not.toContain(u.userId);
 
     const before = rollups();
     const first = await post(u);
@@ -69,7 +73,7 @@ describe('POST /api/activity/sync', () => {
     expect(first.body.data).toMatchObject({ status: 'active', error: null });
     expect(first.body.data!.lastSyncedAt).not.toBeNull();
     expect(rollups() - before).toBe(12);
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
 
     const after = rollups();
     const second = await post(u);
