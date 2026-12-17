@@ -63,13 +63,17 @@ export const deleteAccount = guarded(
   DeleteAccountInput,
   async ({ userId, input }): Promise<{ redirectTo: typeof DELETED_REDIRECT }> => {
     const email = await getAccountEmail(userId);
-    if (!email || !emailMatches(input.confirmEmail, email)) {
+    // Already gone (a delete from another tab won the race): the outcome the user asked for.
+    if (!email) return { redirectTo: DELETED_REDIRECT };
+    if (!emailMatches(input.confirmEmail, email)) {
       throw new ActionError(SETTINGS_ERRORS.emailMismatch);
     }
     // No cookies are set here: setting one makes Next re-render /settings in this response, for
     // a user who no longer exists. The sessions are deleted with the user; the client expires
     // the cookies with signOut() before it leaves (delete-account-sheet.tsx).
-    const { email: to } = await deleteUserAccount(userId);
+    const deleted = await deleteUserAccount(userId);
+    if (!deleted) return { redirectTo: DELETED_REDIRECT }; // gone meanwhile: no second email
+    const { email: to } = deleted;
     try {
       await sendEmail({ to, ...accountDeletedMessage() });
     } catch (err) {
