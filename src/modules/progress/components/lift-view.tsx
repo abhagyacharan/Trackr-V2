@@ -16,7 +16,7 @@ import { FOCUS } from '@/components/ui/styles';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { useOpenAfterMount } from '@/lib/use-open-after-mount';
-import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
+import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
 import {
   ExerciseFormSheet,
   type ExerciseFormValues,
@@ -50,6 +50,8 @@ export type LiftHeader = {
   kind: ExerciseKind;
   perDumbbell: boolean;
   muscle: Muscle | null;
+  /** Unknown until the lift loads: 1e then hides the field and keeps the stored value. */
+  subgroup?: Subgroup | null;
 };
 
 type Overlay = { kind: 'log' } | { kind: 'day'; date: string } | { kind: 'form' };
@@ -137,6 +139,7 @@ export function LiftView({
     kind: ex.kind,
     perDumbbell: ex.perDumbbell,
     muscle: ex.muscle,
+    subgroup: ex.subgroup,
   };
 
   const phoneActions = (

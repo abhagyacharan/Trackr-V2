@@ -75,6 +75,7 @@ export type LiftDto = {
     kind: ExerciseKind;
     perDumbbell: boolean;
     muscle: Muscle | null;
+    subgroup: Subgroup | null;
   };
   metric: Metric;
   range: LiftRange;

@@ -105,7 +105,7 @@ function bench(): LiftDto {
   const c = set(TODAY, 62.5, 5, true);
   return {
     profile: { units: 'kg' },
-    exercise: HEADER,
+    exercise: { ...HEADER, subgroup: null },
     metric: 'e1rm',
     range: '3m',
     points: [
@@ -225,7 +225,7 @@ describe('2b Lift', () => {
       status: 'ready',
       data: {
         ...bench(),
-        exercise: { ...HEADER, name: 'Pull-ups', kind: 'bodyweight' },
+        exercise: { ...HEADER, name: 'Pull-ups', kind: 'bodyweight', subgroup: null },
         metric: 'reps',
         points: [
           { date: '2026-12-12', value: 10, pr: false },
