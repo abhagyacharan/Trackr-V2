@@ -25,7 +25,6 @@ import {
   type Subgroup,
 } from '../catalog';
 import { MUSCLE_LABEL } from './exercise-list';
-import { MuscleIcon } from './muscle-icon';
 import { CHIP_OUT } from './subgroup-chips';
 
 export type ExerciseFormValues = {
@@ -220,7 +219,6 @@ export function ExerciseFormSheet({
             >
               {MUSCLES.map((m) => (
                 <ToggleGroupItem key={m} value={m} className="min-w-tap justify-center">
-                  <MuscleIcon muscle={m} size={16} className="-ml-[2px]" />
                   {MUSCLE_LABEL[m]}
                 </ToggleGroupItem>
               ))}

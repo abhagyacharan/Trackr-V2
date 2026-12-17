@@ -228,7 +228,6 @@ function AddExerciseBody({
         <ToggleGroupItem value="all">All</ToggleGroupItem>
         {MUSCLES.map((m) => (
           <ToggleGroupItem key={m} value={m}>
-            <MuscleIcon muscle={m} size={16} />
             {cap(m)}
           </ToggleGroupItem>
         ))}

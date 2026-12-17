@@ -50,7 +50,7 @@
 | Haptics (helper + 4a row) | 1b, 1c, 1a, 4a, 4g, 4i | ours: `src/lib/haptics.ts` (`haptic(kind)`, `useHapticsEnabled`); the 4a row is a `SettingsRow` + shadcn `switch` | per device, hidden when unsupported; vibrate on Android, hidden-switch tap on iPhone |
 | FadeIn + SkeletonMark | every screen with a skeleton | ours: `src/components/ui/fade-in.tsx` | data fades in over its skeleton (base duration, ease-out, opacity only); only right after a skeleton, never on an instant render or with reduced motion; a desktop panel inside fades on its own |
 | Subgroup chips | 1d, 4c add sheet | ours: `src/modules/exercises/components/subgroup-chips.tsx`, kit `Toggle` restyled | outlined chips, filled when pressed; 1e's subgroup is a shadcn toggle group |
-| Muscle chips (filter) | 1d, 1e | shadcn `toggle-group` (multiple), styled as chips | |
+| Muscle chips (filter) | 1d, 1e | shadcn `toggle-group` (multiple), styled as chips | text only, no icon (2026-12-17) |
 | Keyboard hint | 1b, 1d (desktop) | shadcn `kbd` | |
 
 ### Lists and content
@@ -100,7 +100,7 @@
 | LineChart (2b) | `src/components/charts/line-chart.tsx` (+ `line-geometry.ts`): one series, PR days as red dots, 3 y labels, month labels, crosshair and tooltip on tap or hover, Left / Right read each day; viewBox follows the drawn width so text stays at `--text-chart` |
 | Sparkline (2a) | `src/components/charts/sparkline.tsx`: the last 8 logged days, 72 × 28, ink line and end dot; `aria-hidden` (the row says the numbers) |
 | BarChart (3a) | `src/components/charts/bar-chart.tsx`: one value per day as plate-blue bars with 4 px rounded tops, a dashed average line, an ink square under each gym day; tap or Left / Right (Home / End) choose a bar (the others dim); bars redraw in place (no grow-from-zero); a day without data draws no bar, a 0 a stub; viewBox follows the drawn width |
-| Muscle icons | six drawn in Lucide's style (DESIGN.md) |
+| Muscle icons | six body-map figures, the trained muscle filled (DESIGN.md, redrawn 2026-12-17) |
 | Loaded bar | the signature loading indicator, already built |
 
 ## Considered, not used in the app

@@ -24,13 +24,6 @@ window.A = (() => {
     grip: 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
     dumbbell: 'M14.4 14.4 9.6 9.6M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829zM21.5 21.5l-1.4-1.4M3.9 3.9 2.5 2.5M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z',
     body: 'M12 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM9 20l3-6 3 6M6 8l6 2 6-2M12 10v4',
-    /* muscle groups (exercise rows, 1d chips, 1e): drawn for Trackr in Lucide's style; arms is Lucide biceps-flexed */
-    'm-chest': 'M3 16l2-9c2-1.6 4.5-2.4 7-2.4s5 .8 7 2.4l2 9M6 9.5c1.8 3.2 4.6 3.2 6 .7 1.4 2.5 4.2 2.5 6-.7M12 5v5M7 21l.5-8M17 21l-.5-8',
-    'm-back': 'M3 6c3-2 6-2 9-1 3-1 6-1 9 1l-4 8-1 7H8l-1-7ZM12 5v16M8 8.5c1 1 2 1.5 2.5 3M16 8.5c-1 1-2 1.5-2.5 3',
-    'm-shoulders': 'M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 11c1.2-.7 2.6-1 4-1s2.8.3 4 1M8 11a4 4 0 0 0-5 4v3M16 11a4 4 0 0 1 5 4v3M7 15v6M17 15v6',
-    'm-arms': 'M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1M15 14a5 5 0 0 0-7.584 2M9.964 6.825C8.019 7.977 9.5 13 8 15',
-    'm-legs': 'M5 3h6l-.5 9-1 9H7l-1-9ZM13 3h6l-1 9-1 9h-2.5l-1-9ZM7 12h2.5M14.5 12H17',
-    'm-core': 'M7 3c1 3 1 6 0 9s-1 6 0 9M17 3c-1 3-1 6 0 9s1 6 0 9M12 6v12M10 7.5h4M10 12h4M10 16.5h4',
     download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
     trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
     refresh: 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5',
@@ -276,6 +269,21 @@ window.A = (() => {
 
   /* an exercise's muscle (from the catalogue; custom ones may have none) and its row icon: no muscle → dumbbell */
   const muscleOf = (name) => (D.catalog.find((e) => e[0] === name) || [])[2] || null;
-  const MI = (muscle, cls) => I(muscle ? `m-${muscle.toLowerCase()}` : 'dumbbell', cls);
+  /* muscle icons (exercise rows only; the muscle chips are text): a body map, the body a faint tint and the
+     trained muscle filled (decisions 2026-12-17). It sits on the row's well tile: the back view's spine is drawn in well. */
+  const BODY = 'M12 .6a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2ZM7.3 6.1C8.8 5.4 10.4 5.1 12 5.1s3.2.3 4.7 1l-.3 3.6-1 4.3H8.6l-1-4.3ZM6.9 6.3C5.3 6.8 4.5 8 4.4 9.6l-.5 5c0 .9 1.5 1 1.7.1L7.3 10ZM17.1 6.3c1.6.5 2.4 1.7 2.5 3.3l.5 5c0 .9-1.5 1-1.7.1L16.7 10ZM8.6 14.4h3.1l-.3 4.4-.4 4.6H9.2l-.5-4.6ZM12.3 14.4h3.1l-.1 4.4-.5 4.6h-1.8l-.4-4.6Z';
+  const HIT = {
+    'm-chest': 'M8 7c1.2-.7 2.5-1 3.7-.9V10c-1.4.9-3 .7-3.8-.4ZM16 7c-1.2-.7-2.5-1-3.7-.9V10c1.4.9 3 .7 3.8-.4Z',
+    'm-back': 'M7.6 6.5c1.3-.6 2.7-.9 4.1-.9v8.2c-1.3-.4-2.5-1.7-3.3-3.4ZM16.4 6.5c-1.3-.6-2.7-.9-4.1-.9v8.2c1.3-.4 2.5-1.7 3.3-3.4Z',
+    'm-shoulders': 'M6.9 6.3C5.3 6.8 4.5 8 4.4 9.6l2.9.3c.1-1.5.6-2.7 1.6-3.6ZM17.1 6.3c1.6.5 2.4 1.7 2.5 3.3l-2.9.3c-.1-1.5-.6-2.7-1.6-3.6Z',
+    'm-arms': 'M4.4 10.1l2.8.3-1.6 4.3c-.2.9-1.7.8-1.7-.1ZM19.6 10.1l-2.8.3 1.6 4.3c.2.9 1.7.8 1.7-.1Z',
+    'm-legs': 'M8.6 14.4h3.1l-.3 4.4-.4 4.6H9.2l-.5-4.6ZM12.3 14.4h3.1l-.1 4.4-.5 4.6h-1.8l-.4-4.6Z',
+    'm-core': 'M8.9 10.3h6.2l-.6 3.6H9.5Z',
+  };
+  const MI = (muscle, cls = 'ico') => {
+    if (!muscle) return I('dumbbell', cls);
+    const k = `m-${muscle.toLowerCase()}`;
+    return `<svg class="${cls}" style="color:var(--ink)" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${BODY}" opacity=".3"/><path d="${HIT[k]}"/>${k === 'm-back' ? '<path d="M12 5.6v8.2" fill="none" stroke="var(--well)" stroke-width=".8"/>' : ''}</svg>`;
+  };
   return { muscleOf, MI, settingsPage, back, I, G, P, D, fmt, setTxt, dots, loadedBar, habitTile, habits, exRow, exList, status, tabs, dock, offline, toast, phoneTab, phoneSub, desk, banners, todayPhone, todayDesk, errorCard, weeksStrip, WEEKS, PLATES };
 })();

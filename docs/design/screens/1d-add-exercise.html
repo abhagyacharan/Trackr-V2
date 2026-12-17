@@ -56,7 +56,7 @@ const az = (filter = () => true) => D.catalog.filter(filter).map((e) => e[0]).so
 
 const head = (title, v) => `<div class="sh-head"><div class="grow"><h2>${title}</h2></div><button class="btn btn-ghost">${v === 'desktop' ? 'Close' : 'Cancel'}</button></div>`;
 const search = (q, v) => `<div class="search" style="margin-top:14px">${I('search')}<input class="input" type="search" aria-label="Search exercises" placeholder="Search exercises" value="${q}" ${v === 'desktop' && !q ? 'autofocus' : ''} style="${v === 'desktop' && !q ? 'outline:3px solid var(--focus);outline-offset:2px' : ''}">${q ? `<button class="icon-btn clear" aria-label="Clear search">${I('x')}</button>` : ''}</div>`;
-const chips = (on = 'All') => `<div class="chips wrap" role="group" aria-label="Muscle group">${['All', ...D.muscles].map((m) => `<button class="chip chip-tap chip-filter" aria-pressed="${m === on}">${m === 'All' ? '' : A.MI(m)}${m}</button>`).join('')}</div>`;
+const chips = (on = 'All') => `<div class="chips wrap" role="group" aria-label="Muscle group">${['All', ...D.muscles].map((m) => `<button class="chip chip-tap chip-filter" aria-pressed="${m === on}">${m}</button>`).join('')}</div>`;
 const scroll = (html, v) => `<div class="scroll" style="margin-top:6px;${v === 'desktop' ? 'max-height:440px;overflow-y:auto;margin:6px -4px 0;padding:0 4px' : 'flex:1'}">${html}</div>`;
 const create = (q, sub = 'New exercise') => `<button class="row"><span class="lead" style="background:var(--accent);color:var(--on-accent)">${I('plus')}</span><div class="grow"><div class="nm">Create "${q}"</div><div class="sub">${sub}</div></div></button>`;
 const kbd = (v) => (v === 'desktop' ? '<p class="kbd-hint">↑ ↓ to move · Enter to pick · Esc closes</p>' : '');

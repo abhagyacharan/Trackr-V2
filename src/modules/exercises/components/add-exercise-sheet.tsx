@@ -282,7 +282,6 @@ export function AddExerciseSheet({
               </ToggleGroupItem>
               {MUSCLES.map((m) => (
                 <ToggleGroupItem key={m} value={m} className="min-w-tap justify-center">
-                  <MuscleIcon muscle={m} size={16} className="-ml-[2px]" />
                   {MUSCLE_LABEL[m]}
                 </ToggleGroupItem>
               ))}
