@@ -110,9 +110,27 @@ export function features(e: Env) {
   };
 }
 
-/** The address /privacy and /terms give: CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT, else null. */
+const isEmail = (s: string) => z.email().safeParse(s).success;
+
+/**
+ * The address /privacy and /terms give: CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT when it is an
+ * email (it may be other text, such as a name or a URL), else null.
+ */
 export function contactEmail(e: Env = env): string | null {
-  return e.CONTACT_EMAIL ?? e.FITBIT_ACCESS_CONTACT ?? null;
+  if (e.CONTACT_EMAIL) return e.CONTACT_EMAIL;
+  const fitbit = e.FITBIT_ACCESS_CONTACT?.trim();
+  return fitbit && isEmail(fitbit) ? fitbit : null;
+}
+
+/** Things worth fixing that do not stop the app: logged once at start-up. */
+export function startupWarnings(e: Env): string[] {
+  const warnings: string[] = [];
+  if (new URL(e.BETTER_AUTH_URL).protocol === 'https:' && contactEmail(e) == null) {
+    warnings.push(
+      'no contact address: set CONTACT_EMAIL (or an email in FITBIT_ACCESS_CONTACT); /privacy and /terms show none',
+    );
+  }
+  return warnings;
 }
 
 let cached: Env | undefined;
@@ -132,6 +150,7 @@ function load(): Env {
         `contact address ${on(f.contact)}` +
         (f.devOutbox ? ', dev outbox on (/api/dev/outbox)' : ''),
     );
+    for (const w of startupWarnings(cached)) console.warn(`[env] ${w}`);
   }
   return cached;
 }
