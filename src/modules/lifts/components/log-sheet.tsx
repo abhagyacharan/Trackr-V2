@@ -182,7 +182,9 @@ export function LogSheet({
     } else if (target.catalogKey) {
       result = day.logSet({ ...base, catalogKey: target.catalogKey, date });
     } else return;
-    haptic(result.preview.prKind ? 'pr' : 'success');
+    // On an exercise's first day each heavier set moves the PR badge (a warm-up ramp would buzz
+    // PR on every step), so the PR buzz waits for a beaten record from the second day on.
+    haptic(result.preview.prKind && !result.preview.firstLog ? 'pr' : 'success');
   }
 
   function remove(set: SetDto) {

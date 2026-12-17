@@ -25,11 +25,14 @@ export const PATTERNS: Record<HapticKind, number | number[]> = {
 export const HAPTICS_KEY = 'trackr:haptics';
 const CHANGE_EVENT = 'trackr:haptics-change';
 
+/** The setting when storage is blocked (private modes): kept for this page only. */
+let memoryEnabled = true;
+
 function readEnabled(): boolean {
   try {
     return window.localStorage.getItem(HAPTICS_KEY) !== 'off';
   } catch {
-    return true;
+    return memoryEnabled;
   }
 }
 
@@ -88,6 +91,7 @@ export function haptic(kind: HapticKind): void {
 }
 
 function setEnabled(on: boolean): void {
+  memoryEnabled = on;
   try {
     if (on) window.localStorage.removeItem(HAPTICS_KEY);
     else window.localStorage.setItem(HAPTICS_KEY, 'off');

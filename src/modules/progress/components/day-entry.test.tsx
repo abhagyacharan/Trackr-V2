@@ -165,17 +165,24 @@ describe('LogSheet mode "day" (2c)', () => {
     );
   });
 
-  it('haptics: success on a saved set, pr when the preview is a PR, warning on delete', () => {
+  it('haptics: success on a saved set, pr when the preview beats a record, warning on delete', () => {
     sheet();
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     expect(haptic).toHaveBeenLastCalledWith('success');
     (today.logSet as ReturnType<typeof vi.fn>).mockReturnValueOnce({
       id: 'n',
-      preview: { prKind: 'e1rm' },
+      preview: { prKind: 'e1rm', firstLog: false },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     expect(haptic).toHaveBeenLastCalledWith('pr');
-    expect(haptic).toHaveBeenCalledTimes(2);
+    // The first day's PR moves with each heavier set: it buzzes as a plain save.
+    (today.logSet as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+      id: 'f',
+      preview: { prKind: 'e1rm', firstLog: true },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    expect(haptic).toHaveBeenLastCalledWith('success');
+    expect(haptic).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: '62.5 × 5, PR' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(haptic).toHaveBeenLastCalledWith('warning');
