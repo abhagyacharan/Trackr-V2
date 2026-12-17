@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { applyTheme, currentTheme, setTheme, THEME_COLOR, THEME_KEY } from '@/lib/theme';
-import { AppearanceSection } from './appearance-section';
+import { ThemeRow } from './theme-row';
 
 const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLButtonElement;
 const meta = () => document.querySelector('meta[name="theme-color"]') as HTMLMetaElement;
@@ -15,15 +15,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('4a Appearance', () => {
+describe('4a Preferences: Theme', () => {
   it('shows the theme on the page, Light and Dark only', () => {
-    render(<AppearanceSection />);
+    render(<ThemeRow />);
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Light', 'Dark']);
     expect(radio('Dark').getAttribute('aria-checked')).toBe('true');
   });
 
   it('switches the whole page, the status bar colour and keeps the choice', async () => {
-    render(<AppearanceSection />);
+    render(<ThemeRow />);
     await act(async () => fireEvent.click(radio('Light')));
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(meta().getAttribute('content')).toBe(THEME_COLOR.light);
@@ -32,13 +32,13 @@ describe('4a Appearance', () => {
   });
 
   it('a tap on the chosen theme keeps it', async () => {
-    render(<AppearanceSection />);
+    render(<ThemeRow />);
     await act(async () => fireEvent.click(radio('Dark')));
     expect(currentTheme()).toBe('dark');
   });
 
   it('follows a change made elsewhere (another tab or the head script)', async () => {
-    render(<AppearanceSection />);
+    render(<ThemeRow />);
     await act(async () => applyTheme('light'));
     expect(radio('Light').getAttribute('aria-checked')).toBe('true');
   });

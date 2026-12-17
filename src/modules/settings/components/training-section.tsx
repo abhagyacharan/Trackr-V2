@@ -14,6 +14,7 @@ import { Dumbbell } from '@/modules/today/components/icons';
 import type { SettingsDto } from '@/server/data/settings';
 import { updatePreferences } from '../actions';
 import { SettingsRow } from './settings-row';
+import { ThemeRow } from './theme-row';
 
 type Profile = SettingsDto['profile'];
 type Patch = { units: Profile['units'] } | { daysPerWeek: number } | { timeZone: string };
@@ -22,11 +23,20 @@ const DEFAULT_DAYS = 4;
 const NEEDS = 'Needs a connection';
 
 /**
- * 4a Training: units, gym days per week and the time zone, saved in place. The control shows the
+ * 4a Training (units, gym days per week, then the `plan` rows: Split, Habits, Exercises) and
+ * Preferences (time zone, Haptics, Theme; groups decided 2026-12-18). Units, days and the time
+ * zone are saved in place. The control shows the
  * new value at once; the units hint says "Saving…" meanwhile. A failure puts the old value back
  * and shows a toast with Retry. Offline the controls are disabled (read-only).
  */
-export function TrainingSection({ profile }: { profile: Profile }) {
+export function TrainingSection({
+  profile,
+  plan,
+}: {
+  profile: Profile;
+  /** The Split, Habits and Exercises rows, last in Training (their counts come from the server). */
+  plan?: React.ReactNode;
+}) {
   const online = useOnline();
   const hapticsSupported = useHapticsSupported();
   const [hapticsOn, setHapticsOn] = useHapticsEnabled();
@@ -140,6 +150,10 @@ export function TrainingSection({ profile }: { profile: Profile }) {
             </Button>
           </span>
         </SettingsRow>
+        {plan}
+      </ItemGroup>
+      <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Preferences</p>
+      <ItemGroup>
         <SettingsRow
           icon={<Globe />}
           title="Time zone"
@@ -165,6 +179,7 @@ export function TrainingSection({ profile }: { profile: Profile }) {
             />
           </SettingsRow>
         ) : null}
+        <ThemeRow />
       </ItemGroup>
       <TimeZoneSheet
         open={pickZone}

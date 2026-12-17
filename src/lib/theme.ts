@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 /**
- * The colour theme (4a Appearance, decisions 2026-12-18). Light or dark, no "System" choice.
+ * The colour theme (4a Preferences, decisions 2026-12-18). Light or dark, no "System" choice.
  * Per device: localStorage `trackr:theme` is 'light' or 'dark'; until someone picks, the phone's
  * own setting decides (and keeps deciding as it changes). The head script in `src/app/fonts.ts`
  * (`themeScript`) applies it before the first paint and exposes nothing; this module changes it

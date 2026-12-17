@@ -20,7 +20,7 @@ Each part comes from the brief and the flows:
 
 - **Scene, at the gym:** the maker, and people like him, between sets or just after a lift. They stand by a bench or a rack, holding the phone in one hand at arm's length; the other hand may be chalked or holding a dumbbell. Each look takes 5 to 20 seconds, about 5 to 15 times a session, 3 or 4 sessions a week. The light is mixed: harsh overhead fluorescents in one gym, dim mood lighting in another, a window in the morning. Sweat, gloves, noise. Nobody reads a paragraph here.
 - **Scene, at home:** on the sofa in the evening, two-handed, a minute or two. They look at progress charts and the week's activity next to gym days. They are calmer and read more.
-- **Light and dark:** both scenes happen in both kinds of light, so both themes are first-class. The app follows the system setting until the person picks Light or Dark in Settings → Appearance (per device; no "System" choice, added 2026-12-18). Each direction below has a home theme, chosen from its idea rather than from the category.
+- **Light and dark:** both scenes happen in both kinds of light, so both themes are first-class. The app follows the system setting until the person picks Light or Dark in Settings → Preferences (per device; no "System" choice, added 2026-12-18). Each direction below has a home theme, chosen from its idea rather than from the category.
 - **App screens:** Operate. Clarity, speed and big targets come before expression. The brand lives in the numbers, the PR moment and the streak.
 - **Marketing site:** Persuade, later (one landing page at launch), with the same tokens and more expression.
 - **Feel:** *quick, honest, earned*.
