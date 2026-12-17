@@ -8,7 +8,7 @@ Motion (DESIGN.md):
 Notes:
 - Says exactly what goes (64 synced days, 11 Oct to 13 Dec) and what stays (lifts, PRs, habits).
 - The destructive button is the danger outline with words. Cancel is plain.
-- Disconnect revokes the Google token and deletes every activity_day row.
+- Disconnect revokes the Google token and deletes every activity_day and health_day row (M6: sleep and heart go too).
 -->
 <html lang="en-GB">
 <head>
@@ -23,7 +23,7 @@ Notes:
 <script>
 const { I } = A;
 const body = (o, v) => `<h2 class="t-lg">Disconnect Fitbit?</h2>
-  <p class="t-base" style="margin-top:var(--space-2)">This deletes <b>64 days</b> of synced activity (11 Oct to 13 Dec 2026) from Trackr and ends Trackr's access to your Google account.</p>
+  <p class="t-base" style="margin-top:var(--space-2)">This deletes <b>64 days</b> of synced activity, sleep and heart rate (11 Oct to 13 Dec 2026) from Trackr and ends Trackr's access to your Google account.</p>
   <p class="t-sm muted" style="margin-top:var(--space-2)">Your lifts, PRs, streak and habits stay. You can connect again later; the last 30 days sync back.</p>
   ${o.err ? `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Couldn't disconnect</p><p>Nothing was deleted. Check your connection and try again.</p></div></div>` : ''}
   <div style="display:${v === 'desktop' ? 'flex;justify-content:flex-end' : 'grid'};gap:var(--space-2);margin-top:var(--space-6)">

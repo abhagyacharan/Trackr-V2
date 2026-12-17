@@ -51,3 +51,7 @@ flowchart TD
 
 1. The chart has a metric switch (steps, active minutes, calories), steps first.
 2. "Request access" for accounts not on the test list is a mailto link to the maker in MVP, with the address also shown as text.
+
+## M6: sleep and heart (added 2026-12-18)
+
+3a gains a "Sleep and heart" section (sleep last night with stages and bed → wake times, resting heart rate, HRV, each with a 7-day average), the chart's metric chips gain Sleep, Resting HR and HRV, and the day card a "Night" line. New states: sleep chart, add sleep and heart (a connection from before M6), sleep not allowed, heart not allowed, no night recorded. 4f gains "Sleep and heart not allowed" with "Add sleep and heart rate". 4g, 4h and 4i name sleep and heart data. Spec `docs/specs/m6-sleep-heart.md`.

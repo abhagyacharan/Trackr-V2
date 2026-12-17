@@ -26,7 +26,7 @@ const choice = (n, s, on) => `<button class="choice" role="radio" aria-checked="
 const body = (o) => `<div class="sh-head"><div class="grow"><h2>Export your data</h2><p>Everything you've put into Trackr, as a file.</p></div><button class="btn btn-ghost">Close</button></div>
   <div class="choices" role="radiogroup" aria-label="Format" style="margin-top:var(--space-4)">${choice('JSON', 'One file. Best for moving to another app.', true)}${choice('CSV', 'A zip, one spreadsheet per table.', false)}</div>
   <p class="lab" style="margin-top:var(--space-5)">Included</p>
-  <ul class="inc">${['Profile and preferences', 'Split and its days', '24 exercises', '1,284 sets', '6 habits and their ticks', '64 Fitbit days'].map((t) => `<li>${I('check')}${t}</li>`).join('')}</ul>
+  <ul class="inc">${['Profile and preferences', 'Split and its days', '24 exercises', '1,284 sets', '6 habits and their ticks', '64 Fitbit days (activity, sleep, heart)'].map((t) => `<li>${I('check')}${t}</li>`).join('')}</ul>
   ${o.ready ? `<div class="form-error" role="status" style="margin-top:var(--space-4)"><span class="c-good">${I('ok')}</span><div><p>trackr-export-2026-12-13.json</p><p>412 KB · saved to your downloads</p></div></div>` : ''}
   ${o.err ? `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Couldn't prepare the file</p><p>Check your connection and try again.</p></div></div>` : ''}
   <button class="btn btn-primary btn-pill btn-block${o.busy ? ' is-busy' : ''}" style="margin-top:var(--space-5)"${o.busy ? ' aria-busy="true"' : ''}>${o.busy ? `Preparing ${A.dots()}` : o.ready ? `${I('download')}Download again` : o.err ? 'Try again' : `${I('download')}Download`}</button>`;

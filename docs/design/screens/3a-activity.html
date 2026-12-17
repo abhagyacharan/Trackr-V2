@@ -15,6 +15,19 @@ Notes:
 - Testing mode: access ends every 7 days → reconnect banner; the data already synced stays.
 - "Request access" is a mailto to the maker. The address here is a placeholder: replace access@trackr.example at build time.
 - First sync fetches the last 30 days.
+
+M6 sleep and heart (added 2026-12-18, spec docs/specs/m6-sleep-heart.md):
+- A "Sleep and heart" section under the activity tiles: sleep last night (wide tile: time asleep, bed and wake times,
+  a stage bar with deep / REM / light / awake named in text, so the bar never carries meaning by colour alone),
+  resting heart rate and HRV, each with its 7-day average. A night belongs to the date it ends (wake date); main sleep only.
+- One chart: the metric chips wrap onto two rows (Steps, Active min, Calories / Sleep, Resting HR, HRV). The chips are a
+  radio group, like the muscle chips of 1d. Switching redraws the bars in place; the average line and gym squares stay.
+- The day card gains a "Night" line (slept, bed → wake, resting HR, HRV) under the four activity values.
+- Sleep and heart are separate scopes the person may untick on Google's page: each half shows "Not allowed · Allow"
+  on its own and never an error. A connection made before M6 shows one "Add sleep and heart rate" card (Allow →
+  Google's page again, same account, nothing lost).
+- No night recorded (Fitbit not worn to bed): the sleep tile says so; heart values still show.
+- Everything here is blue (act), as the rest of the tab: sleep and heart are Fitbit numbers too.
 -->
 <html lang="en-GB">
 <head>
@@ -48,6 +61,26 @@ Notes:
   .reads li { display: flex; gap: var(--space-2); align-items: center; }
   .reads .ico { width: 18px; height: 18px; }
   .reads .yes .ico { color: var(--act); } .reads .no .ico { color: var(--muted); } .reads .no { color: var(--muted); }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .when { font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+  .stages { display: flex; height: 10px; border-radius: var(--radius-full); overflow: hidden; gap: 2px; margin: var(--space-2) 0 6px; }
+  .stages span { display: block; height: 100%; }
+  .stages .deep { background: var(--act-fill); } .stages .rem { background: var(--act); } .stages .light { background: var(--act); opacity: .45; } .stages .awake { background: var(--muted); opacity: .5; }
+  .stage-key { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); font-size: var(--text-xs); color: var(--muted); font-weight: 600; }
+  .stage-key b { color: var(--ink); font-weight: 700; }
+  .tile.none .num { color: var(--muted); font-size: var(--text-lg); line-height: var(--leading-lg); font-family: var(--font-body); font-weight: 700; margin-top: 6px; }
+  .tile.ask { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .tile.ask p { font-size: var(--text-sm); color: var(--muted); }
+  .metric-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+  .metric { display: contents; }
+  .metric .chip { min-height: var(--tap); }
+  .metric-row .range { margin-left: auto; }
+  .metric-row .range button { min-width: 0; padding: 0 10px; min-height: 36px; }
+  .desk .tiles.sh { grid-template-columns: 2fr 1fr 1fr; }
+  .desk .tile.wide { grid-column: auto; }
+  .dayc .night { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 2px solid var(--background); }
+  .dayc .night .vals { margin-top: 4px; }
+  .add-sh { display: flex; flex-direction: column; gap: var(--space-3); }
 </style>
 </head>
 <body>
@@ -63,29 +96,54 @@ const MONTH = Array.from({ length: 30 }, (_, i) => {
   return { l: i % 7 === 0 || i === 29 ? `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}` : '', v, gym: [0, 3, 6].includes(d.getDay() === 0 ? 6 : d.getDay() - 1) && i % 2 === 0 };
 }).slice(0, 30);
 const tiles = (o) => `<div class="tiles">${[['Steps', '8,412', '', 'avg 7,521'], ['Active minutes', '46', 'min', 'avg 38'], ['Calories', '2,384', 'kcal', 'avg 2,290'], ['Distance', '6.1', 'km', 'avg 5.3']].map(([k, v, u, a]) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">${k}</span><span class="num">${o.stale ? { Steps: '3,108', 'Active minutes': '12', Calories: '1,640', Distance: '2.2' }[k] : v}${u ? `<small>${u}</small>` : ''}</span><span class="avg">${a} · 7 days</span></div>`).join('')}</div>`;
-const chart = (o, w) => `<div class="chart-card"><div class="controls"><div class="seg" role="radiogroup" aria-label="Metric"><button role="radio" aria-checked="true">Steps</button><button role="radio" aria-checked="false">Active min</button><button role="radio" aria-checked="false">Calories</button></div>
-  <div class="seg" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="${!o.month}">7d</button><button role="radio" aria-checked="${!!o.month}">30d</button></div></div>
-  ${o.month ? CH.bars({ days: MONTH, w, h: 200, avg: 7180, sel: 29, label: 'Steps per day for 30 days, average 7,180' }) : CH.bars({ days: WEEK, w, h: 200, avg: 7521, sel: o.sel ?? 6, label: 'Steps per day this week, average 7,521. Gym days Monday, Thursday and Sunday' })}
+const SLEEP_WEEK = [['M', 7.2, 1], ['T', 6.4], ['W', 7.6], ['T', 5.9, 1], ['F', 6.8], ['S', 8.1], ['S', 7.2, 1]].map(([l, v, gym]) => ({ l, v, gym: !!gym }));
+const sleepTile = (o) => o.nonight
+  ? `<div class="tile wide none"><span class="k">Sleep last night</span><span class="num">No night recorded</span><span class="when">Wear your Fitbit to bed to see sleep here.</span><span class="avg" style="margin-top:4px">avg 6 h 58 m · 7 days</span></div>`
+  : `<div class="tile wide${o.stale ? ' stale' : ''}"><span class="k">Sleep last night</span>
+  <span class="num">${o.stale ? '6<small>h</small> 40<small>m</small>' : '7<small>h</small> 12<small>m</small>'}</span>
+  <span class="when">${o.stale ? '00:05 → 07:10 · Fri 11 Dec' : '23:18 → 06:52'}</span>
+  <div class="stages" aria-hidden="true"><span class="deep" style="flex:84"></span><span class="rem" style="flex:98"></span><span class="light" style="flex:230"></span><span class="awake" style="flex:20"></span></div>
+  <p class="stage-key"><span><b>Deep</b> 1 h 24</span><span><b>REM</b> 1 h 38</span><span><b>Light</b> 3 h 50</span><span><b>Awake</b> 20 m</span></p>
+  <span class="avg" style="margin-top:4px">avg 6 h 58 m · 7 days</span></div>`;
+const heartTiles = (o) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">Resting heart rate</span><span class="num">${o.stale ? '61' : '58'}<small>bpm</small></span><span class="avg">avg 59 · 7 days</span></div>
+  <div class="tile${o.stale ? ' stale' : ''}"><span class="k">HRV</span><span class="num">${o.stale ? '36' : '42'}<small>ms</small></span><span class="avg">avg 40 · 7 days</span></div>`;
+const askTile = (what, wide) => `<div class="tile ask${wide ? ' wide' : ''}"><div><span class="k">${what}</span><p>Not allowed on Google's page.</p></div><button class="btn btn-secondary btn-sm">Allow</button></div>`;
+const addCard = () => `<div class="card add-sh" style="padding:var(--space-5) var(--space-4)"><div><p class="t-lg">Add sleep and heart rate</p>
+  <p class="t-sm muted" style="margin-top:4px">Trackr can also read your sleep, resting heart rate and HRV, one value a day each, to show next to your gym days.</p></div>
+  <ul class="reads" style="margin-top:0"><li class="yes">${I('check')}Sleep each night: time asleep, stages, bed and wake times</li><li class="yes">${I('check')}Resting heart rate and HRV, once a day</li><li class="no">${I('x')}Never heart rate through the day</li></ul>
+  <button class="btn btn-act btn-block">Allow on Google</button><p class="t-xs muted" style="text-align:center;margin-top:calc(var(--space-2) * -1)">Same Google account. Your synced days stay.</p></div>`;
+const sleepHeart = (o) => {
+  const head = `<div class="sec-h"><h2>Sleep and heart</h2></div>`;
+  if (o.addsh) return `${head}${addCard()}`;
+  const sleep = o.nosleep ? askTile('Sleep', true) : sleepTile(o);
+  const heart = o.noheart ? askTile('Resting heart rate and HRV', true) : heartTiles(o);
+  return `${head}<div class="tiles sh">${sleep}${heart}</div>`;
+};
+const chart = (o, w) => `<div class="chart-card"><div class="metric-row"><div class="metric" role="radiogroup" aria-label="Metric">${['Steps', 'Active min', 'Calories', ...(o.addsh ? [] : [...(o.nosleep ? [] : ['Sleep']), ...(o.noheart ? [] : ['Resting HR', 'HRV'])])].map((m) => `<button class="chip chip-filter" role="radio" aria-checked="${m === (o.metric || 'Steps')}" aria-pressed="${m === (o.metric || 'Steps')}">${m}</button>`).join('')}</div>
+  <div class="seg range" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="${!o.month}">7d</button><button role="radio" aria-checked="${!!o.month}">30d</button></div></div>
+  ${o.metric === 'Sleep' ? CH.bars({ days: SLEEP_WEEK, w, h: 200, avg: 6.97, sel: o.sel ?? 6, label: 'Hours asleep each night this week, average 6 h 58 m. Gym days Monday, Thursday and Sunday' }).replace(/avg 6\.97/, 'avg 6 h 58') : o.month ? CH.bars({ days: MONTH, w, h: 200, avg: 7180, sel: 29, label: 'Steps per day for 30 days, average 7,180' }) : CH.bars({ days: WEEK, w, h: 200, avg: 7521, sel: o.sel ?? 6, label: 'Steps per day this week, average 7,521. Gym days Monday, Thursday and Sunday' })}
   <p class="key"><span><i></i>Gym day</span><span><s></s>7-day average</span></p></div>`;
+const night = (o, d) => o.addsh ? '' : `<div class="night"><p class="t-sm"><b>Night</b><span class="muted"> · ${d ? '00:12 → 06:04, woke Thursday' : '23:18 → 06:52, woke today'}</span></p><div class="vals">${o.nosleep ? '' : `<span><b>${d ? '5 h 52' : '7 h 12'}</b>asleep</span>`}${o.noheart ? '' : `<span><b>${d ? '62' : '58'}</b>bpm resting</span><span><b>${d ? '35' : '42'}</b>ms HRV</span>`}</div></div>`;
 const day = (o) => o.sel === 3
-  ? `<div class="dayc"><p class="b">Thursday 10 December</p><div class="vals"><span><b>11,204</b>steps</span><span><b>62</b>active min</span><span><b>2,610</b>kcal</span><span><b>8.4</b>km</span></div><p class="lifts"><b>Gym day: Lower</b><span class="muted"> · Deadlift, Front squat, Walking lunge, Leg extension, Calf raise</span></p></div>`
-  : `<div class="dayc"><p class="b">Today so far</p><div class="vals"><span><b>8,412</b>steps</span><span><b>46</b>active min</span><span><b>2,384</b>kcal</span><span><b>6.1</b>km</span></div><p class="lifts"><b>Gym day: Push</b><span class="muted"> · Push-ups, Incline dumbbell press</span></p></div>`;
+  ? `<div class="dayc"><p class="b">Thursday 10 December</p><div class="vals"><span><b>11,204</b>steps</span><span><b>62</b>active min</span><span><b>2,610</b>kcal</span><span><b>8.4</b>km</span></div>${night(o, true)}<p class="lifts"><b>Gym day: Lower</b><span class="muted"> · Deadlift, Front squat, Walking lunge, Leg extension, Calf raise</span></p></div>`
+  : `<div class="dayc"><p class="b">Today so far</p><div class="vals"><span><b>8,412</b>steps</span><span><b>46</b>active min</span><span><b>2,384</b>kcal</span><span><b>6.1</b>km</span></div>${night(o, false)}<p class="lifts"><b>Gym day: Push</b><span class="muted"> · Push-ups, Incline dumbbell press</span></p></div>`;
 const connect = (o) => `<div class="card" style="padding:var(--space-5) var(--space-4)">
   <p class="t-lg">Connect Fitbit</p>
-  <p class="t-sm muted" style="margin-top:4px">See your steps next to your gym days. Trackr reads four numbers a day through Google, and nothing else.</p>
-  <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="no">${I('x')}Never sleep, heart rate, location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
+  <p class="t-sm muted" style="margin-top:4px">See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day through Google, and nothing else.</p>
+  <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="yes">${I('check')}Sleep, resting heart rate, HRV (you can untick these on Google's page)</li><li class="no">${I('x')}Never heart rate through the day, location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
   ${o.err || ''}
   <button class="btn btn-act btn-block" style="margin-top:var(--space-5)"${o.off ? ' disabled' : ''}>${o.retry ? 'Try again' : 'Connect Fitbit'}</button>
   <p class="t-xs muted" style="margin-top:var(--space-2);text-align:center">Google asks you to allow this on its own page.</p></div>`;
 const notListed = () => `<div class="card" style="padding:var(--space-5) var(--space-4)"><div class="form-error warn" style="background:var(--well)">${I('lock')}<div><p>Fitbit is invite-only for now</p><p>While Google reviews Trackr, only 100 listed accounts can connect. Yours isn't on the list yet.</p></div></div>
   <a class="btn btn-secondary btn-block" style="margin-top:var(--space-4)" href="mailto:access@trackr.example?subject=Trackr%20Fitbit%20access">${I('mail')}Request access</a>
   <p class="t-xs muted" style="margin-top:var(--space-2);text-align:center">Or write to access@trackr.example from the Google account you use.</p></div>`;
+const SK_SH = `<div class="tiles sh" style="margin-top:var(--space-5)" aria-hidden="true"><div class="sk-block tile wide" style="height:150px"></div><div class="sk-block" style="height:96px"></div><div class="sk-block" style="height:96px"></div></div>`;
 const syncing = () => `<div class="banner act" role="status">${I('refresh')}<div class="grow"><p>Fetching your last 30 days</p><p>This takes a few seconds the first time.</p></div></div>
-  <div class="tiles" style="margin-top:var(--space-3)" aria-hidden="true">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div><div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div>`;
+  <div class="tiles" style="margin-top:var(--space-3)" aria-hidden="true">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div>${SK_SH}<div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div>`;
 const noData = () => `<div class="empty"><p class="t-base">Connected, but no Fitbit data yet</p><p class="t-sm muted">Open the Fitbit app on your phone so your tracker syncs to Google, then come back here.</p><button class="btn btn-secondary btn-sm">${I('refresh')}Sync now</button></div>`;
 const meta = (o) => (o.expired ? 'Synced Fri 11 Dec' : o.syncerr ? 'Synced 14:02' : o.title ? '' : 'Fitbit · synced 18:20');
 const content = (o, w) => {
-  if (o.loading) return `<div aria-busy="true" aria-label="Loading activity"><div class="tiles">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div><div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div></div>`;
+  if (o.loading) return `<div aria-busy="true" aria-label="Loading activity"><div class="tiles">${Array.from({ length: 4 }, () => '<div class="sk-block" style="height:96px"></div>').join('')}</div>${SK_SH}<div class="sk-block" style="height:250px;margin-top:var(--space-3)"></div></div>`;
   if (o.connect) return connect(o);
   if (o.notlisted) return notListed();
   if (o.first) return syncing();
@@ -93,12 +151,12 @@ const content = (o, w) => {
   const top = o.expired
     ? `<div class="banner warn" role="status" style="margin-bottom:var(--space-3)">${I('alert')}<div class="grow"><p>Fitbit needs reconnecting</p><p>Google ends access every 7 days while Trackr is in testing. Data up to Fri 11 Dec is kept.</p></div></div><button class="btn btn-act btn-block" style="margin-bottom:var(--space-3)">Reconnect Fitbit</button>`
     : o.syncerr ? `<div class="banner bad" role="status" style="margin-bottom:var(--space-3)">${I('info')}<div class="grow"><p>Couldn't sync with Fitbit</p><p>Showing data from 14:02.</p></div><button class="btn btn-ghost">${I('refresh')}Retry</button></div>` : '';
-  return `${top}${tiles(o)}<div style="margin-top:var(--space-3)">${chart(o, w)}</div>${day(o)}`;
+  return `${top}${tiles(o)}${sleepHeart(o)}<div style="margin-top:var(--space-3)">${chart(o, w)}</div>${day(o)}`;
 };
 const title = (o) => `<div class="ptitle"><h1>Activity</h1><span class="meta">${meta(o)}</span></div>`;
 const phone = (o) => A.phoneTab({ active: 'Activity', dot: o.expired, off: o.off, body: `${title(o)}<div style="margin-top:16px">${content(o, 334)}</div>${o.connect || o.notlisted || o.loading || o.first ? '' : `<a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="4f-google-fitbit.html">${I('settings')}Manage Fitbit</a>`}` });
 const desk = (o) => A.desk({ active: 'Activity', dot: o.expired, off: o.off,
-  panel: `<h1 class="pt">Activity</h1><p class="date" style="margin-top:6px">${meta(o) || 'Fitbit not connected'}</p><p class="t-sm muted" style="margin-top:var(--space-5)">Steps, active minutes, calories and distance from Fitbit, through Google. Gym days are marked.</p><a class="btn btn-secondary" style="margin-top:var(--space-4);align-self:flex-start" href="4f-google-fitbit.html?view=desktop">${I('settings')}Manage Fitbit</a>`,
+  panel: `<h1 class="pt">Activity</h1><p class="date" style="margin-top:6px">${meta(o) || 'Fitbit not connected'}</p><p class="t-sm muted" style="margin-top:var(--space-5)">Steps, active minutes, calories, distance, sleep and heart from Fitbit, through Google. Gym days are marked.</p><a class="btn btn-secondary" style="margin-top:var(--space-4);align-self:flex-start" href="4f-google-fitbit.html?view=desktop">${I('settings')}Manage Fitbit</a>`,
   main: `<div class="col" style="max-width:${o.connect || o.notlisted || o.nodata ? '560px' : '960px'}">${content(o, 900)}</div>` });
 const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
 const ERR_DENIED = `<div class="form-error" role="alert" style="margin-top:var(--space-4)">${I('info')}<div><p>Not connected</p><p>Access wasn't allowed on Google's page. Nothing was read.</p></div></div>`;
@@ -107,6 +165,11 @@ K.mount({
   states: [
     both('filled', 'Filled (7 days)', {}),
     both('day', 'Day selected', { sel: 3 }),
+    both('sleepchart', 'Sleep chart', { metric: 'Sleep', sel: 3 }),
+    both('addsh', 'Add sleep and heart (pre-M6)', { addsh: true }),
+    both('noheart', 'Heart not allowed', { noheart: true }),
+    both('nosleep', 'Sleep not allowed', { nosleep: true }),
+    both('nonight', 'No night recorded', { nonight: true }),
     both('month', '30 days', { month: true }),
     both('connect', 'Not connected', { connect: true, title: true }),
     both('denied', 'Consent denied', { connect: true, title: true, err: ERR_DENIED, retry: true }),

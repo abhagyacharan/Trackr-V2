@@ -8,7 +8,9 @@ Motion (DESIGN.md):
 Notes:
 - Status said in words and an icon, never colour alone: Connected (green check), Needs reconnecting (amber warning),
   Not connected, Invite-only, Sync failed.
-- Shows the Google account email, exactly what is read (four activity numbers), last sync and when access ends in testing mode.
+- Shows the Google account email, exactly what is read (four activity numbers; M6: sleep, resting heart rate and HRV when
+  allowed), last sync and when access ends in testing mode. A connection without the sleep and heart scopes says so and
+  offers "Add sleep and heart rate" (Google's page again, same account, nothing lost).
 - Connect / Reconnect are activity actions: the blue button. Disconnect is a red outline (it deletes data).
 -->
 <html lang="en-GB">
@@ -32,16 +34,19 @@ Notes:
 const { I, D } = A;
 const status = (ico, cls, t, s) => `<div class="card"><div class="stat"><span class="${cls}">${I(ico)}</span><div><p class="t-lg">${t}</p><p class="t-sm muted">${s}</p></div></div></div>`;
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-const READS = 'Steps, active minutes, calories, distance';
+const READS = 'Steps, active minutes, calories, distance, sleep, resting heart rate, HRV';
+const READS_OLD = 'Steps, active minutes, calories, distance';
 const B = {
   connected: (o) => `${status('ok', 'c-good', 'Connected', 'Fitbit data comes in through your Google account.')}${kv([['Google account', D.email], ['Reads', READS], ['Last synced', o.busy ? 'Syncing…' : 'Today 18:20'], ['Access ends', 'Sat 19 Dec · reconnect weekly while Trackr is in testing']])}`,
+  partial: () => `${status('ok', 'c-good', 'Connected', 'Fitbit data comes in through your Google account.')}${kv([['Google account', D.email], ['Reads', READS_OLD], ['Not allowed', 'Sleep, resting heart rate, HRV'], ['Last synced', 'Today 18:20'], ['Access ends', 'Sat 19 Dec · reconnect weekly while Trackr is in testing']])}`,
   expired: () => `${status('alert', 'c-warn', 'Needs reconnecting', 'Google ended access on Fri 11 Dec. Your synced days are kept.')}${kv([['Google account', D.email], ['Reads', READS], ['Last synced', 'Fri 11 Dec 22:05']])}`,
-  none: () => `${status('activity', 'c-act', 'Not connected', 'Connect to see steps and activity next to your gym days.')}${kv([['Reads', READS], ['Never reads', 'Sleep, heart rate, location, weight, anything else']])}`,
+  none: () => `${status('activity', 'c-act', 'Not connected', 'Connect to see steps and activity next to your gym days.')}${kv([['Reads', READS], ['Never reads', 'Heart rate through the day, location, weight, anything else']])}`,
   notlisted: () => `${status('lock', 'muted', 'Invite-only for now', 'While Google reviews Trackr, only 100 listed accounts can connect.')}${kv([['Ask for access', '<a href="mailto:access@trackr.example">access@trackr.example</a>']])}`,
   syncerr: () => `${status('info', 'c-bad', 'Last sync failed', "Fitbit didn't answer at 18:20. We'll try again tonight, or try now.")}${kv([['Google account', D.email], ['Reads', READS], ['Last good sync', 'Today 14:02']])}`,
 };
 const FOOT = {
   connected: (o) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)"><button class="btn btn-danger">Disconnect</button><button class="btn btn-secondary${o.busy ? ' is-busy' : ''}">${o.busy ? `Syncing ${A.dots()}` : `${I('refresh')}Sync now`}</button></div>`,
+  partial: () => `<button class="btn btn-act btn-pill btn-block">Add sleep and heart rate</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)"><button class="btn btn-danger">Disconnect</button><button class="btn btn-secondary">${I('refresh')}Sync now</button></div>`,
   expired: () => `<button class="btn btn-act btn-pill btn-block">Reconnect Fitbit</button><button class="btn btn-ghost btn-block" style="color:var(--bad)">Disconnect and delete data</button>`,
   none: () => `<button class="btn btn-act btn-pill btn-block">Connect Fitbit</button>`,
   notlisted: () => `<a class="btn btn-secondary btn-pill btn-block" href="mailto:access@trackr.example">${I('mail')}Request access</a>`,
@@ -51,7 +56,7 @@ const page = (k, o = {}) => A.settingsPage({ title: 'Fitbit', lede: 'Google and 
 const st = (key, label, k, o) => ({ key, label, phone: () => page(k, o).phone(), desktop: () => page(k, o).desktop() });
 K.mount({
   id: '4f', name: 'Google and Fitbit', kind: 'page',
-  states: [st('connected', 'Connected', 'connected'), st('syncing', 'Syncing now', 'connected', { busy: true }), st('expired', 'Expired (reconnect)', 'expired'), st('none', 'Not connected', 'none'), st('notlisted', 'Not on test list', 'notlisted'), st('syncerr', 'Sync error', 'syncerr')],
+  states: [st('connected', 'Connected', 'connected'), st('syncing', 'Syncing now', 'connected', { busy: true }), st('partial', 'Sleep and heart not allowed', 'partial'), st('expired', 'Expired (reconnect)', 'expired'), st('none', 'Not connected', 'none'), st('notlisted', 'Not on test list', 'notlisted'), st('syncerr', 'Sync error', 'syncerr')],
 });
 </script>
 </body>

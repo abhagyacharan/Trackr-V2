@@ -1,6 +1,6 @@
 # Spec: M6 sleep and heart (Fitbit through the Google Health API)
 
-> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18; next: the screens (3a, 4f, 4g, 4h, 4i, privacy), then the build plan.
+> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18. Screens drawn 2026-12-18 (3a, 4f, 4g, 4h, 4i), waiting for the maker's approval; then the build plan.
 
 ## Goal
 

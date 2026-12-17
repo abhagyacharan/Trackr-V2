@@ -29,7 +29,7 @@ Notes:
 const { I, D } = A;
 const body = (o) => `<h1 style="font-family:var(--font-display);font-weight:900;font-size:40px;line-height:1;text-transform:uppercase">Delete your account?</h1>
   <p class="t-base" style="margin-top:var(--space-3)">This deletes your account and everything in it, now. It can't be undone.</p>
-  <div class="gone">${[['1,284', 'sets'], ['96', 'days logged'], ['64', 'Fitbit days'], ['6', 'habits and their ticks']].map(([n, l]) => `<div><span>${l}</span><span class="num">${n}</span></div>`).join('')}</div>
+  <div class="gone">${[['1,284', 'sets'], ['96', 'days logged'], ['64', 'Fitbit days (activity, sleep, heart)'], ['6', 'habits and their ticks']].map(([n, l]) => `<div><span>${l}</span><span class="num">${n}</span></div>`).join('')}</div>
   <p class="t-sm muted" style="margin-top:var(--space-3)">Encrypted backups age out within 30 days. We'll email ${D.email} when it's done.</p>
   <a class="btn btn-secondary btn-block" style="margin-top:var(--space-4)" href="4h-export.html">${I('download')}Export first</a>
   <div style="margin-top:var(--space-5)">${AU.field({ id: 'em', label: 'Type your email to confirm', type: 'email', auto: 'off', placeholder: D.email, value: o.val || '', err: o.mismatch ? "That isn't this account's email." : '' })}</div>
