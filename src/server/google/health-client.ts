@@ -15,10 +15,13 @@ export type GoogleErrorCode =
   /** Another 4xx we did not expect. */
   | 'google_4xx'
   /**
-   * HTTP 403 on a sleep or heart read: the token lacks that scope (the person unticked it or
-   * withdrew it at Google). Only the M6 reads map 403 to this; activity calls keep google_4xx.
+   * HTTP 403 on a sleep or heart read that says the token lacks the scope (reason
+   * ACCESS_TOKEN_SCOPE_INSUFFICIENT, or WWW-Authenticate error="insufficient_scope"): the person
+   * withdrew it. Only the M6 reads use this; activity calls keep google_4xx.
    */
   | 'permission_denied'
+  /** Any other HTTP 403 on a sleep or heart read (e.g. SERVICE_DISABLED): the scope stays. */
+  | 'forbidden'
   /** HTTP 401 from the Health API (the access token was refused). */
   | 'unauthorized'
   /** 400 FAILED_PRECONDITION, reason ACCOUNT_NOT_LINKED: no Fitbit / Google Health data. */
@@ -152,7 +155,9 @@ async function readAllPages(
     const res = await googleFetch(url.toString(), {
       headers: { authorization: `Bearer ${accessToken}` },
     });
-    if (res.status === 403) throw new GoogleError('permission_denied');
+    if (res.status === 403) {
+      throw new GoogleError((await scopeInsufficient(res)) ? 'permission_denied' : 'forbidden');
+    }
     if (!res.ok) throw await healthError(res);
     const parsed = Page.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new GoogleError('parse');
@@ -161,6 +166,22 @@ async function readAllPages(
     if (!pageToken) return { dataPoints };
   }
   throw new GoogleError('parse');
+}
+
+const ErrorReasons = z.object({
+  error: z.object({
+    details: z.array(z.looseObject({ reason: z.string().optional() })).optional(),
+  }),
+});
+
+/** Whether a 403 says the token lacks the scope (not any other refusal). */
+async function scopeInsufficient(res: Response): Promise<boolean> {
+  if (/error="?insufficient_scope"?/i.test(res.headers.get('www-authenticate') ?? '')) return true;
+  const body = ErrorReasons.safeParse(await res.json().catch(() => null));
+  return (
+    body.success &&
+    (body.data.error.details ?? []).some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+  );
 }
 
 /** `{field} >= "start" AND {field} < "endExclusive"` (AIP-160, as Google's examples). */

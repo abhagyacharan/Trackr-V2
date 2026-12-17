@@ -19,7 +19,7 @@ const { activityDay, googleConnection, healthDay } = await import('@/server/db/s
 const { addDays, todayIn } = await import('@/modules/today/dates');
 const { HEART_SCOPE, SLEEP_SCOPE } = await import('@/modules/activity/scopes');
 const { HEALTH_SCOPE } = await import('./oauth');
-const { syncUser } = await import('./sync');
+const { nextNightly, syncUser } = await import('./sync');
 const { getActivity } = await import('@/server/data/activity');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../tests/setup/lift-kit');
@@ -277,21 +277,143 @@ describe('syncUser: sleep and heart', () => {
     },
   );
 
-  it('a health response that does not parse keeps activity and the other group; error parse', async () => {
+  it('a health response that does not parse: activity and heart stored, sync not failed', async () => {
     const u = await connected();
     fake.control.brokenHealth = 'sleep';
-    const result = await syncUser(u.userId);
-    expect(result).toMatchObject({ status: 'active', lastSyncedAt: null, error: 'parse' });
+    const now = new Date();
+    expect(await syncUser(u.userId, { now })).toEqual({
+      status: 'active',
+      lastSyncedAt: now.toISOString(),
+      error: null,
+    });
     expect(await activityCount(u.userId)).toBe(fakeRowCount());
     expect(await healthOf(u.userId)).toEqual(expectedRows({ sleep: false, heart: true }));
     const row = await connectionOf(u.userId);
     expect(row.scopes).toBe(ALL); // not a withdrawal
-    expect(row.nextSyncAt.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
+    expect(row.nextSyncAt).toEqual(nextNightly('UTC', now));
+    expect(logs.lines).toContain('[fitbit] sync: sleep read failed (parse)');
+  });
 
-    // The next good run fills sleep and clears the error.
+  it('a sleep read that fails later keeps the stored nights; the next run fetches them again', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    const before = await healthOf(u.userId);
+    fake.control.brokenHealth = 'sleep';
+    expect(await syncUser(u.userId)).toMatchObject({ status: 'active', error: null });
+    expect(await healthOf(u.userId)).toEqual(before);
     fake.control.brokenHealth = null;
+    const from = fake.calls.length;
+    await syncUser(u.userId);
+    const today = todayIn('UTC');
+    expect(
+      healthCalls(from)
+        .filter((c) => c.dataType === 'sleep')
+        .map((c) => c.start),
+    ).toEqual([addDays(today, -1)]);
+    expect(await healthOf(u.userId)).toEqual(before);
+  });
+
+  it('a 403 that is not a missing scope (SERVICE_DISABLED on HRV) keeps the scope and every value', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    const before = await healthOf(u.userId);
+    fake.control.healthForbidden = {
+      type: 'daily-heart-rate-variability',
+      reason: 'SERVICE_DISABLED',
+    };
+    const now = new Date(Date.now() + 60_000);
+    expect(await syncUser(u.userId, { now })).toEqual({
+      status: 'active',
+      lastSyncedAt: now.toISOString(),
+      error: null,
+    });
+    expect(healthCalls().some((c) => c.status === 403)).toBe(true);
+    expect((await connectionOf(u.userId)).scopes).toBe(ALL);
+    expect(await healthOf(u.userId)).toEqual(before);
+    expect((await getActivity(u.userId)).grants).toEqual({ sleep: true, heart: true });
+    expect(logs.lines).toContain('[fitbit] sync: heart read failed (forbidden)');
+  });
+
+  it('a refresh whose scope no longer lists sleep drops sleep before reading it', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    await db
+      .update(googleConnection)
+      .set({ accessExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(googleConnection.userId, u.userId));
+    fake.control.withdrawn = ['sleep'];
+    const from = fake.calls.length;
+    expect(await syncUser(u.userId)).toMatchObject({ status: 'active', error: null });
+    expect(fake.calls.slice(from).some((c) => c.grantType === 'refresh_token')).toBe(true);
+    expect(healthCalls(from).filter((c) => c.dataType === 'sleep')).toEqual([]);
+    expect((await connectionOf(u.userId)).scopes).toBe(`${HEALTH_SCOPE} ${HEART_SCOPE}`);
+    expect(await healthOf(u.userId)).toEqual(expectedRows({ sleep: false, heart: true }));
+  });
+
+  it('a night (and heart values) Google no longer returns in the window are cleared', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    const today = todayIn('UTC');
+    // A date in the next run's window (yesterday, today) with a night and both heart values,
+    // and one outside it.
+    const inWindow = [addDays(today, -1), today];
+    const rows = await healthOf(u.userId);
+    const gone = rows.find((r) => inWindow.includes(r.date))!;
+    expect(gone).toBeDefined();
+    const outside = rows.find((r) => r.date < addDays(today, -1))!;
+    fake.control.missingHealthDates = [gone.date, outside.date];
+    await syncUser(u.userId);
+    const after = await healthOf(u.userId);
+    expect(after.find((r) => r.date === gone.date)).toBeUndefined();
+    expect(after.find((r) => r.date === outside.date)).toEqual(outside);
+    expect(after.filter((r) => r.date !== gone.date)).toEqual(
+      rows.filter((r) => r.date !== gone.date),
+    );
+  });
+
+  it('heart only: a date gone from the heart reads is removed, and days with one heart value keep it', async () => {
+    const u = await connected(['sleep']);
+    await syncUser(u.userId);
+    const today = todayIn('UTC');
+    // Sleep is not granted: a date with no value of a granted group goes; heart-only rows stay.
+    const rows = await healthOf(u.userId);
+    expect(rows.every((r) => r.sleepMin == null)).toBe(true);
+    fake.control.missingHealthDates = [today];
+    await syncUser(u.userId);
+    expect(await healthOf(u.userId)).toEqual(rows.filter((r) => r.date !== today));
+    // The fixture has days with only one heart value; they kept it through both syncs.
+    expect(rows.some((r) => (r.restingHr == null) !== (r.hrvMs == null))).toBe(true);
+  });
+
+  it('the same account gains sleep: last sync reset, the next sync fetches 30 days of sleep', async () => {
+    const u = await connected(['sleep']);
+    await syncUser(u.userId);
+    expect((await connectionOf(u.userId)).lastSyncedAt).not.toBeNull();
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    expect((await connectionOf(u.userId)).lastSyncedAt).toBeNull();
+    const from = fake.calls.length;
+    await syncUser(u.userId);
+    const today = todayIn('UTC');
+    expect(
+      healthCalls(from)
+        .filter((c) => c.dataType === 'sleep')
+        .map((c) => `${c.start}..${c.end}`),
+    ).toEqual([
+      `${addDays(today, -29)}..${addDays(today, -15)}`,
+      `${addDays(today, -15)}..${addDays(today, -1)}`,
+      `${addDays(today, -1)}..${addDays(today, 1)}`,
+    ]);
+    expect(await healthOf(u.userId)).toEqual(expectedRows({ sleep: true, heart: true }));
+  });
+
+  it('points of an unknown shape are skipped and counted in the log, values never', async () => {
+    const u = await connected();
+    fake.control.junkHealthPoints = true;
     expect(await syncUser(u.userId)).toMatchObject({ status: 'active', error: null });
     expect(await healthOf(u.userId)).toEqual(expectedRows({ sleep: true, heart: true }));
+    // One per response: 3 sleep windows; 3 windows × 2 heart types.
+    expect(logs.lines).toContain('[fitbit] sleep: 3 points skipped');
+    expect(logs.lines).toContain('[fitbit] heart: 6 points skipped');
   });
 
   it('a 429 on the health reads keeps the M3 behaviour: nothing new stored, backoff', async () => {
@@ -330,12 +452,13 @@ describe('syncUser: sleep and heart', () => {
 
   it('never logs a token, a code, an email, or a sleep or heart value', () => {
     expect(logs.lines.some((l) => l.startsWith('[env]'))).toBe(true);
-    expect(logs.lines.some((l) => l === '[fitbit] sleep not read: parse')).toBe(true);
+    expect(logs.lines).toContain('[fitbit] sync: sleep read failed (parse)');
     expect(logs.lines.filter((l) => SECRET_PATTERNS.some((p) => p.test(l)))).toEqual([]);
     // App lines carry names and codes only: no number but an HTTP status, no instant, no field.
     const app = logs.lines.filter((l) => /^\[(fitbit|google|activity)\]/.test(l));
     for (const l of app) {
-      expect(l.replace(/\b[45]\d\d\b/g, ''), l).not.toMatch(/\d/);
+      const counts = l.replace(/^\[fitbit\] (sleep|heart): \d+ points skipped$/, '');
+      expect(counts.replace(/\b[45]\d\d\b/g, ''), l).not.toMatch(/\d/);
       expect(l).not.toMatch(/dataPoints|beatsPerMinute|sleep\.|minutesAsleep|restingHr|hrvMs/);
     }
   });
