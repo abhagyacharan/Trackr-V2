@@ -10,6 +10,9 @@ Notes:
 - Weights are stored in kg; switching to lb changes display only (said under the control).
 - Offline: read-only. Controls disabled, rows that need the server say "Needs a connection". Rarely used at the gym.
 - Haptics (added 2026-12-17, M5): last in Training, a switch, on by default, per device (works offline, so never disabled).
+- Theme (added 2026-12-18): its own Appearance group under Training, a Light | Dark segmented switch (no "System"
+  choice, the maker). Per device like Haptics, so it works offline and is never disabled. Until someone picks, the
+  phone's own setting decides; after that the choice sticks. Switching changes the whole app at once (no fade).
   Hidden on a device that can't vibrate. Turning it on plays one tap.
 - Delete account is the only red here (an error-class action, with words). Sign out is a plain row.
 - Desktop: the account card sits in the left panel; the list in a 680 px column.
@@ -45,7 +48,10 @@ const list = (o) => {
   const units = `<div class="row"><span class="lead">${I('dumbbell')}</span><span class="grow"><span class="nm" style="display:block">Units</span><span class="sub" style="display:block">${o.saving ? 'Saving…' : 'Weights are kept in kg; this changes display only'}</span></span><div class="seg" role="radiogroup" aria-label="Units"><button role="radio" aria-checked="${!o.saving}"${dis ? ' disabled' : ''}>kg</button><button role="radio" aria-checked="${!!o.saving}"${dis ? ' disabled' : ''}>lb</button></div></div>`;
   const days = `<div class="row"><span class="lead">${I('today')}</span><span class="grow"><span class="nm" style="display:block">Gym days per week</span><span class="sub" style="display:block">Your weekly streak target</span></span><span class="stepper"><button class="icon-btn well" aria-label="Fewer days"${dis ? ' disabled' : ''}>${I('minus')}</button><span class="num" aria-live="polite">4</span><button class="icon-btn well" aria-label="More days"${dis ? ' disabled' : ''}>${I('plus')}</button></span></div>`;
   const haptics = `<div class="row"><span class="lead">${I('phone')}</span><span class="grow"><span class="nm" style="display:block">Haptics</span><span class="sub" style="display:block">Taps and buzzes on important actions</span></span><span class="switch on" role="switch" aria-checked="true" aria-label="Haptics" tabindex="0" style="padding:0;background:none;min-height:0"><span class="knob"></span></span></div>`;
+  const dark = (document.documentElement.dataset.theme || 'dark') === 'dark';
+  const theme = `<div class="row"><span class="lead">${I('sunmoon')}</span><span class="grow"><span class="nm" style="display:block">Theme</span><span class="sub" style="display:block">This phone only</span></span><div class="seg" role="radiogroup" aria-label="Theme"><button role="radio" aria-checked="${!dark}">Light</button><button role="radio" aria-checked="${dark}">Dark</button></div></div>`;
   return `<p class="group-h">Training</p><div class="list">${units}${days}${row('globe', 'Time zone', 'Europe/London', { dis, sub: need })}${haptics}</div>
+    <p class="group-h">Appearance</p><div class="list">${theme}</div>
     <p class="group-h">Your plan</p><div class="list">${row('swap', 'Split', '6 days', { href: '4b-split.html' })}${row('ok', 'Habits', '6 active', { href: '4d-habits.html' })}${row('dumbbell', 'Exercises', '24', { href: '4e-exercises.html' })}</div>
     <p class="group-h">Connections</p><div class="list">${row('activity', 'Google and Fitbit', o.expired ? '<span class="c-warn">Reconnect</span>' : '<span class="c-good">Connected</span>', { href: '4f-google-fitbit.html', sub: o.expired ? 'Access ended Fri 11 Dec' : 'Synced 18:20' })}</div>
     <p class="group-h">Your data and account</p><div class="list">${row('phone', 'Install app', '', { href: '1f-install-hint.html' })}${row('download', 'Export your data', '', { href: '4h-export.html', dis, sub: need })}${row('key', 'Change password', '', { dis, sub: o.off ? need : 'We email you a link' })}${row('shield', 'Privacy policy')}${row('file', 'Terms')}</div>

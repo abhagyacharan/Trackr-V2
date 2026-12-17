@@ -9,6 +9,7 @@ import { Dumbbell } from '@/modules/today/components/icons';
 import { ConnectionRow } from '@/modules/settings/google/connection-row';
 import { AccountCard } from '@/modules/settings/components/account-card';
 import { DataAndAccount } from '@/modules/settings/components/data-and-account';
+import { AppearanceSection } from '@/modules/settings/components/appearance-section';
 import { TrainingSection } from '@/modules/settings/components/training-section';
 import { requireUser } from '@/server/auth/session';
 import { getGoogleConnection } from '@/server/data/activity';
@@ -46,6 +47,7 @@ export default async function SettingsPage() {
         <div className="lg:max-w-[680px]">
           <div className="mt-4 lg:hidden">{card}</div>
           <TrainingSection profile={profile} />
+          <AppearanceSection />
           <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Your plan</p>
           <ItemGroup>
             <div role="listitem">

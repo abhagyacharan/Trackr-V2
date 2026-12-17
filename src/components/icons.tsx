@@ -22,6 +22,7 @@ import {
   Plus as LucidePlus,
   RefreshCw as LucideRefreshCw,
   SlidersHorizontal as LucideSlidersHorizontal,
+  SunMoon as LucideSunMoon,
   Smartphone as LucideSmartphone,
   TrendingUp as LucideTrendingUp,
   TriangleAlert as LucideTriangleAlert,
@@ -69,3 +70,4 @@ export const Minus = token(LucideMinus); // 4a days stepper
 export const ShieldCheck = token(LucideShieldCheck); // 4a Privacy policy
 export const Trash2 = token(LucideTrash2); // 4a, 4i Delete
 export const Vibrate = token(LucideVibrate); // 4a Haptics
+export const SunMoon = token(LucideSunMoon); // 4a Theme

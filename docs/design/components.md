@@ -50,6 +50,7 @@
 | Haptics (helper + 4a row) | 1b, 1c, 1a, 4a, 4g, 4i | ours: `src/lib/haptics.ts` (`haptic(kind)`, `useHapticsEnabled`); the 4a row is a `SettingsRow` + shadcn `switch` | per device, hidden when unsupported; vibrate on Android, hidden-switch tap on iPhone |
 | FadeIn + SkeletonMark | every screen with a skeleton | ours: `src/components/ui/fade-in.tsx` | data fades in over its skeleton (base duration, ease-out, opacity only); only right after a skeleton, never on an instant render or with reduced motion; a desktop panel inside fades on its own |
 | Subgroup chips | 1d, 4c add sheet | ours: `src/modules/exercises/components/subgroup-chips.tsx`, kit `Toggle` restyled | outlined chips, filled when pressed; 1e's subgroup is a shadcn toggle group |
+| Theme switch (4a Appearance) | 4a | shadcn `toggle-group` (segment), as the units control | Light / Dark, per device (`src/lib/theme.ts`) |
 | Muscle chips (filter) | 1d, 1e | shadcn `toggle-group` (multiple), styled as chips | text only, no icon (2026-12-17) |
 | Keyboard hint | 1b, 1d (desktop) | shadcn `kbd` | |
 

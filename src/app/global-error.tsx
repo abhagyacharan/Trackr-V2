@@ -5,6 +5,7 @@ import './globals.css';
 import { bigShoulders, sofiaSans, themeScript } from './fonts';
 import { SignedOutFrame } from '@/modules/status/frame';
 import { ServerErrorBody } from '@/modules/status/server-error';
+import { applyTheme, THEME_KEY } from '@/lib/theme';
 
 /**
  * 9a, server error, when the root layout itself fails. It replaces the root layout, so it brings
@@ -21,8 +22,15 @@ export default function GlobalError({
 }) {
   React.useEffect(() => {
     const m = window.matchMedia('(prefers-color-scheme: light)');
-    const set = () =>
-      document.documentElement.setAttribute('data-theme', m.matches ? 'light' : 'dark');
+    const set = () => {
+      let chosen: string | null = null;
+      try {
+        chosen = window.localStorage.getItem(THEME_KEY);
+      } catch {
+        // storage blocked: the system setting decides
+      }
+      applyTheme(chosen === 'light' || chosen === 'dark' ? chosen : m.matches ? 'light' : 'dark');
+    };
     set();
     m.addEventListener('change', set);
     return () => m.removeEventListener('change', set);
