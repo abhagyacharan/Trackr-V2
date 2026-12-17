@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M4 account and data: built and reviewed 2026-12-17 on `feat/m4-account-data` (spec `docs/specs/m4-account-data.md`); left: push, CI, `CONTACT_EMAIL` on the VM, the legal pages on Google's branding page, the maker's read of /privacy and /terms. M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
+- **Milestone:** Launch next (`/ship`). M4 account and data merged 2026-12-17 (PR #27); left: the maker reads /privacy and /terms, `CONTACT_EMAIL` on the VM, both pages on Google's branding page, the phone checks (#28, #29). M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
