@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FadeIn } from '@/components/ui/fade-in';
 import { SplitSettings } from '@/modules/split/components/split-settings';
 import { todayIn } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
@@ -22,5 +23,9 @@ export default async function SplitPage() {
     trainedToday: false,
     last: await lastTrainingBefore(db, user.id, date),
   });
-  return <SplitSettings initial={split} nextUpId={next && !next.isRest ? next.dayId : null} />;
+  return (
+    <FadeIn>
+      <SplitSettings initial={split} nextUpId={next && !next.isRest ? next.dayId : null} />
+    </FadeIn>
+  );
 }

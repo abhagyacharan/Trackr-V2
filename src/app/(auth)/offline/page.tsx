@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import { CloudOff } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { AuthFoot, AuthHeading, AuthTop, BigIcon, Lede } from '@/modules/auth/components/chrome';
@@ -16,7 +17,7 @@ export const dynamic = 'force-static';
  */
 export default function OfflinePage() {
   return (
-    <>
+    <FadeIn className={FADE_COLUMN}>
       <AuthTop />
       <BigIcon>
         <CloudOff aria-hidden="true" />
@@ -32,6 +33,6 @@ export default function OfflinePage() {
         </Button>
         <RetryButton />
       </AuthFoot>
-    </>
+    </FadeIn>
   );
 }

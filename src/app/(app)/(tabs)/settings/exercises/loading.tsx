@@ -1,3 +1,4 @@
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SubPage } from '@/modules/split/components/sub-page';
 
@@ -6,6 +7,7 @@ export default function Loading() {
   return (
     <SubPage title="Exercises">
       <div aria-busy="true" aria-label="Loading your exercises">
+        <SkeletonMark />
         <Skeleton className="mb-3 h-tap-big rounded-md" />
         <div className="grid gap-[2px] overflow-hidden rounded-md bg-background">
           {[0, 1, 2, 3, 4, 5, 6].map((i) => (

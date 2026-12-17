@@ -1,4 +1,5 @@
 import { ShellPanel } from '@/components/shell/shell-panel';
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const TITLE = 'font-display text-2xl leading-[.86] font-black tracking-[.005em] text-ink uppercase';
@@ -28,6 +29,7 @@ function Rows({ n }: { n: number }) {
 export function ProgressSkeleton() {
   return (
     <>
+      <SkeletonMark />
       <ShellPanel>
         <h1 className={`${TITLE} leading-[.9]`}>Progress</h1>
         <Skeleton aria-hidden="true" className="mt-[22px] h-[150px] rounded-md bg-surface" />

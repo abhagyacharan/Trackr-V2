@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FadeIn } from '@/components/ui/fade-in';
 import { ExerciseListPage } from '@/modules/exercises/components/exercise-list-page';
 import { todayIn } from '@/modules/today/dates';
 import { requireUser } from '@/server/auth/session';
@@ -11,5 +12,9 @@ export const metadata: Metadata = { title: 'Exercises · Trackr' };
 export default async function ExercisesPage() {
   const user = await requireUser('/settings/exercises');
   const [exercises, profile] = await Promise.all([getExerciseList(user.id), getProfile(user.id)]);
-  return <ExerciseListPage exercises={exercises} today={todayIn(profile.timeZone)} />;
+  return (
+    <FadeIn>
+      <ExerciseListPage exercises={exercises} today={todayIn(profile.timeZone)} />
+    </FadeIn>
+  );
 }
