@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import { isTimeZone } from '@/lib/time-zone';
 import { AboutForm } from '@/modules/onboarding/components/about-form';
 import { EditSplit } from '@/modules/onboarding/components/edit-split';
@@ -30,9 +31,12 @@ export default async function OnboardingStepPage({
   if (STEPS.indexOf(step) > STEPS.indexOf(state.step)) redirect(`/onboarding/${state.step}`);
 
   const { profile } = state;
+  const wrap = (content: React.ReactNode) => (
+    <FadeIn className={`${FADE_COLUMN} lg:flex-none`}>{content}</FadeIn>
+  );
   switch (step) {
     case 'about':
-      return <AboutForm experience={profile.experience} goal={profile.goal} />;
+      return wrap(<AboutForm experience={profile.experience} goal={profile.goal} />);
     case 'week': {
       // Not saved yet: the zone the browser told us at sign-up (the profile may still say UTC).
       let timeZone = profile.timeZone;
@@ -41,21 +45,21 @@ export default async function OnboardingStepPage({
         const fromCookie = raw ? decodeURIComponent(raw) : null;
         if (fromCookie && isTimeZone(fromCookie)) timeZone = fromCookie;
       }
-      return (
-        <WeekForm daysPerWeek={profile.daysPerWeek} units={profile.units} timeZone={timeZone} />
+      return wrap(
+        <WeekForm daysPerWeek={profile.daysPerWeek} units={profile.units} timeZone={timeZone} />,
       );
     }
     case 'split': {
       const split = await getSplitEditor(user.id);
-      return (
+      return wrap(
         <SplitPick
           suggested={state.suggestedTemplate}
           daysPerWeek={profile.daysPerWeek ?? 3}
           hasEdits={splitHasEdits(split)}
-        />
+        />,
       );
     }
     case 'edit':
-      return <EditSplit initial={await getSplitEditor(user.id)} />;
+      return wrap(<EditSplit initial={await getSplitEditor(user.id)} />);
   }
 }

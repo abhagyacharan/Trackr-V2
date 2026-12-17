@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import { safeNext } from '@/lib/safe-next';
 import { isGoogleEnabled } from '@/server/auth/auth';
 import { AuthHeading, AuthTop, Lede } from '@/modules/auth/components/chrome';
@@ -11,11 +12,11 @@ export const metadata: Metadata = { title: 'Create your account · Trackr' };
 export default async function SignUpPage({ searchParams }: { searchParams: SearchParams }) {
   const next = one((await searchParams).next);
   return (
-    <>
+    <FadeIn className={FADE_COLUMN}>
       <AuthTop back="/" />
       <AuthHeading>Create your account</AuthHeading>
       <Lede>Your log, PRs and streak, on any phone you sign in on.</Lede>
       <SignUpForm google={isGoogleEnabled()} next={next ? safeNext(next) : undefined} />
-    </>
+    </FadeIn>
   );
 }

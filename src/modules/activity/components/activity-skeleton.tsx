@@ -1,4 +1,5 @@
 import { ShellPanel } from '@/components/shell/shell-panel';
+import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 
@@ -22,6 +23,7 @@ export function ActivityBlocks({ className }: { className?: string }) {
 export function ActivitySkeleton() {
   return (
     <>
+      <SkeletonMark />
       <ShellPanel>
         <h1 className={cn(TITLE, 'leading-[.9]')}>Activity</h1>
         <Skeleton aria-hidden="true" className="mt-[6px] h-[17px] w-[140px]" />

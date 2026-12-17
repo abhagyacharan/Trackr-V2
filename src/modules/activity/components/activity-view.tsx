@@ -10,6 +10,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { ErrorCard } from '@/components/ui/error-card';
+import { FadeIn } from '@/components/ui/fade-in';
 import { cn } from '@/lib/cn';
 import { useActivity } from '@/modules/offline/use-activity';
 import { OfflineBar, useNoDataFailed } from '@/modules/progress/components/parts';
@@ -238,7 +239,7 @@ export function ActivityView() {
   }
 
   return (
-    <>
+    <FadeIn>
       {offline ? <OfflineBar /> : null}
       <Header meta={meta} manage={manage || (data.enabled && c.status !== 'none')} />
       <div
@@ -254,7 +255,7 @@ export function ActivityView() {
           </Link>
         </Button>
       ) : null}
-    </>
+    </FadeIn>
   );
 }
 

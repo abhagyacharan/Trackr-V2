@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import { ResetLinkExpired } from '@/modules/auth/components/link-expired';
 import { ResetForm } from '@/modules/auth/components/reset-form';
 import { one, type SearchParams } from '@/modules/auth/search-params';
@@ -10,5 +11,9 @@ export default async function ResetPage({ searchParams }: { searchParams: Search
   const params = await searchParams;
   const token = one(params.token);
   if (!token || one(params.error)) return <ResetLinkExpired />;
-  return <ResetForm token={token} />;
+  return (
+    <FadeIn className={FADE_COLUMN}>
+      <ResetForm token={token} />
+    </FadeIn>
+  );
 }

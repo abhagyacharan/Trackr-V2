@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FadeIn } from '@/components/ui/fade-in';
 import { GoogleSettings } from '@/modules/settings/google/google-settings';
 import { requireUser } from '@/server/auth/session';
 import { getGoogleConnection } from '@/server/data/activity';
@@ -15,10 +16,12 @@ export default async function GooglePage() {
     getProfile(user.id),
   ]);
   return (
-    <GoogleSettings
-      initial={connection}
-      timeZone={profile.timeZone}
-      enabled={features(env).health}
-    />
+    <FadeIn>
+      <GoogleSettings
+        initial={connection}
+        timeZone={profile.timeZone}
+        enabled={features(env).health}
+      />
+    </FadeIn>
   );
 }

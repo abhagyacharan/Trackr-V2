@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
 import Link from 'next/link';
 import { Check } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Searc
   const unverified = user !== null && !user.emailVerified;
   if ((error && !(user?.emailVerified && error === 'INVALID_TOKEN')) || unverified) {
     return (
-      <>
+      <FadeIn className={FADE_COLUMN}>
         <AuthTop />
         <BigIcon>
           <Clock aria-hidden="true" strokeWidth={2} />
@@ -47,13 +48,13 @@ export default async function VerifyPage({ searchParams }: { searchParams: Searc
           )}
         </Lede>
         <VerifyResend email={user?.email ?? null} />
-      </>
+      </FadeIn>
     );
   }
 
   const already = Boolean(error);
   return (
-    <>
+    <FadeIn className={FADE_COLUMN}>
       <AuthTop />
       <BigIcon tone="good">
         <Check />
@@ -70,6 +71,6 @@ export default async function VerifyPage({ searchParams }: { searchParams: Searc
           <Link href="/today">Continue to Today</Link>
         </Button>
       </AuthFoot>
-    </>
+    </FadeIn>
   );
 }

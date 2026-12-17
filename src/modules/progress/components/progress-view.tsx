@@ -7,6 +7,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { ErrorCard } from '@/components/ui/error-card';
+import { FadeIn } from '@/components/ui/fade-in';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import { warmPages } from '@/modules/offline/register-sw';
@@ -145,7 +146,7 @@ export function ProgressView() {
   );
 
   return (
-    <>
+    <FadeIn>
       {offlineBar}
 
       <ShellPanel>
@@ -215,6 +216,6 @@ export function ProgressView() {
           <HabitsWeek habits={data.habitsWeek} max={HABITS_PHONE} />
         </section>
       ) : null}
-    </>
+    </FadeIn>
   );
 }
