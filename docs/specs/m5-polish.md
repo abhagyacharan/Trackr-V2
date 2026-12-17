@@ -23,7 +23,7 @@ Decided by the orchestrator:
 - The skeleton fade (base 200 ms, ease-out, opacity only) runs only when a skeleton was actually on screen; an instant render (cached tab, data already there) does not fade. Reduced motion: no fade.
 - Subgroups live in the catalogue (code) and in a nullable `exercise.subgroup` column (own exercises; adopted ones copy the catalogue's).
 
-## Subgroups (the catalogue, 148 exercises)
+## Subgroups (the catalogue, 149 exercises: farmer's walk, missed here, went to Core · Stability)
 
 | Muscle | Subgroups (key: label) |
 | --- | --- |
