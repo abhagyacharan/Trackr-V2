@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { useIsDesktop } from '@/components/use-media-query';
 import { disconnectGoogle } from '@/modules/activity/actions';
+import { Trash } from '@/modules/activity/components/icons';
 import type { GoogleConnectionDto } from '@/modules/activity/types';
 import { formatRange } from './connection-view';
 
@@ -78,6 +79,7 @@ export function DisconnectSheet({
       loading={working}
       onClick={() => void run()}
     >
+      {working ? null : <Trash aria-hidden="true" />}
       {working ? 'Disconnecting' : failed ? 'Try again' : 'Disconnect and delete data'}
     </Button>
   );
@@ -88,7 +90,7 @@ export function DisconnectSheet({
   );
 
   return (
-    <ResponsiveSheet open={open} onOpenChange={change} title="Disconnect Fitbit" showTitle>
+    <ResponsiveSheet open={open} onOpenChange={change} title="Disconnect Fitbit?" showTitle>
       <div className="px-1 pb-2">
         <p className="mt-2 text-base">{goes}</p>
         <p className="mt-2 text-sm text-muted">
