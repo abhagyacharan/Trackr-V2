@@ -49,8 +49,8 @@ export function TrainingSection({ profile }: { profile: Profile }) {
       if ('units' in patch) setUnits(saved.current.units);
       if ('daysPerWeek' in patch) setDays(saved.current.daysPerWeek ?? DEFAULT_DAYS);
       if ('timeZone' in patch) setZone(saved.current.timeZone);
-      toast.error(`Couldn't save ${label}`, { action: { label: 'Retry', onClick: retry } });
       if ('units' in patch) setSavingUnits(false);
+      toast.error(`Couldn't save ${label}`, { action: { label: 'Retry', onClick: retry } });
       return;
     }
     if ('units' in patch) setSavingUnits(false);

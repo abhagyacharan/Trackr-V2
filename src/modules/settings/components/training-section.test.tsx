@@ -64,9 +64,11 @@ describe('TrainingSection', () => {
     updatePreferences.mockResolvedValueOnce({ ok: false, error: 'nope' });
     render(<TrainingSection profile={profile} />);
     fireEvent.click(radio('lb'));
-    await waitFor(() => expect(toastError).toHaveBeenCalled(), { timeout: 5000 });
-    expect(radio('kg').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText(HINT)).toBeTruthy();
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalled();
+      expect(radio('kg').getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText(HINT)).toBeTruthy();
+    });
     const [title, opts] = toastError.mock.calls[0] as [
       string,
       { action: { label: string; onClick: () => void } },
