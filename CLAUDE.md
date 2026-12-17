@@ -5,7 +5,7 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M5 Polish built on `feat/m5-polish` (2026-12-17), then Launch (`/ship`). M4 account and data merged 2026-12-17 (PR #27); left: the maker reads /privacy and /terms, `CONTACT_EMAIL` on the VM, both pages on Google's branding page, the phone checks (#28, #29). M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
+- **Milestone:** Launch next (`/ship`). M5 Polish merged 2026-12-17 (PR #32); left: haptics, sheet slide and fade felt on the S24 Ultra. M4 account and data merged 2026-12-17 (PR #27); left: the maker reads /privacy and /terms, `CONTACT_EMAIL` on the VM, both pages on Google's branding page, the phone checks (#28, #29). M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Phone:** the maker's phone is a Samsung Galaxy S24 Ultra (Chrome, installed PWA); every "checked on the real phone" step runs there. iPhone stays supported for other users.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
@@ -105,7 +105,7 @@ docs/architecture.md  system diagram, data model, contracts
 | M2  | Progress, habits | 2a–2c, streak, habits (4d + ticks on 1a), exercises list 4e; e2e: log over two days → chart and streak; checked on phone | [ ]    |
 | M3  | Activity         | 3a, 4f, 4g, Fitbit connect, nightly + on-open sync, reconnect after expiry, freshness spike done; e2e with a faked Health API; maker's Fitbit connected on the phone | [ ]    |
 | M4  | Account and data | 4a complete, export 4h (JSON + CSV), delete account 4i, 9a, privacy and terms pages; e2e: export then delete; user B cannot read user A (integration test) | [ ]    |
-| M5  | Polish           | haptics (setting in 4a), log sheet slides up every time, data fades in over skeletons, muscle subgroups in 1d, 4c and 1e, the best set of day 1 is a PR; e2e: subgroup chips and the day-1 PR; haptics felt on the phone | [ ]    |
+| M5  | Polish           | haptics (setting in 4a), log sheet slides up every time, data fades in over skeletons, muscle subgroups in 1d, 4c and 1e, the best set of day 1 is a PR; e2e: subgroup chips and the day-1 PR; haptics felt on the phone | [x]    |
 | L   | Launch           | `/ship` checklist done                                                                                              | [ ]    |
 
 ## Commits
