@@ -37,22 +37,7 @@ export function metricsFor(grants: HealthGrants): typeof CHART_METRICS {
   return CHART_METRICS.filter((m) => !m.grant || grants[m.grant]);
 }
 
-/** No sleep or heart scope granted (an ActivityDto cached before M6 reads as this). */
-export const NO_GRANTS: HealthGrants = { sleep: false, heart: false };
-
-/** A day without sleep or heart values. */
-export const NO_HEALTH: HealthDayValues = {
-  sleepMin: null,
-  inBedMin: null,
-  deepMin: null,
-  lightMin: null,
-  remMin: null,
-  awakeMin: null,
-  sleepStart: null,
-  sleepEnd: null,
-  restingHr: null,
-  hrvMs: null,
-};
+export { NO_GRANTS, NO_HEALTH } from '../empty';
 
 /** Whole minutes as hours and minutes: 432 → { h: 7, m: 12 }. */
 export function hoursMinutes(min: number): { h: number; m: number } {
