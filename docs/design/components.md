@@ -47,6 +47,7 @@
 | Number picker (days a week) | 0i | shadcn `toggle-group` | |
 | Weight and reps steppers | 1b set row | Base UI `NumberField` (increment, decrement, scrub) | values in grams under the hood; steps 2.5 kg / 5 lb |
 | Switch | 1e | shadcn `switch` | |
+| Haptics (helper + 4a row) | 1b, 1c, 1a, 4a, 4g, 4i | ours: `src/lib/haptics.ts` (`haptic(kind)`, `useHapticsEnabled`); the 4a row is a `SettingsRow` + shadcn `switch` | per device, hidden when unsupported; vibrate on Android, hidden-switch tap on iPhone |
 | Muscle chips (filter) | 1d, 1e | shadcn `toggle-group` (multiple), styled as chips | |
 | Keyboard hint | 1b, 1d (desktop) | shadcn `kbd` | |
 

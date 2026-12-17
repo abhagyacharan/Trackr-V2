@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/sortable';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { haptic, hapticsSupported, type HapticKind } from '@/lib/haptics';
 import { TextField } from '@/components/ui/text-field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ActivityKit } from './activity-kit';
@@ -198,6 +199,22 @@ export function KitClient() {
             </div>
             <Switch id="kit-switch" checked={on} onCheckedChange={setOn} />
           </Field>
+        </Section>
+
+        <Section title="Haptics">
+          <p className="text-sm text-muted">
+            Try each kind on the phone (the setting in 4a must be on).
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(['tick', 'select', 'success', 'pr', 'warning'] as HapticKind[]).map((kind) => (
+              <Button key={kind} variant="secondary" onClick={() => haptic(kind)}>
+                {kind}
+              </Button>
+            ))}
+          </div>
+          <p className="text-sm text-muted" suppressHydrationWarning>
+            Supported here: {typeof window === 'undefined' ? '…' : String(hapticsSupported())}
+          </p>
         </Section>
 
         <Section title="Choices">

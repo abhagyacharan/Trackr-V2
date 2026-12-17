@@ -1,11 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { Calendar, Globe, Minus, Plus } from '@/components/icons';
+import { Calendar, Globe, Minus, Plus, Vibrate } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ItemGroup } from '@/components/ui/item';
 import { toast } from '@/components/ui/sonner';
+import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { haptic, useHapticsEnabled, useHapticsSupported } from '@/lib/haptics';
 import { useOnline } from '@/lib/use-online';
 import { TimeZoneSheet } from '@/modules/onboarding/components/time-zone-sheet';
 import { Dumbbell } from '@/modules/today/components/icons';
@@ -26,6 +28,8 @@ const NEEDS = 'Needs a connection';
  */
 export function TrainingSection({ profile }: { profile: Profile }) {
   const online = useOnline();
+  const hapticsSupported = useHapticsSupported();
+  const [hapticsOn, setHapticsOn] = useHapticsEnabled();
   const [units, setUnits] = React.useState(profile.units);
   const [days, setDays] = React.useState(profile.daysPerWeek ?? DEFAULT_DAYS);
   const [zone, setZone] = React.useState(profile.timeZone);
@@ -65,6 +69,7 @@ export function TrainingSection({ profile }: { profile: Profile }) {
 
   function chooseUnits(next: string) {
     if ((next !== 'kg' && next !== 'lb') || next === units) return;
+    haptic('tick');
     setUnits(next);
     void save({ units: next }, 'units');
   }
@@ -72,6 +77,7 @@ export function TrainingSection({ profile }: { profile: Profile }) {
   function stepDays(delta: number) {
     const next = Math.min(7, Math.max(1, days + delta));
     if (next === days) return;
+    haptic('tick');
     setDays(next);
     void save({ daysPerWeek: next }, 'gym days');
   }
@@ -142,6 +148,23 @@ export function TrainingSection({ profile }: { profile: Profile }) {
           onClick={() => setPickZone(true)}
           disabled={!online}
         />
+        {hapticsSupported ? (
+          <SettingsRow
+            icon={<Vibrate aria-hidden="true" />}
+            title="Haptics"
+            sub="Taps and buzzes on important actions"
+          >
+            <Switch
+              aria-label="Haptics"
+              checked={hapticsOn}
+              onCheckedChange={(on) => {
+                setHapticsOn(on);
+                // the confirming tap, when turned on (nothing when turned off)
+                if (on) haptic('select');
+              }}
+            />
+          </SettingsRow>
+        ) : null}
       </ItemGroup>
       <TimeZoneSheet
         open={pickZone}
