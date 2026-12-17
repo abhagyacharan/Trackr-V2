@@ -74,7 +74,7 @@ describe('GET /api/export', () => {
     const files = unzipSync(bytes);
     expect(Object.keys(files)).toHaveLength(11);
     expect(strFromU8(files['account.csv']!)).toMatch(
-      /^email,name,email_verified,methods,created_at\r\n/,
+      /^email,name,email_verified,image,methods,created_at\r\n/,
     );
   });
 

@@ -59,6 +59,10 @@ async function filledUser(tag: string) {
     accessExpiresAt: new Date(),
     lastSyncedAt: new Date('2026-01-02T03:00:00Z'),
   });
+  await db
+    .update(schema.user)
+    .set({ image: `https://lh3.example.com/${tag}-picture` })
+    .where(eq(schema.user.id, u.userId));
   return { u, bench, old, push, rest, water, gone };
 }
 
@@ -124,7 +128,11 @@ describe('buildExport', () => {
         'googleConnection',
       ].sort(),
     );
-    expect(data.account).toMatchObject({ name: 'Test Lifter', methods: ['password'] });
+    expect(data.account).toMatchObject({
+      name: 'Test Lifter',
+      methods: ['password'],
+      image: 'https://lh3.example.com/usera-picture',
+    });
     const [row] = await db.select().from(schema.user).where(eq(schema.user.id, a.u.userId));
     expect(data.account.email).toBe(row!.email);
   });
@@ -157,17 +165,55 @@ describe('buildExport', () => {
     expect(data.sets[0]).not.toHaveProperty('userId');
   });
 
-  it('gives the connection’s status and dates only', () => {
+  it('gives the connection’s status, dates and Google email only', () => {
     expect(data.googleConnection).toEqual({
       status: 'active',
       connectedAt: expect.any(String),
       lastSyncedAt: '2026-01-02T03:00:00.000Z',
+      googleEmail: 'usera-google@example.com',
     });
+  });
+
+  // A new column on user or google_connection fails here until it is sorted into one list.
+  it('sorts every user column into exported or not', () => {
+    const exported = ['email', 'name', 'emailVerified', 'image', 'createdAt'];
+    const notExported = ['id', 'updatedAt'];
+    expect(Object.keys(getTableColumns(schema.user)).sort()).toEqual(
+      [...exported, ...notExported].sort(),
+    );
+    for (const k of exported) expect(data.account).toHaveProperty(k);
+  });
+
+  it('sorts every google_connection column into exported or not', () => {
+    const exported = {
+      status: 'status',
+      createdAt: 'connectedAt',
+      lastSyncedAt: 'lastSyncedAt',
+      googleEmail: 'googleEmail',
+    };
+    const notExported = [
+      'userId',
+      'healthUserId',
+      'googleSub',
+      'scopes',
+      'refreshTokenEnc',
+      'accessTokenEnc',
+      'accessExpiresAt',
+      'refreshExpiresAt',
+      'nextSyncAt',
+      'claimedUntil',
+      'lastError',
+      'updatedAt',
+    ];
+    expect(Object.keys(getTableColumns(googleConnection)).sort()).toEqual(
+      [...Object.keys(exported), ...notExported].sort(),
+    );
+    expect(Object.keys(data.googleConnection!).sort()).toEqual(Object.values(exported).sort());
   });
 
   it('never holds a token, the password hash, a session or the user id', async () => {
     const json = JSON.stringify(data);
-    expect(json).not.toMatch(/secret-|usera-health-user|google@example\.com/);
+    expect(json).not.toMatch(/secret-|usera-health-user/);
     expect(json).not.toMatch(/userId|user_id/);
     for (const s of await secrets(a.u)) expect(json).not.toContain(s);
     expect(json).not.toContain(a.u.userId);
@@ -233,6 +279,7 @@ describe('exportCsvZip', () => {
       'email',
       'name',
       'email_verified',
+      'image',
       'methods',
       'created_at',
     ]);
@@ -251,7 +298,10 @@ describe('exportCsvZip', () => {
       'status',
       'connected_at',
       'last_synced_at',
+      'google_email',
     ]);
+    expect(files['google_connection.csv']![1]![3]).toBe('usera-google@example.com');
+    expect(files['account.csv']![1]![3]).toBe('https://lh3.example.com/usera-picture');
     expect(files['profile.csv']![0]).toContain('time_zone');
     expect(files['profile.csv']![0]).not.toContain('user_id');
     const sets = files['sets.csv']!;

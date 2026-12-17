@@ -12,6 +12,7 @@ import {
   profile,
   splitDay,
   splitDayExercise,
+  user,
   workoutDay,
 } from '../db/schema';
 import { ensureProfile } from './profile';
@@ -20,7 +21,7 @@ import { getAccount, type SettingsDto } from './settings';
 // 4h export (spec m4-account-data §1; architecture.md "Data model", Exported column). One
 // function builds the signed-in user's whole data set; JSON is that object, CSV is one file per
 // table in a zip. Never a token, the password hash, a session or another user's row: every
-// query filters by `userId`, and google_connection gives only its status and dates.
+// query filters by `userId`, and google_connection gives only its status, dates and Google email.
 
 export const EXPORT_VERSION = 1;
 
@@ -29,7 +30,8 @@ type Row = Record<string, unknown>;
 export type ExportData = {
   version: 1;
   exportedAt: string;
-  account: SettingsDto['account'];
+  /** As on 4a, plus the profile picture URL Google sign-in gave (null without one). */
+  account: SettingsDto['account'] & { image: string | null };
   /** Every profile column except user_id, camelCase. */
   profile: Row;
   exercises: Row[];
@@ -39,7 +41,12 @@ export type ExportData = {
   sets: Row[];
   habits: (Row & { ticks: string[] })[];
   activityDays: Row[];
-  googleConnection: { status: string; connectedAt: string; lastSyncedAt: string | null } | null;
+  googleConnection: {
+    status: string;
+    connectedAt: string;
+    lastSyncedAt: string | null;
+    googleEmail: string | null;
+  } | null;
 };
 
 /** The table's columns except user_id: new columns are exported without touching this file. */
@@ -110,11 +117,17 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
         .where(eq(activityDay.userId, userId))
         .orderBy(asc(activityDay.date)),
     ]);
+  const [image] = await db
+    .select({ image: user.image })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
   const [connection] = await db
     .select({
       status: googleConnection.status,
       createdAt: googleConnection.createdAt,
       lastSyncedAt: googleConnection.lastSyncedAt,
+      googleEmail: googleConnection.googleEmail,
     })
     .from(googleConnection)
     .where(eq(googleConnection.userId, userId))
@@ -136,7 +149,7 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
   return {
     version: EXPORT_VERSION,
     exportedAt: now.toISOString(),
-    account: acc,
+    account: { ...acc, image: image?.image ?? null },
     profile: prof ? plain(prof) : {},
     exercises: exercises.map(plain),
     split: {
@@ -151,6 +164,7 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
           status: connection.status,
           connectedAt: connection.createdAt.toISOString(),
           lastSyncedAt: connection.lastSyncedAt?.toISOString() ?? null,
+          googleEmail: connection.googleEmail,
         }
       : null,
   };
@@ -186,8 +200,8 @@ export function toCsv(columns: string[], rows: Row[]): string {
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-const ACCOUNT_COLUMNS = ['email', 'name', 'emailVerified', 'methods', 'createdAt'];
-const CONNECTION_COLUMNS = ['status', 'connectedAt', 'lastSyncedAt'];
+const ACCOUNT_COLUMNS = ['email', 'name', 'emailVerified', 'image', 'methods', 'createdAt'];
+const CONNECTION_COLUMNS = ['status', 'connectedAt', 'lastSyncedAt', 'googleEmail'];
 
 /** The CSV files of the zip, by entry name (spec "Frozen contracts"). */
 export function exportCsvFiles(data: ExportData): Record<string, string> {
