@@ -6,14 +6,36 @@ import {
   RollupParseError,
   type RollupPart,
 } from '@/modules/activity/rollup';
+import {
+  HealthParseError,
+  parseHrv,
+  parseRestingHr,
+  parseSleep,
+  type SleepValues,
+} from '@/modules/activity/health';
 import { ROLLUP_TYPES } from '@/modules/activity/schema';
-import type { ActivitySyncResult } from '@/modules/activity/types';
+import { grantsOf, HEART_SCOPE, SLEEP_SCOPE } from '@/modules/activity/scopes';
+import type { ActivitySyncResult, HealthDayValues } from '@/modules/activity/types';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
 import { googleConnection, profile } from '../db/schema';
-import { deleteActivity, upsertActivityDays } from '../data/activity';
+import {
+  deleteActivity,
+  deleteHealth,
+  deleteHealthColumns,
+  upsertActivityDays,
+  upsertHealthDays,
+} from '../data/activity';
+import type { Q } from '../data/lifts';
 import { getProfile } from '../data/profile';
-import { dailyRollUp, GoogleError, isTransient } from './health-client';
+import {
+  dailyRollUp,
+  GoogleError,
+  isTransient,
+  readHrv,
+  readRestingHr,
+  readSleep,
+} from './health-client';
 import { refreshAccessToken, revokeToken, type Tokens } from './oauth';
 import {
   decryptToken,
@@ -171,9 +193,123 @@ async function fetchParts(accessToken: string, windows: [string, string][]) {
   return parts;
 }
 
+type HealthGroup = 'sleep' | 'heart';
+const GROUP_SCOPE: Record<HealthGroup, string> = { sleep: SLEEP_SCOPE, heart: HEART_SCOPE };
+
+/**
+ * One optional group's read: its days, or why there are none this run. 'withdrawn' is a 403 (the
+ * scope is gone at Google); 'parse' is a response we could not read. Other errors are thrown.
+ */
+type GroupRead<T> = { ok: true; days: T } | { ok: false; reason: 'withdrawn' | 'parse' };
+
+async function readGroup<T>(read: () => Promise<T>): Promise<GroupRead<T>> {
+  try {
+    return { ok: true, days: await read() };
+  } catch (err) {
+    if (err instanceof GoogleError && err.code === 'permission_denied') {
+      return { ok: false, reason: 'withdrawn' };
+    }
+    if (err instanceof HealthParseError || (err instanceof GoogleError && err.code === 'parse')) {
+      return { ok: false, reason: 'parse' };
+    }
+    throw err;
+  }
+}
+
+type HealthReads = {
+  sleep: GroupRead<Record<string, SleepValues>> | null;
+  heart: GroupRead<Record<string, Pick<HealthDayValues, 'restingHr' | 'hrvMs'>>> | null;
+};
+
+/**
+ * Sleep and heart for the same windows as activity, each only when its scope is granted (null:
+ * not read). Sleep pages of every window are joined into one response, so parseSleep picks a
+ * night's main session across them.
+ */
+async function fetchHealth(
+  accessToken: string,
+  windows: [string, string][],
+  scopes: string,
+  timeZone: string,
+): Promise<HealthReads> {
+  const grants = grantsOf(scopes);
+  const [sleep, heart] = await Promise.all([
+    grants.sleep
+      ? readGroup(async () => {
+          const dataPoints: unknown[] = [];
+          for (const [start, end] of windows) {
+            dataPoints.push(...(await readSleep(accessToken, start, end)).dataPoints);
+          }
+          return parseSleep({ dataPoints }, timeZone);
+        })
+      : null,
+    grants.heart
+      ? readGroup(async () => {
+          const days: Record<string, Pick<HealthDayValues, 'restingHr' | 'hrvMs'>> = {};
+          for (const [start, end] of windows) {
+            const [rhr, hrv] = await Promise.all([
+              readRestingHr(accessToken, start, end),
+              readHrv(accessToken, start, end),
+            ]);
+            for (const [date, v] of Object.entries(parseRestingHr(rhr))) {
+              days[date] = { ...days[date], restingHr: v };
+            }
+            for (const [date, v] of Object.entries(parseHrv(hrv))) {
+              days[date] = { ...days[date], hrvMs: v };
+            }
+          }
+          return days;
+        })
+      : null,
+  ]);
+  return { sleep, heart };
+}
+
+/** The space-separated `scopes` without `scope`. */
+const withoutScope = (scopes: string, scope: string) =>
+  scopes
+    .split(/\s+/)
+    .filter((s) => s && s !== scope)
+    .join(' ');
+
+/**
+ * Stores what the health reads gave, inside the sync's transaction (row locked): days of the
+ * groups read, and for a group whose scope was withdrawn at Google, drops the scope from the
+ * stored list and clears that group's columns. Returns whether a group could not be parsed.
+ */
+async function storeHealth(
+  userId: string,
+  reads: HealthReads,
+  scopes: string,
+  now: Date,
+  tx: Q,
+): Promise<{ parseFailed: boolean; scopes: string }> {
+  const days: Record<string, Partial<HealthDayValues>> = {};
+  let parseFailed = false;
+  for (const group of ['sleep', 'heart'] as const) {
+    const read = reads[group];
+    if (read == null) continue;
+    if (read.ok) {
+      for (const [date, v] of Object.entries(read.days)) days[date] = { ...days[date], ...v };
+    } else if (read.reason === 'withdrawn') {
+      scopes = withoutScope(scopes, GROUP_SCOPE[group]);
+      await deleteHealthColumns(userId, group, tx);
+    } else {
+      parseFailed = true;
+      console.warn(`[fitbit] ${group} not read: parse`);
+    }
+  }
+  await upsertHealthDays(userId, days, now, tx);
+  return { parseFailed, scopes };
+}
+
 /** Only this grant's row: a disconnect or reconnect while we worked makes the write a no-op. */
 const sameGrant = (userId: string, refreshTokenEnc: Buffer) =>
   and(eq(googleConnection.userId, userId), eq(googleConnection.refreshTokenEnc, refreshTokenEnc));
+
+/** When a run that failed may retry: 15 min plus up to 5 min of jitter. */
+const backoffFrom = (now: Date) =>
+  new Date(now.getTime() + BACKOFF_MS + Math.floor(Math.random() * BACKOFF_JITTER_MS));
 
 const errorCode = (err: unknown): string => {
   if (err instanceof GoogleError) return err.code;
@@ -184,9 +320,16 @@ const errorCode = (err: unknown): string => {
 /**
  * Syncs the user's Fitbit days (spec §2): refreshes the access token when it expires within
  * 60 s, fetches the four types (the last 30 days on a first sync, else from the day before the
- * last sync, or yesterday if earlier, to today; see syncWindows), upserts activity_day and schedules the next 03:00. A dead refresh
- * token (or refresh_expires_at passed, checked without calling Google) → 'expired'; 429 / 5xx →
- * keep data, set last_error, retry after 15 min. Never throws for a Google failure.
+ * last sync, or yesterday if earlier, to today; see syncWindows), upserts activity_day and
+ * schedules the next 03:00. A dead refresh token (or refresh_expires_at passed, checked without
+ * calling Google) → 'expired'; 429 / 5xx → keep data, set last_error, retry after 15 min. Never
+ * throws for a Google failure.
+ *
+ * M6 (spec m6-sleep-heart §3): in the same windows, sleep when the sleep scope is granted and
+ * resting HR + HRV when the heart scope is, upserted to health_day. A 403 on a group means its
+ * scope was withdrawn at Google: the scope leaves `scopes` and the group's columns are cleared
+ * in the same transaction; the rest of the sync stands. A group that does not parse keeps the
+ * activity and the other group, sets last_error 'parse' and retries after the backoff.
  */
 export async function syncUser(
   userId: string,
@@ -239,20 +382,24 @@ export async function syncUser(
       row.lastSyncedAt == null ? null : todayIn(timeZone, row.lastSyncedAt),
     );
 
-    let parts: RollupPart[];
+    const fetchAll = async () => ({
+      parts: await fetchParts(accessToken, windows),
+      health: await fetchHealth(accessToken, windows, row.scopes, timeZone),
+    });
+    let fetched: Awaited<ReturnType<typeof fetchAll>>;
     try {
-      parts = await fetchParts(accessToken, windows);
+      fetched = await fetchAll();
     } catch (err) {
       // An access token Google refused before its time: refresh once and try again.
       if (!(err instanceof GoogleError && err.code === 'unauthorized') || refreshed) throw err;
       await refresh();
-      parts = await fetchParts(accessToken, windows);
+      fetched = await fetchAll();
     }
-    const days = mergeRollups(parts);
+    const days = mergeRollups(fetched.parts);
 
     await db.transaction(async (tx) => {
       const [still] = await tx
-        .select({ userId: googleConnection.userId })
+        .select({ scopes: googleConnection.scopes })
         .from(googleConnection)
         .where(sameGrant(userId, grant))
         .for('update');
@@ -267,10 +414,15 @@ export async function syncUser(
         .limit(1);
       const next = nextScheduledSync(zone?.timeZone ?? timeZone, refreshExpiresAt, now);
       await upsertActivityDays(userId, days, now, tx);
-      await tx
-        .update(googleConnection)
-        .set({ status: 'active', lastSyncedAt: now, nextSyncAt: next, lastError: null })
-        .where(sameGrant(userId, grant));
+      const health = await storeHealth(userId, fetched.health, still.scopes, now, tx);
+      // A health response we could not read: activity and the other group are kept, but the
+      // run counts as failed (retry after the backoff; last_synced_at stays, so the next run
+      // fetches these days again).
+      const set: Partial<Connection> = health.parseFailed
+        ? { status: 'active', lastError: 'parse', nextSyncAt: backoffFrom(now) }
+        : { status: 'active', lastSyncedAt: now, nextSyncAt: next, lastError: null };
+      if (health.scopes !== still.scopes) set.scopes = health.scopes;
+      await tx.update(googleConnection).set(set).where(sameGrant(userId, grant));
     });
   } catch (err) {
     const code = errorCode(err);
@@ -289,8 +441,7 @@ export async function syncUser(
           code,
         );
       }
-      const wait = BACKOFF_MS + Math.floor(Math.random() * BACKOFF_JITTER_MS);
-      await update({ lastError: code, nextSyncAt: new Date(now.getTime() + wait) });
+      await update({ lastError: code, nextSyncAt: backoffFrom(now) });
     }
   }
   return readSyncResult(userId);
@@ -326,7 +477,9 @@ export async function claimManualSync(userId: string): Promise<boolean> {
 
 /**
  * Stores a new connection after consent (callback). A different `healthUserId` than the stored
- * one deletes the old account's activity_day rows first and revokes the old grant; a new or
+ * one deletes the old account's activity_day and health_day rows first and revokes the old
+ * grant; the same account keeps its days, except a sleep or heart group it no longer granted
+ * (and a group it newly granted resets last_synced_at, for a 30-day first fetch); a new or
  * changed account starts with last_synced_at null (so the next sync fetches 30 days).
  * claimed_until is cleared so POST /api/activity/sync can claim the row at once, and
  * next_sync_at is 5 minutes on so the tick does not take the first sync from it.
@@ -358,13 +511,27 @@ export async function saveConnection(
         healthUserId: googleConnection.healthUserId,
         refreshTokenEnc: googleConnection.refreshTokenEnc,
         lastSyncedAt: googleConnection.lastSyncedAt,
+        scopes: googleConnection.scopes,
       })
       .from(googleConnection)
       .where(eq(googleConnection.userId, userId))
       .for('update');
     const changed = existing != null && existing.healthUserId !== healthUserId;
-    if (changed) await deleteActivity(userId, tx);
-    const lastSyncedAt = existing && !changed ? existing.lastSyncedAt : null;
+    let gained = false;
+    if (changed) {
+      await deleteActivity(userId, tx);
+      await deleteHealth(userId, tx);
+    } else if (existing) {
+      // The same account re-consented without a group it had: that group's data goes too.
+      // With a group it did not have ("Add sleep and heart rate", "Allow"): the next sync
+      // fetches 30 days, so that group starts with the same history as activity.
+      const granted = grantsOf(tokens.scope);
+      const had = grantsOf(existing.scopes);
+      if (!granted.sleep) await deleteHealthColumns(userId, 'sleep', tx);
+      if (!granted.heart) await deleteHealthColumns(userId, 'heart', tx);
+      gained = (granted.sleep && !had.sleep) || (granted.heart && !had.heart);
+    }
+    const lastSyncedAt = existing && !changed && !gained ? existing.lastSyncedAt : null;
     await tx
       .insert(googleConnection)
       .values({ userId, ...values, lastSyncedAt })
@@ -425,12 +592,14 @@ export async function revokeGrant(userId: string): Promise<void> {
 
 /**
  * Disconnects the user's Google account: revokes the grant at Google (best effort), then in one
- * transaction deletes the connection and every activity_day row of the user. Idempotent.
+ * transaction deletes the connection and every activity_day and health_day row of the user.
+ * Idempotent. `deletedDays` counts activity_day rows.
  */
 export async function disconnect(userId: string): Promise<{ deletedDays: number }> {
   await revokeGrant(userId);
   const deletedDays = await db.transaction(async (tx) => {
     await tx.delete(googleConnection).where(eq(googleConnection.userId, userId));
+    await deleteHealth(userId, tx);
     return deleteActivity(userId, tx);
   });
   return { deletedDays };
