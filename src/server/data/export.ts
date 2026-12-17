@@ -160,8 +160,11 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
 
 const snake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-/** A spreadsheet runs a cell that starts with one of these as a formula (CSV injection). */
-const FORMULA_START = /^[=+\-@]/;
+/**
+ * A spreadsheet runs a cell that starts with one of these as a formula (CSV injection; OWASP
+ * also lists tab and carriage return, which some spreadsheets strip before reading the rest).
+ */
+const FORMULA_START = /^[=+\-@\t\r]/;
 
 /** One CSV cell: RFC 4180 quoting, and a leading ' on anything a spreadsheet would run. */
 export function csvCell(value: unknown): string {

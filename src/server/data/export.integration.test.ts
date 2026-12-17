@@ -279,12 +279,13 @@ describe('exportCsvZip', () => {
     await addExercise(u.userId, '+1 press, "wide"');
     await addHabit(u.userId, '-2 coffees', { position: 0 });
     await addHabit(u.userId, '@sleep\nearly', { position: 1 });
+    await addHabit(u.userId, '\t=cmd', { position: 2 });
     const files = unpack(exportCsvZip(await buildExport(u.userId)));
     const names = (rows: string[][]) => rows.slice(1).map((r) => r[rows[0]!.indexOf('name')]);
     expect(names(files['exercises.csv']!).sort()).toEqual(
       ['\'+1 press, "wide"', '\'=HYPERLINK("x")'].sort(),
     );
-    expect(names(files['habits.csv']!)).toEqual(["'-2 coffees", "'@sleep\nearly"]);
+    expect(names(files['habits.csv']!)).toEqual(["'-2 coffees", "'@sleep\nearly", "'\t=cmd"]);
   });
 });
 
@@ -304,7 +305,10 @@ describe('csvCell', () => {
     expect(csvCell('two\r\nlines')).toBe('"two\r\nlines"');
   });
 
-  it('prefixes a cell starting with = + - @ with a quote mark', () => {
+  it('prefixes a cell starting with = + - @, tab or carriage return with a quote mark', () => {
+    expect(csvCell('\t=1+1')).toBe("'\t=1+1");
+    expect(csvCell('\r=1+1')).toBe('"\'\r=1+1"');
+    expect(csvCell('a\tb')).toBe('a\tb');
     expect(csvCell('=1+1')).toBe("'=1+1");
     expect(csvCell('+1')).toBe("'+1");
     expect(csvCell('-1')).toBe("'-1");
