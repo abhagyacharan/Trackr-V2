@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, GOOGLE_URL_DEFAULTS, features, googleUrls, parseEnv } from './env';
+import { EnvError, GOOGLE_URL_DEFAULTS, contactEmail, features, googleUrls, parseEnv } from './env';
 
 const good = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:5434/db',
@@ -23,6 +23,7 @@ describe('parseEnv', () => {
       resend: false,
       health: false,
       devOutbox: false,
+      contact: false,
     });
   });
 
@@ -121,5 +122,26 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...good, DISABLE_JOBS: '0' }).DISABLE_JOBS).toBe('0');
     expect(parseEnv({ ...good, DISABLE_JOBS: '' }).DISABLE_JOBS).toBeUndefined();
     expect(() => parseEnv({ ...good, DISABLE_JOBS: 'true' })).toThrow(/DISABLE_JOBS/);
+  });
+});
+
+describe('contactEmail', () => {
+  it('is CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT, else null', () => {
+    expect(contactEmail(parseEnv(good))).toBeNull();
+    expect(features(parseEnv(good)).contact).toBe(false);
+    const fitbit = parseEnv({ ...good, FITBIT_ACCESS_CONTACT: 'fitbit@example.com' });
+    expect(contactEmail(fitbit)).toBe('fitbit@example.com');
+    const both = parseEnv({
+      ...good,
+      FITBIT_ACCESS_CONTACT: 'fitbit@example.com',
+      CONTACT_EMAIL: 'hello@example.com',
+    });
+    expect(contactEmail(both)).toBe('hello@example.com');
+    expect(features(both).contact).toBe(true);
+  });
+
+  it('refuses a CONTACT_EMAIL that is not an email, and treats empty as unset', () => {
+    expect(() => parseEnv({ ...good, CONTACT_EMAIL: 'not an email' })).toThrow(EnvError);
+    expect(parseEnv({ ...good, CONTACT_EMAIL: '' }).CONTACT_EMAIL).toBeUndefined();
   });
 });

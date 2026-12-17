@@ -22,6 +22,8 @@ const schema = z.object({
   RESEND_API_KEY: optional(z.string()),
   EMAIL_FROM: optional(z.string()),
   FITBIT_ACCESS_CONTACT: optional(z.string()),
+  // The contact address on /privacy and /terms (spec m4-account-data, decision 1).
+  CONTACT_EMAIL: optional(z.email()),
   BACKUP_AGE_RECIPIENT: optional(z.string()),
   // "1" exposes GET /api/dev/outbox (dev and e2e only); ignored while RESEND_API_KEY is set.
   ENABLE_DEV_OUTBOX: optional(z.enum(['0', '1'])),
@@ -104,7 +106,13 @@ export function features(e: Env) {
       e.GOOGLE_HEALTH_CLIENT_SECRET != null &&
       e.TOKEN_ENC_KEY != null,
     devOutbox: e.ENABLE_DEV_OUTBOX === '1' && e.RESEND_API_KEY == null,
+    contact: contactEmail(e) != null,
   };
+}
+
+/** The address /privacy and /terms give: CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT, else null. */
+export function contactEmail(e: Env = env): string | null {
+  return e.CONTACT_EMAIL ?? e.FITBIT_ACCESS_CONTACT ?? null;
 }
 
 let cached: Env | undefined;
@@ -120,7 +128,8 @@ function load(): Env {
     const f = features(cached);
     const on = (b: boolean) => (b ? 'on' : 'off');
     console.log(
-      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}` +
+      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}, ` +
+        `contact address ${on(f.contact)}` +
         (f.devOutbox ? ', dev outbox on (/api/dev/outbox)' : ''),
     );
   }
