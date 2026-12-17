@@ -622,9 +622,12 @@ describe('ActivityView chart: sleep and heart', () => {
         .getAllByRole('radio')
         .map((r) => r.textContent),
     ).toEqual(['7d', '30d']);
-    // the range follows the chips in the same row
+    // the range sits at the end of the chips' last line, in the room a hidden spacer keeps
     expect(metric.parentElement).toBe(range.parentElement);
-    expect(range.className).toMatch(/\bml-auto\b/);
+    expect(range.className).toMatch(/\babsolute\b/);
+    const room = metric.querySelector('[data-slot="range-room"]');
+    expect(room?.getAttribute('aria-hidden')).toBe('true');
+    expect(room).toBe(metric.lastElementChild);
     expect(metric.compareDocumentPosition(range) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

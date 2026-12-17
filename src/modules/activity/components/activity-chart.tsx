@@ -69,29 +69,32 @@ export function ActivityChart({
   return (
     <div className={className}>
       <div className="rounded-md bg-surface p-3">
-        {/* .metric-row: the chips wrap in their own radio group; the range keeps to the end of
-            the row, level with the chips' last line. */}
-        <div data-slot="metric-row" className="mb-2 flex items-end gap-2">
+        {/* .metric-row: the chips wrap across the full width in their own radio group (no
+            display: contents, so the group keeps its role). The range sits at the bottom right,
+            in the room a hidden spacer (its width) keeps after the last chip; when that line is
+            full the spacer, and so the range, moves to a line of its own. */}
+        <div data-slot="metric-row" className="relative mb-2">
           <ToggleGroup
             type="single"
             variant="chip"
             aria-label="Metric"
             value={metric}
             onValueChange={(v: string) => v && setMetric(v as ChartMetric)}
-            className="min-w-0 flex-1"
+            className="w-full"
           >
             {metrics.map((m) => (
               <ToggleGroupItem key={m.key} value={m.key} className="min-w-tap justify-center">
                 {m.label}
               </ToggleGroupItem>
             ))}
+            <span aria-hidden data-slot="range-room" className="ml-auto h-tap w-[104px] shrink-0" />
           </ToggleGroup>
           <ToggleGroup
             type="single"
             aria-label="Range"
             value={String(range)}
             onValueChange={(v: string) => v && setRange(Number(v) as ChartRange)}
-            className="ml-auto shrink-0"
+            className="absolute right-0 bottom-0"
           >
             {RANGES.map((r) => (
               <ToggleGroupItem
