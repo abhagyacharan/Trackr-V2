@@ -156,7 +156,7 @@ erDiagram
 | `lift_set` | `user_id` | `id` (client-made); index `(user_id, exercise_id, date)` | yes | yes | weights in **integer grams**; `pr_kind`, `first_log`, `e1rm_g` are computed on the server and recomputed for the exercise after an edit or delete |
 | `habit` | `user_id` | `(user_id, lower(name))` among active | yes | yes | at most 10 active |
 | `habit_tick` | `user_id` | `(habit_id, date)` | yes (cascade) | yes | a row means "done that day" |
-| `google_connection` | `user_id` (PK) | `user_id` | yes (token revoked first) | status and dates only, never tokens | tokens encrypted with `TOKEN_ENC_KEY`; separate from Better Auth's sign-in `account` row |
+| `google_connection` | `user_id` (PK) | `user_id` | yes (token revoked after the delete commits, best effort) | status and dates only, never tokens | tokens encrypted with `TOKEN_ENC_KEY`; separate from Better Auth's sign-in `account` row |
 | `activity_day` | `user_id` | `(user_id, date)` | yes; also on Google disconnect | yes | values as Google returns them, rounded to integers |
 | Better Auth tables | `userId` | per the library | yes (cascade from `user`) | email, name, created date, sign-in methods | sessions in the DB; passwords hashed by Better Auth (see decisions: argon2id) |
 
@@ -202,7 +202,7 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `GET /api/google/connect` | — | 302 to Google consent (state + PKCE in an httpOnly cookie, 10 min) | signed-in | 10 / hour |
 | `GET /api/google/callback` | `code`, `state` | 302 to `/activity?connected=1` or `?error=` | Google redirect | state must match |
 | `POST /api/activity/sync` | — | `{ ok, data: ActivitySyncResult }` (`{ status, lastSyncedAt, error }`) | signed-in, connected, same-origin | 1 per 5 min through `claimed_until` (a held claim returns the stored result) |
-| `GET /api/export?format=json\|csv` | `format` | file download (JSON, or zip of CSVs) | signed-in | 5 / hour |
+| `GET /api/export?format=json\|csv` | `format` | file download (JSON, or a zip of one CSV per table, made with fflate); `trackr-export-YYYY-MM-DD` in the profile's zone; never tokens, hashes or sessions | signed-in | 5 / hour |
 | `GET /api/health` | — | `{ ok, db, version }` | anyone | — |
 
 `Mutation` (Zod discriminated union on `type`; every `id` is a client UUIDv7, so a replay is harmless):
@@ -227,7 +227,7 @@ All through `guarded(schema, fn)`: requires a session, parses with Zod, passes `
 | `createHabit` / `renameHabit` / `setHabitArchived` / `reorderHabits` | `{ name: 1..30 }` / `{ id, name }` / `{ id, archived }` / `{ ids }` | `Habit[]` | 4d |
 | `updatePreferences` | `{ units?, timeZone?, daysPerWeek? }` | `Profile` | 4a |
 | `disconnectGoogle` | `{}` | `{}` (revokes token, deletes `google_connection` and all `activity_day`) | 4g |
-| `deleteAccount` | `{ confirmEmail }` (must equal the account email) | redirect to `/?deleted=1` | 4i, limit 3 / hour |
+| `deleteAccount` | `{ confirmEmail }` (must equal the account email, trimmed, any case) | `{ redirectTo: '/?deleted=1' }`: the client wipes IndexedDB, calls `signOut()` to expire the cookies, then goes there (the action sets no cookie, decisions 2026-12-17) | 4i, limit 3 / hour |
 
 Reads for server-rendered screens are data functions in `src/server/data/` (`getProgress(userId)`, `getLift(userId, exerciseId, range, cursor)`, `getActivity(userId, days)`, `getSettings(userId)`), each filtered by `userId`.
 
@@ -263,7 +263,8 @@ Planned names (M0 creates `.env.example` with these and the env module that fail
 | `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET` | optional (Activity off without) | Fitbit connect; may be the same OAuth client as sign-in |
 | `TOKEN_ENC_KEY` | with Health | 32-byte base64 key for AES-256-GCM token encryption |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional in dev (in-memory outbox) | verification, reset, deletion emails |
-| `FITBIT_ACCESS_CONTACT` | optional | address shown on "Request access" (3a) |
+| `FITBIT_ACCESS_CONTACT` | optional | address shown on "Request access" (3a); the fallback contact on /privacy when it is an email |
+| `CONTACT_EMAIL` | optional (warned on https when neither is set) | contact address on /privacy and /terms |
 | `GOOGLE_OAUTH_URL`, `GOOGLE_TOKEN_URL`, `GOOGLE_HEALTH_API_URL` | dev and e2e only | point the Health flow at the fake Google (`tests/fake-google/`); refused when `BETTER_AUTH_URL` is https |
 | `DISABLE_JOBS` | optional | `1` turns the 60 s tick off (e2e) |
 | `BACKUP_AGE_RECIPIENT`, `RCLONE_*` | backup container only | encrypted off-site backups |

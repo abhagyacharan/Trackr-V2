@@ -1,6 +1,6 @@
 # Spec: M4 account and data
 
-> **Status:** approved 2026-12-17; building on `feat/m4-account-data`.
+> **Status:** approved 2026-12-17; built on `feat/m4-account-data` (wp1–wp3), reviewed and fixed 2026-12-17 (decisions 2026-12-17). Waiting for the push, CI and the maker's read of /privacy and /terms.
 
 ## Goal
 
@@ -111,7 +111,7 @@ export function accountDeletedMessage(): { subject: string; text: string; html: 
 
 ## Out of scope
 
-Changing the email address; changing the password with the old one in the app (the reset link covers it); a PDF report (backlog); undoing a delete; cookie banner (only the session cookie, which is strictly necessary); offline changes to preferences (backlog 2026-12-17).
+Changing the email address; changing the password with the old one in the app (the reset link covers it); a PDF report (backlog); undoing a delete; cookie banner (only strictly necessary cookies: the session, the time-zone cookie, and short-lived ones during Google sign-in and the Fitbit connection); offline changes to preferences (backlog 2026-12-17).
 
 ## Open (for the maker, not blocking the build)
 
