@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!--
+Muscle icons, directions (2026-12-17, after M5). The maker: "we need better icons for muscle groups".
+Today's six (DESIGN.md "Muscle icons") are line drawings of a torso for chest, back, shoulders and legs alike,
+so they read the same at 20 px. Two directions, each drawn on the real places they show: the 36 px row tile
+(1d, 4c, 4e) and the muscle chips (1d, 1e), dark and light.
+- A · Body map: one small figure; the muscle it trains is filled in ink, the rest of the body a faint tint.
+  Back is the figure seen from behind. Reads like every gym app's muscle map; subgroups could later light
+  just their part (upper chest, rear delt).
+- B · Muscle shapes: the muscle itself as a bold filled shape (pecs, lats, delts, a flexed arm, thighs, a six-pack).
+  Each one a different silhouette, so they differ at a glance even at 16 px.
+Tokens only: ink, muted, well, surface; the faint body is currentColor at low opacity.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muscle icons · directions</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  body { margin: 0; background: var(--background); color: var(--ink); font-family: var(--font-body); }
+  .wrap { display: grid; grid-template-columns: 1fr 1fr; }
+  .theme { padding: 28px 24px 36px; background: var(--background); color: var(--ink); }
+  h1 { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; font-size: 26px; margin: 0 0 4px; letter-spacing: .01em; }
+  h2 { font-size: 15px; margin: 28px 0 2px; }
+  p.sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .big { display: flex; gap: 18px; margin: 10px 0 14px; }
+  .big figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .big .tile { width: 56px; height: 56px; border-radius: var(--radius-sm); background: var(--well); display: grid; place-items: center; color: var(--ink); }
+  .list { background: var(--surface); border-radius: 14px; overflow: hidden; max-width: 380px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--hairline); }
+  .row:first-child { border-top: 0; }
+  .lead { width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--well); display: grid; place-items: center; color: var(--muted); flex: none; }
+  .nm { font-weight: 700; font-size: 15px; }
+  .rs { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; max-width: 380px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--well); font-size: 13px; font-weight: 700; color: var(--ink); }
+  .chip.on { background: var(--ink); color: var(--background); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="theme" data-theme="dark" id="dark"></section>
+  <section class="theme" data-theme="light" id="light"></section>
+</div>
+<script>
+const M = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+const LABEL = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', legs: 'Legs', core: 'Core' };
+
+/* Today's line icons (src/modules/exercises/components/muscle-icon.tsx). */
+const NOW = {
+  chest: 'M3 16l2-9c2-1.6 4.5-2.4 7-2.4s5 .8 7 2.4l2 9M6 9.5c1.8 3.2 4.6 3.2 6 .7 1.4 2.5 4.2 2.5 6-.7M12 5v5M7 21l.5-8M17 21l-.5-8',
+  back: 'M3 6c3-2 6-2 9-1 3-1 6-1 9 1l-4 8-1 7H8l-1-7ZM12 5v16M8 8.5c1 1 2 1.5 2.5 3M16 8.5c-1 1-2 1.5-2.5 3',
+  shoulders: 'M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 11c1.2-.7 2.6-1 4-1s2.8.3 4 1M8 11a4 4 0 0 0-5 4v3M16 11a4 4 0 0 1 5 4v3M7 15v6M17 15v6',
+  arms: 'M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1M15 14a5 5 0 0 0-7.584 2M9.964 6.825C8.019 7.977 9.5 13 8 15',
+  legs: 'M5 3h6l-.5 9-1 9H7l-1-9ZM13 3h6l-1 9-1 9h-2.5l-1-9ZM7 12h2.5M14.5 12H17',
+  core: 'M7 3c1 3 1 6 0 9s-1 6 0 9M17 3c-1 3-1 6 0 9s1 6 0 9M12 6v12M10 7.5h4M10 12h4M10 16.5h4',
+};
+const now = (m, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${NOW[m]}"/></svg>`;
+
+/* A · Body map. One figure on a 24 grid; the trained part in ink, the body a faint tint. */
+const BODY = [
+  'M12 .6a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2Z', // head
+  'M7.3 6.1C8.8 5.4 10.4 5.1 12 5.1s3.2.3 4.7 1l-.3 3.6-1 4.3H8.6l-1-4.3Z', // torso
+  'M6.9 6.3C5.3 6.8 4.5 8 4.4 9.6l-.5 5c0 .9 1.5 1 1.7.1L7.3 10Z', // left arm
+  'M17.1 6.3c1.6.5 2.4 1.7 2.5 3.3l.5 5c0 .9-1.5 1-1.7.1L16.7 10Z', // right arm
+  'M8.6 14.4h3.1l-.3 4.4-.4 4.6H9.2l-.5-4.6Z', // left leg
+  'M12.3 14.4h3.1l-.1 4.4-.5 4.6h-1.8l-.4-4.6Z', // right leg
+];
+const HIT = {
+  chest: 'M8 7c1.2-.7 2.5-1 3.7-.9V10c-1.4.9-3 .7-3.8-.4ZM16 7c-1.2-.7-2.5-1-3.7-.9V10c1.4.9 3 .7 3.8-.4Z',
+  back: 'M7.6 6.5c1.3-.6 2.7-.9 4.1-.9v8.2c-1.3-.4-2.5-1.7-3.3-3.4ZM16.4 6.5c-1.3-.6-2.7-.9-4.1-.9v8.2c1.3-.4 2.5-1.7 3.3-3.4Z',
+  shoulders: 'M6.9 6.3C5.3 6.8 4.5 8 4.4 9.6l2.9.3c.1-1.5.6-2.7 1.6-3.6ZM17.1 6.3c1.6.5 2.4 1.7 2.5 3.3l-2.9.3c-.1-1.5-.6-2.7-1.6-3.6Z',
+  arms: 'M4.4 10.1l2.8.3-1.6 4.3c-.2.9-1.7.8-1.7-.1ZM19.6 10.1l-2.8.3 1.6 4.3c.2.9 1.7.8 1.7-.1Z',
+  legs: 'M8.6 14.4h3.1l-.3 4.4-.4 4.6H9.2l-.5-4.6ZM12.3 14.4h3.1l-.1 4.4-.5 4.6h-1.8l-.4-4.6Z',
+  core: 'M8.9 10.3h6.2l-.6 3.6H9.5Z',
+};
+const bodymap = (m, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><g opacity=".3">${BODY.map((d) => `<path d="${d}"/>`).join('')}</g><path d="${HIT[m]}"/>${m === 'back' ? '<path d="M12 5.6v8.2" stroke="var(--well)" stroke-width=".8"/>' : ''}</svg>`;
+
+/* B · Muscle shapes. The muscle itself, filled. */
+const SHAPE = {
+  chest: '<path d="M2.6 7.2C4.8 5 8.4 4.6 11.2 5.4v8.2C8 15.4 4.2 14.4 2.6 11.2Z"/><path d="M21.4 7.2C19.2 5 15.6 4.6 12.8 5.4v8.2c3.2 1.8 7 .8 8.6-2.4Z"/><path d="M6 18.6h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".35"/>',
+  back: '<path d="M2.6 4.6c2.8-.9 5.8-1 8.6-.4v15.2H9.3C7.6 13.6 5.4 8.6 2.6 4.6Z"/><path d="M21.4 4.6c-2.8-.9-5.8-1-8.6-.4v15.2h1.9c1.7-5.8 3.9-10.8 6.7-14.8Z"/>',
+  shoulders: '<circle cx="12" cy="5" r="2.8"/><path d="M6.4 11.6c1.6-1.5 3.5-2.2 5.6-2.2s4 .7 5.6 2.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".35"/><circle cx="5.2" cy="15" r="3.6"/><circle cx="18.8" cy="15" r="3.6"/>',
+  arms: '<path d="M2.8 15.6c0-2.6 1.8-4.4 4.4-4.2 1.9-1.6 4.4-1.9 6.5-.7l.9-5.4c.2-1.2 1-2 2.2-2h1c1.3 0 2.2 1.1 2 2.4l-1.4 9.6c-.5 3.2-2.8 5-6 5H6.6c-2.2 0-3.8-1.6-3.8-3.8Z"/>',
+  legs: '<path d="M4.4 2.6h6.4l-.7 8.6-1 2.2.6 7.8H6.4l-.6-7.8-1.3-2.2Z"/><path d="M13.2 2.6h6.4l-.1 8.6-1.3 2.2-.6 7.8h-3.3l.6-7.8-1-2.2Z"/>',
+  core: '<rect x="6.6" y="3" width="4.6" height="5" rx="1.8"/><rect x="12.8" y="3" width="4.6" height="5" rx="1.8"/><rect x="6.6" y="9.5" width="4.6" height="5" rx="1.8"/><rect x="12.8" y="9.5" width="4.6" height="5" rx="1.8"/><rect x="7" y="16" width="4.2" height="5" rx="1.8"/><rect x="12.8" y="16" width="4.2" height="5" rx="1.8"/>',
+};
+const shapes = (m, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor">${SHAPE[m]}</svg>`;
+
+const ROWS = [['Bench press', 'chest', 'Chest · middle'], ['Lat pulldown', 'back', 'Back · lats'], ['Lateral raise', 'shoulders', 'Shoulders · side delt'], ['Barbell curl', 'arms', 'Arms · biceps'], ['Back squat', 'legs', 'Legs · quads'], ['Hanging leg raise', 'core', 'Core · abs']];
+
+function block(title, sub, fn, leadInk) {
+  return `<h2>${title}</h2><p class="sub">${sub}</p>
+  <div class="big">${M.map((m) => `<figure><div class="tile">${fn(m, 32)}</div>${LABEL[m]}</figure>`).join('')}</div>
+  <div class="list">${ROWS.map(([n, m, r]) => `<div class="row"><span class="lead"${leadInk ? ' style="color:var(--ink)"' : ''}>${fn(m, 20)}</span><div><div class="nm">${n}</div><div class="rs">${r}</div></div></div>`).join('')}</div>
+  <div class="chips">${M.map((m, i) => `<span class="chip${i === 0 ? ' on' : ''}">${fn(m, 16)}${LABEL[m]}</span>`).join('')}</div>`;
+}
+for (const id of ['dark', 'light']) {
+  document.getElementById(id).innerHTML = `<h1>Muscle icons · ${id}</h1>
+  ${block('Now', 'Line torsos: chest, back, shoulders and legs look alike.', now)}
+  ${block('A · Body map', 'One figure; the trained part filled. Back is seen from behind.', bodymap, true)}
+  ${block('B · Muscle shapes', 'The muscle itself, a bold filled silhouette.', shapes, true)}`;
+}
+</script>
+</body>
+</html>
