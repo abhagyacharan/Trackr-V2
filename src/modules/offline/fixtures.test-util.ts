@@ -50,7 +50,7 @@ export function bootstrap(over: Partial<TodayBootstrap> = {}): TodayBootstrap {
     trainedToday: false,
     exercises: [],
     todaySets: [],
-    banners: { verifyEmail: false },
+    banners: { verifyEmail: false, fitbitReconnect: false },
     habits: [],
     week: { start: '2026-12-14', gymDates: [], streakBefore: 0 },
     ...over,

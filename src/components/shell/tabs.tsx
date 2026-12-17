@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { Activity, Calendar, SlidersHorizontal, TrendingUp, ICON_SIZE } from '@/components/icons';
@@ -16,6 +16,24 @@ export const TABS: { key: TabKey; label: string; href: string; Icon: typeof Cale
   { key: 'activity', label: 'Activity', href: '/activity', Icon: Activity },
   { key: 'settings', label: 'Settings', href: '/settings', Icon: SlidersHorizontal },
 ];
+
+const NeedsReconnectContext = createContext(false);
+
+/**
+ * Tells the tab bar that the Google connection is expired: Activity gets a dot (and a spoken
+ * "needs reconnecting"). The (tabs) layout reads the connection on the server and passes a boolean.
+ */
+export function ActivityDotProvider({
+  expired,
+  children,
+}: {
+  expired: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <NeedsReconnectContext.Provider value={expired}>{children}</NeedsReconnectContext.Provider>
+  );
+}
 
 /** The tab a path belongs to: `/progress/bench` is Progress. Null outside the four tabs. */
 export function tabFromPath(pathname: string | null): TabKey | null {
@@ -36,6 +54,7 @@ export function tabFromPath(pathname: string | null): TabKey | null {
  */
 export function TabNav({ active, layout }: { active: TabKey | null; layout: 'island' | 'panel' }) {
   const island = layout === 'island';
+  const needsReconnect = useContext(NeedsReconnectContext);
   const transition = usePillTransition();
   const [tapped, setTapped] = useState<{ from: TabKey | null; to: TabKey } | null>(null);
   const shown = tapped && tapped.from === active ? tapped.to : active;
@@ -48,6 +67,7 @@ export function TabNav({ active, layout }: { active: TabKey | null; layout: 'isl
     <>
       {TABS.map(({ key, label, href, Icon }) => {
         const on = key === shown;
+        const dot = key === 'activity' && needsReconnect;
         return (
           <Link
             key={key}
@@ -57,6 +77,7 @@ export function TabNav({ active, layout }: { active: TabKey | null; layout: 'isl
             prefetch={true}
             onClick={onTap(key)}
             aria-current={key === active ? 'page' : undefined}
+            aria-label={dot ? `${label}, needs reconnecting` : undefined}
             data-tab={key}
             className={cn(
               'relative rounded-full font-semibold text-muted no-underline select-none',
@@ -90,6 +111,18 @@ export function TabNav({ active, layout }: { active: TabKey | null; layout: 'isl
             <span className={cn('relative', island && 'max-w-full truncate leading-none')}>
               {label}
             </span>
+            {dot ? (
+              <i
+                aria-hidden="true"
+                data-dot=""
+                className={cn(
+                  'size-[10px] rounded-full bg-warning',
+                  island
+                    ? 'absolute top-[7px] left-[calc(50%+7px)] shadow-[0_0_0_2px_var(--well)]'
+                    : 'relative ml-auto',
+                )}
+              />
+            ) : null}
           </Link>
         );
       })}

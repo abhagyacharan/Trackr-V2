@@ -46,7 +46,7 @@ export async function getJson<T>(engine: OfflineEngine, path: string): Promise<F
 export const liftKey = (exerciseId: string, range: LiftRange) => `lift:${exerciseId}:${range}`;
 export const PROGRESS_KEY = 'progress';
 
-abstract class CachedRead<T> {
+export abstract class CachedRead<T> {
   snapshot: ReadSnapshot<T> = { data: null, status: 'loading', loadingMore: false };
   private listeners = new Set<() => void>();
   private outcome: Outcome = 'pending';

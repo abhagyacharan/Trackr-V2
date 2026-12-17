@@ -22,6 +22,13 @@
       "when": 1797345851869,
       "tag": "0002_m2_habits",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797463479801,
+      "tag": "0003_m3_activity",
+      "breakpoints": true
     }
   ]
 }

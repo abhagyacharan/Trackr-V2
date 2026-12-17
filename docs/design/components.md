@@ -69,6 +69,9 @@
 | Habit row (handle, name, last-7 squares, options) | 4d | shadcn `item` + Dice UI `sortable` (as 4b) + `responsive-sheet` popover for the row menu (`habit-menu.tsx`) | the seven squares are ours (eight-pixel squares in `good` or hairline); archive folds the row out in 200 ms (a grid-rows transition), Undo in a Sonner toast |
 | Suggestion chip | 4d empty | shadcn `button` (secondary, small, pill) | one tap adds the habit |
 | Exercise list row | 4e | shadcn `item` + `muscle-icon`; search is `input-group` | the same row look as 1d and 4b; archived ones collapse under "Show archived" with Restore |
+| Activity tiles (today's four numbers, 7-day averages) | 3a | ours (`src/modules/activity/components/activity-tiles.tsx`): surface cards on the grid, numbers via NumberFlow (`AnimatedNumber`) | 2 × 2 on the phone, a row of four on desktop; plate blue numbers, muted when access ended; screen readers get "Steps: 8,412" |
+| Activity chart card and day card | 3a | shadcn `toggle-group` (metric, range) + our `BarChart`; the day card is ours (`day-card.tsx`) | steps first; today chosen at first; "Gym day" in words beside the ink square |
+| Connect Fitbit card | 3a | ours (`connect-card.tsx`): `button` (act variant, as a link to `/api/google/connect`) + `alert` (bad) for Google's `?error=` | what is read and never read; "Invite-only while in testing · Request access" (mailto `FITBIT_ACCESS_CONTACT`, hidden when unset); disabled offline |
 
 ### Overlays and feedback
 
@@ -85,9 +88,10 @@
 | Component | Why ours |
 | --- | --- |
 | Plate bar (streak) | the product's signature, an SVG drawn for Trackr (DESIGN.md) |
-| Charts (2a, 2b) | small SVG charts; no chart library (decisions 2026-12-13) |
+| Charts (2a, 2b, 3a) | small SVG charts; no chart library (decisions 2026-12-13) |
 | LineChart (2b) | `src/components/charts/line-chart.tsx` (+ `line-geometry.ts`): one series, PR days as red dots, 3 y labels, month labels, crosshair and tooltip on tap or hover, Left / Right read each day; viewBox follows the drawn width so text stays at `--text-chart` |
 | Sparkline (2a) | `src/components/charts/sparkline.tsx`: the last 8 logged days, 72 × 28, ink line and end dot; `aria-hidden` (the row says the numbers) |
+| BarChart (3a) | `src/components/charts/bar-chart.tsx`: one value per day as plate-blue bars with 4 px rounded tops, a dashed average line, an ink square under each gym day; tap or Left / Right (Home / End) choose a bar (the others dim); bars redraw in place (no grow-from-zero); a day without data draws no bar, a 0 a stub; viewBox follows the drawn width |
 | Muscle icons | six drawn in Lucide's style (DESIGN.md) |
 | Loaded bar | the signature loading indicator, already built |
 

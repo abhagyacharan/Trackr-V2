@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/shell/app-shell';
+import { ActivityDotProvider } from '@/components/shell/tabs';
 import { Toaster } from '@/components/ui/sonner';
 import { requireUser } from '@/server/auth/session';
+import { getGoogleStatus } from '@/server/data/activity';
 import { getOnboardingState } from '@/server/data/onboarding';
 
 /**
@@ -13,12 +15,17 @@ import { getOnboardingState } from '@/server/data/onboarding';
  */
 export default async function TabsLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const { step } = await getOnboardingState(user.id);
+  const [{ step }, googleStatus] = await Promise.all([
+    getOnboardingState(user.id),
+    getGoogleStatus(user.id),
+  ]);
   if (step) redirect(`/onboarding/${step}`);
   return (
-    <AppShell>
-      {children}
-      <Toaster />
-    </AppShell>
+    <ActivityDotProvider expired={googleStatus === 'expired'}>
+      <AppShell>
+        {children}
+        <Toaster />
+      </AppShell>
+    </ActivityDotProvider>
   );
 }

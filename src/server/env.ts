@@ -25,9 +25,17 @@ const schema = z.object({
   BACKUP_AGE_RECIPIENT: optional(z.string()),
   // "1" exposes GET /api/dev/outbox (dev and e2e only); ignored while RESEND_API_KEY is set.
   ENABLE_DEV_OUTBOX: optional(z.enum(['0', '1'])),
+  // Google base URLs, overridden only by the e2e suite's fake Google (refused on https).
+  GOOGLE_OAUTH_URL: optional(z.url()),
+  GOOGLE_TOKEN_URL: optional(z.url()),
+  GOOGLE_HEALTH_API_URL: optional(z.url()),
+  // "1" keeps the background job tick off (tests, e2e, one-off scripts).
+  DISABLE_JOBS: optional(z.enum(['0', '1'])),
 });
 
 export type Env = z.infer<typeof schema>;
+
+const GOOGLE_URL_VARS = ['GOOGLE_OAUTH_URL', 'GOOGLE_TOKEN_URL', 'GOOGLE_HEALTH_API_URL'] as const;
 
 export class EnvError extends Error {
   constructor(public readonly problems: string[]) {
@@ -62,9 +70,29 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     if (e.EMAIL_FROM == null) problems.push('EMAIL_FROM is required when BETTER_AUTH_URL is https');
     if (e.ENABLE_DEV_OUTBOX === '1')
       problems.push('ENABLE_DEV_OUTBOX must not be on when BETTER_AUTH_URL is https');
+    for (const name of GOOGLE_URL_VARS) {
+      if (e[name] != null) problems.push(`${name} must not be set when BETTER_AUTH_URL is https`);
+    }
     if (problems.length) throw new EnvError(problems);
   }
   return e;
+}
+
+/** Google's real endpoints, used unless the env overrides them (e2e only). */
+export const GOOGLE_URL_DEFAULTS = {
+  oauth: 'https://accounts.google.com',
+  token: 'https://oauth2.googleapis.com',
+  healthApi: 'https://health.googleapis.com',
+} as const;
+
+/** The Google base URLs to call (no trailing slash): the env's overrides or the defaults. */
+export function googleUrls(e: Env): { oauth: string; token: string; healthApi: string } {
+  const strip = (u: string) => u.replace(/\/+$/, '');
+  return {
+    oauth: strip(e.GOOGLE_OAUTH_URL ?? GOOGLE_URL_DEFAULTS.oauth),
+    token: strip(e.GOOGLE_TOKEN_URL ?? GOOGLE_URL_DEFAULTS.token),
+    healthApi: strip(e.GOOGLE_HEALTH_API_URL ?? GOOGLE_URL_DEFAULTS.healthApi),
+  };
 }
 
 export function features(e: Env) {
