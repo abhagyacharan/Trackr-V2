@@ -21,6 +21,7 @@ function activity(lastSyncedAt: string | null = null, steps: number | null = nul
     },
     units: 'kg',
     today: '2026-12-14',
+    timeZone: 'Europe/London',
     days: [
       {
         date: '2026-12-14',

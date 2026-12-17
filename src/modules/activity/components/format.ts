@@ -1,5 +1,6 @@
 // 3a's numbers and words, pure so they are tested on their own (screen 3a, flows/03-activity.md).
-import { format } from 'date-fns';
+import { TZDate } from '@date-fns/tz';
+import { format, isSameDay } from 'date-fns';
 import { formatDay } from '@/modules/today/format-date';
 import type { ActivityDayDto, ActivityDayValues, ActivityDto } from '../types';
 
@@ -58,22 +59,21 @@ export function hasAnyData(days: readonly ActivityDayValues[]): boolean {
   );
 }
 
-const sameLocalDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-
-/** When the last sync ran, on this device's clock: "18:20" today, else "Fri 11 Dec". */
-export function syncedLabel(iso: string, now: Date = new Date()): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  return sameLocalDay(at, now) ? format(at, 'HH:mm') : format(at, 'EEE d MMM');
+/**
+ * When the last sync ran, in the profile's time zone (as 4f says it): "18:20" today, else
+ * "Fri 11 Dec".
+ */
+export function syncedLabel(iso: string, timeZone: string, now: Date = new Date()): string {
+  const raw = new Date(iso);
+  if (Number.isNaN(raw.getTime())) return '';
+  const at = new TZDate(raw, timeZone);
+  return isSameDay(at, new TZDate(now, timeZone)) ? format(at, 'HH:mm') : format(at, 'EEE d MMM');
 }
 
 /** "Fri 11 Dec": the day of the last sync (the expired banner's "Data up to …"). */
-export function syncedDay(iso: string): string {
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? '' : format(at, 'EEE d MMM');
+export function syncedDay(iso: string, timeZone: string): string {
+  const raw = new Date(iso);
+  return Number.isNaN(raw.getTime()) ? '' : format(new TZDate(raw, timeZone), 'EEE d MMM');
 }
 
 /** The header's line: "Fitbit · synced 18:20", "Synced Fri 11 Dec" (expired), "" (none). */
@@ -81,7 +81,7 @@ export function metaLine(data: ActivityDto, now: Date = new Date()): string {
   const c = data.connection;
   if (c.status === 'none') return '';
   if (!c.lastSyncedAt) return 'Fitbit · not synced yet';
-  const when = syncedLabel(c.lastSyncedAt, now);
+  const when = syncedLabel(c.lastSyncedAt, data.timeZone, now);
   if (c.status === 'expired' || c.status === 'error' || c.lastError) return `Synced ${when}`;
   return `Fitbit · synced ${when}`;
 }

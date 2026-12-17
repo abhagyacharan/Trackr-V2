@@ -12,6 +12,7 @@ import {
   hasAnyData,
   metaLine,
   shouldSyncOnOpen,
+  syncedDay,
   syncedLabel,
   xLabel,
 } from './format';
@@ -40,6 +41,7 @@ function dto(over: Partial<ActivityDto['connection']> = {}, rest: Partial<Activi
     },
     units: 'kg',
     today: '2026-12-13',
+    timeZone: 'Europe/London',
     days: [],
     avg7: { steps: null, activeMinutes: null, caloriesKcal: null, distanceM: null },
     accessContact: null,
@@ -75,27 +77,32 @@ describe('hasAnyData', () => {
 });
 
 describe('sync times', () => {
-  it('says the time for a sync today and the day for an older one', () => {
-    const now = new Date(2026, 11, 13, 19, 0);
-    expect(syncedLabel(new Date(2026, 11, 13, 18, 20).toISOString(), now)).toBe('18:20');
-    expect(syncedLabel(new Date(2026, 11, 11, 9, 5).toISOString(), now)).toBe('Fri 11 Dec');
+  it('says the time for a sync today and the day for an older one, in the profile time zone', () => {
+    const now = new Date('2026-12-13T19:00:00Z');
+    expect(syncedLabel('2026-12-13T18:20:00Z', 'Europe/London', now)).toBe('18:20');
+    expect(syncedLabel('2026-12-11T09:05:00Z', 'Europe/London', now)).toBe('Fri 11 Dec');
+    // 19:00 UTC is already the 14th in Kolkata, so a sync at 05:00 there on the 13th is a day.
+    expect(syncedLabel('2026-12-12T23:30:00Z', 'Asia/Kolkata', now)).toBe('Sun 13 Dec');
+    expect(syncedLabel('2026-12-13T18:50:00Z', 'Asia/Kolkata', now)).toBe('00:20');
   });
 
   it('heads the screen with the sync in words', () => {
-    const now = new Date(2026, 11, 13, 19, 0);
-    const at = new Date(2026, 11, 13, 18, 20).toISOString();
+    const now = new Date('2026-12-13T19:00:00Z');
+    const at = '2026-12-13T18:20:00Z';
     expect(metaLine(dto({ lastSyncedAt: at }), now)).toBe('Fitbit · synced 18:20');
     expect(metaLine(dto({ lastSyncedAt: at, lastError: 'rate_limited' }), now)).toBe(
       'Synced 18:20',
     );
-    expect(
-      metaLine(
-        dto({ status: 'expired', lastSyncedAt: new Date(2026, 11, 11, 8).toISOString() }),
-        now,
-      ),
-    ).toBe('Synced Fri 11 Dec');
+    expect(metaLine(dto({ status: 'expired', lastSyncedAt: '2026-12-11T08:00:00Z' }), now)).toBe(
+      'Synced Fri 11 Dec',
+    );
     expect(metaLine(dto({ status: 'none' }), now)).toBe('');
     expect(metaLine(dto(), now)).toBe('Fitbit · not synced yet');
+  });
+
+  it('names the day of the last sync in the profile time zone', () => {
+    expect(syncedDay('2026-12-12T23:30:00Z', 'Europe/London')).toBe('Sat 12 Dec');
+    expect(syncedDay('2026-12-12T23:30:00Z', 'Asia/Kolkata')).toBe('Sun 13 Dec');
   });
 });
 

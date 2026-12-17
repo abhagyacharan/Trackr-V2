@@ -31,6 +31,16 @@ const emptyValues = (): ActivityDayValues => ({
 });
 
 /** The user's Google connection for 4f / 3a; status 'none' with nulls when there is none. */
+/** Only the connection's status (the tab dot, on every tab page): one row, no day count. */
+export async function getGoogleStatus(userId: string): Promise<GoogleConnectionDto['status']> {
+  const [row] = await db
+    .select({ status: googleConnection.status })
+    .from(googleConnection)
+    .where(eq(googleConnection.userId, userId))
+    .limit(1);
+  return row?.status ?? 'none';
+}
+
 export async function getGoogleConnection(userId: string): Promise<GoogleConnectionDto> {
   const [[row], [days]] = await Promise.all([
     db
@@ -152,6 +162,7 @@ export async function getActivity(userId: string, now: Date = new Date()): Promi
     connection,
     units: profile.units,
     today,
+    timeZone: profile.timeZone,
     days,
     avg7: average7(days),
     accessContact: env.FITBIT_ACCESS_CONTACT ?? null,

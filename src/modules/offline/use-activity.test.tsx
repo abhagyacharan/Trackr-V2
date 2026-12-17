@@ -21,6 +21,7 @@ const activity = (steps: number | null): ActivityDto => ({
   },
   units: 'kg',
   today: '2026-12-14',
+  timeZone: 'Europe/London',
   days: [],
   avg7: { steps, activeMinutes: null, caloriesKcal: null, distanceM: null },
   accessContact: null,
