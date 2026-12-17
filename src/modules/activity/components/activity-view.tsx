@@ -15,18 +15,28 @@ import { cn } from '@/lib/cn';
 import { useActivity } from '@/modules/offline/use-activity';
 import { OfflineBar, useNoDataFailed } from '@/modules/progress/components/parts';
 import type { ActivityDayValues, ActivityDto } from '../types';
+import { SleepHeart } from './sleep-heart';
 import { ActivityChart } from './activity-chart';
 import { ActivityBlocks, ActivitySkeleton } from './activity-skeleton';
 import { ActivityTiles } from './activity-tiles';
 import { CONNECT_ERRORS, ConnectButton, ConnectCard, isConnectError } from './connect-card';
-import { hasAnyData, metaLine, shouldSyncOnOpen, syncedDay, syncedLabel } from './format';
+import {
+  NO_HEALTH,
+  hasAnyData,
+  metaLine,
+  shouldSyncOnOpen,
+  syncedDay,
+  syncedLabel,
+} from './format';
 
 // 3a Activity (flows/03-activity.md, screen 3a): how active I have been, next to my gym days.
 // Reads through the offline client (useActivity): the cached copy at once, then the server's.
 // On open it syncs with Fitbit when the last sync is missing or over an hour old, and always on
 // the way back from Google (?connected=1, then dropped from the address). States: loading, not
 // set up on this server, not connected (with Google's ?error=), first sync, no Fitbit data,
-// filled, expired (reconnect, data kept), sync error (Retry), offline from the cache.
+// filled, expired (reconnect, data kept), sync error (Retry), offline from the cache. Since M6
+// the filled screen has the "Sleep and heart" section under the tiles (sleep-heart.tsx), the
+// chart's sleep and heart chips and the day card's Night line, each only for what is granted.
 
 const TITLE = 'font-display font-black uppercase tracking-[.005em] text-ink';
 
@@ -234,7 +244,7 @@ export function ActivityView() {
         </>
       );
     } else {
-      body = <Filled data={data} top={top} stale={c.status === 'expired'} />;
+      body = <Filled data={data} top={top} stale={c.status === 'expired'} offline={offline} />;
     }
   }
 
@@ -259,18 +269,39 @@ export function ActivityView() {
   );
 }
 
-function Filled({ data, top, stale }: { data: ActivityDto; top: React.ReactNode; stale: boolean }) {
+function Filled({
+  data,
+  top,
+  stale,
+  offline,
+}: {
+  data: ActivityDto;
+  top: React.ReactNode;
+  stale: boolean;
+  offline: boolean;
+}) {
+  // "Sleep last night" is the night that ended today: no fall back to an earlier one.
   const todayRow = data.days.find((d) => d.date === data.today) ?? null;
   return (
     <>
       {top}
       <ActivityTiles today={todayRow ?? NONE} avg7={data.avg7} units={data.units} stale={stale} />
+      <SleepHeart
+        grants={data.grants}
+        today={todayRow ?? NO_HEALTH}
+        avg7={data.avg7}
+        timeZone={data.timeZone}
+        stale={stale}
+        offline={offline}
+      />
       <ActivityChart
         className="mt-3"
         days={data.days}
         today={data.today}
         avg7={data.avg7}
         units={data.units}
+        grants={data.grants}
+        timeZone={data.timeZone}
       />
     </>
   );
@@ -297,8 +328,8 @@ function Header({ meta, manage = false }: { meta: string; manage?: boolean }) {
         <h1 className={`${TITLE} text-2xl leading-[.9]`}>Activity</h1>
         <p className="mt-[6px] text-sm text-muted">{meta || 'Fitbit not connected'}</p>
         <p className="mt-5 text-sm text-muted">
-          Steps, active minutes, calories and distance from Fitbit, through Google. Gym days are
-          marked.
+          Steps, active minutes, calories, distance, sleep and heart from Fitbit, through Google.
+          Gym days are marked.
         </p>
         {manage ? (
           <Button variant="secondary" asChild className="mt-4 self-start">

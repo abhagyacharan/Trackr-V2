@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActivityDto } from '@/modules/activity/types';
-import { ACTIVITY_KEY, ActivityRead } from './activity-read';
+import { ACTIVITY_KEY, ActivityRead, normaliseActivity } from './activity-read';
 import { OfflineEngine } from './engine';
 import { bootstrap, vid } from './fixtures.test-util';
 import { deleteStores, openStore } from './store';
@@ -204,6 +204,81 @@ describe('ActivityRead', () => {
     await r.sync();
     expect(r.getView()).toMatchObject({ status: 'offline', syncing: false });
     expect(r.snapshot.data).not.toBeNull();
+    await e.close();
+    await deleteStores(h.userId);
+  });
+});
+
+/** What a build before M6 kept: no grants, days and averages without sleep and heart. */
+function preM6(): ActivityDto {
+  const d = activity('2026-12-14T10:00:00.000Z', 8412);
+  const rest: Partial<ActivityDto> = { ...d };
+  delete rest.grants;
+  const connection: Partial<ActivityDto['connection']> = { ...d.connection };
+  delete connection.grants;
+  return {
+    ...rest,
+    connection,
+    days: d.days.map((day) => ({
+      date: day.date,
+      steps: day.steps,
+      activeMinutes: null,
+      caloriesKcal: null,
+      distanceM: null,
+      gym: false,
+      lifts: [],
+    })),
+    avg7: { steps: 8412, activeMinutes: null, caloriesKcal: null, distanceM: null },
+  } as unknown as ActivityDto;
+}
+
+describe('normaliseActivity', () => {
+  it('reads a copy cached before M6 as not granted, every sleep and heart value null', () => {
+    const n = normaliseActivity(preM6());
+    expect(n.grants).toEqual({ sleep: false, heart: false });
+    expect(n.connection.grants).toEqual({ sleep: false, heart: false });
+    expect(n.days[0]).toMatchObject({
+      steps: 8412,
+      sleepMin: null,
+      inBedMin: null,
+      deepMin: null,
+      lightMin: null,
+      remMin: null,
+      awakeMin: null,
+      sleepStart: null,
+      sleepEnd: null,
+      restingHr: null,
+      hrvMs: null,
+    });
+    expect(n.avg7).toEqual({
+      steps: 8412,
+      activeMinutes: null,
+      caloriesKcal: null,
+      distanceM: null,
+      sleepMin: null,
+      restingHr: null,
+      hrvMs: null,
+    });
+  });
+
+  it('leaves a complete copy as it is', () => {
+    const d = activity();
+    expect(normaliseActivity(d)).toBe(d);
+  });
+
+  it('the view of a pre-M6 cached copy is normalised (offline)', async () => {
+    const h = harness();
+    h.state.online = false;
+    const e = h.make();
+    e.writeCache(ACTIVITY_KEY, preM6());
+    const r = new ActivityRead(e, h.fetchFn);
+    r.start();
+    await until(() => r.getView().status === 'offline');
+    const v = r.getView();
+    expect(v.data?.grants).toEqual({ sleep: false, heart: false });
+    expect(v.data?.days[0].sleepMin).toBeNull();
+    expect(v.data?.avg7.hrvMs).toBeNull();
+    expect(r.getView()).toBe(v);
     await e.close();
     await deleteStores(h.userId);
   });

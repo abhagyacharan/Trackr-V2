@@ -2,19 +2,102 @@
 import { TZDate } from '@date-fns/tz';
 import { format, isSameDay } from 'date-fns';
 import { formatDay } from '@/modules/today/format-date';
-import type { ActivityDayDto, ActivityDayValues, ActivityDto } from '../types';
+import type {
+  ActivityDayDto,
+  ActivityDayValues,
+  ActivityDto,
+  HealthDayValues,
+  HealthGrants,
+} from '../types';
 
 export type Units = ActivityDto['units'];
 
-/** The chart's metrics, steps first (flows/03 decided 1). */
-export type ChartMetric = 'steps' | 'activeMinutes' | 'caloriesKcal';
+/** The chart's metrics, steps first (flows/03 decided 1); sleep and heart since M6. */
+export type ChartMetric =
+  'steps' | 'activeMinutes' | 'caloriesKcal' | 'sleepMin' | 'restingHr' | 'hrvMs';
 export type ChartRange = 7 | 30;
 
-export const CHART_METRICS: readonly { key: ChartMetric; label: string; unit: string }[] = [
+export const CHART_METRICS: readonly {
+  key: ChartMetric;
+  label: string;
+  unit: string;
+  /** The scope the metric needs; none for activity. */
+  grant?: keyof HealthGrants;
+}[] = [
   { key: 'steps', label: 'Steps', unit: 'steps' },
   { key: 'activeMinutes', label: 'Active min', unit: 'active min' },
   { key: 'caloriesKcal', label: 'Calories', unit: 'kcal' },
+  { key: 'sleepMin', label: 'Sleep', unit: 'asleep', grant: 'sleep' },
+  { key: 'restingHr', label: 'Resting HR', unit: 'bpm resting', grant: 'heart' },
+  { key: 'hrvMs', label: 'HRV', unit: 'ms HRV', grant: 'heart' },
 ];
+
+/** The chart's metric chips: activity's three, then the granted sleep and heart ones. */
+export function metricsFor(grants: HealthGrants): typeof CHART_METRICS {
+  return CHART_METRICS.filter((m) => !m.grant || grants[m.grant]);
+}
+
+/** No sleep or heart scope granted (an ActivityDto cached before M6 reads as this). */
+export const NO_GRANTS: HealthGrants = { sleep: false, heart: false };
+
+/** A day without sleep or heart values. */
+export const NO_HEALTH: HealthDayValues = {
+  sleepMin: null,
+  inBedMin: null,
+  deepMin: null,
+  lightMin: null,
+  remMin: null,
+  awakeMin: null,
+  sleepStart: null,
+  sleepEnd: null,
+  restingHr: null,
+  hrvMs: null,
+};
+
+/** Whole minutes as hours and minutes: 432 → { h: 7, m: 12 }. */
+export function hoursMinutes(min: number): { h: number; m: number } {
+  const t = Math.max(0, Math.round(min));
+  return { h: Math.floor(t / 60), m: t % 60 };
+}
+
+/** "7 h 12" (the stage key, the day card, the chart's average); "20 m" under an hour. */
+export function durationShort(min: number): string {
+  const { h, m } = hoursMinutes(min);
+  return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} m`;
+}
+
+/** "6 h 58 m" (the tile's 7-day average); "45 m" under an hour. */
+export function durationLong(min: number): string {
+  const { h, m } = hoursMinutes(min);
+  return h ? `${h} h ${m} m` : `${m} m`;
+}
+
+/** What a screen reader says: "7 hours 12 minutes", "1 hour", "45 minutes". */
+export function durationSpoken(min: number): string {
+  const { h, m } = hoursMinutes(min);
+  const hs = h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '';
+  const ms = m || !h ? `${m} ${m === 1 ? 'minute' : 'minutes'}` : '';
+  return [hs, ms].filter(Boolean).join(' ');
+}
+
+/** "23:18": an instant read in the profile's time zone; '' if it does not parse. */
+export function clockTime(iso: string, timeZone: string): string {
+  const raw = new Date(iso);
+  return Number.isNaN(raw.getTime()) ? '' : format(new TZDate(raw, timeZone), 'HH:mm');
+}
+
+/** "23:18 → 06:52", or null when the night has no times. */
+export function bedWake(day: Partial<HealthDayValues>, timeZone: string): string | null {
+  if (!day.sleepStart || !day.sleepEnd) return null;
+  const a = clockTime(day.sleepStart, timeZone);
+  const b = clockTime(day.sleepEnd, timeZone);
+  return a && b ? `${a} → ${b}` : null;
+}
+
+/** "today", or the weekday of the wake date ("Thursday"): the day card's "woke …". */
+export function wokeDay(date: string, today: string): string {
+  return date === today ? 'today' : format(new Date(`${date}T12:00:00`), 'EEEE');
+}
 
 /** How old the last sync may be before opening 3a syncs again (flows/03 "Sync"). */
 export const SYNC_STALE_MS = 60 * 60 * 1000;
@@ -51,11 +134,19 @@ export function formatValue(key: keyof ActivityDayValues, v: number | null, unit
   return key === 'distanceM' ? formatDistance(v, units) : formatInt(v);
 }
 
-/** Whether any of the 30 days has a value. */
-export function hasAnyData(days: readonly ActivityDayValues[]): boolean {
+/** Whether any of the 30 days has a value (activity, sleep or heart). */
+export function hasAnyData(
+  days: readonly (ActivityDayValues & Partial<HealthDayValues>)[],
+): boolean {
   return days.some(
     (d) =>
-      d.steps != null || d.activeMinutes != null || d.caloriesKcal != null || d.distanceM != null,
+      d.steps != null ||
+      d.activeMinutes != null ||
+      d.caloriesKcal != null ||
+      d.distanceM != null ||
+      d.sleepMin != null ||
+      d.restingHr != null ||
+      d.hrvMs != null,
   );
 }
 
@@ -126,16 +217,42 @@ export function chartDays(days: readonly ActivityDayDto[], range: ChartRange): A
   return days.slice(-range);
 }
 
-/** "Steps per day for 7 days, 7-day average 7,521. Gym days: Monday, Thursday and Sunday." */
+/** The chart's value of one day: sleep in hours, the rest as they are. */
+export function chartValue(day: ActivityDayDto, metric: ChartMetric): number | null {
+  const v = day[metric];
+  if (v == null) return null;
+  return metric === 'sleepMin' ? v / 60 : v;
+}
+
+/** The chart's average label: "avg 7,521", "avg 6 h 58" (sleep). */
+export function avgLabel(metric: ChartMetric, avg: number): string {
+  return `avg ${metric === 'sleepMin' ? durationShort(avg) : formatInt(avg)}`;
+}
+
+const WHAT: Record<ChartMetric, string> = {
+  steps: 'Steps per day',
+  activeMinutes: 'Active minutes per day',
+  caloriesKcal: 'Calories per day',
+  sleepMin: 'Time asleep per night',
+  restingHr: 'Resting heart rate per day',
+  hrvMs: 'HRV per day',
+};
+
+/** One value as a screen reader says it: "11,204 steps", "7 hours 12 minutes asleep", "58 bpm". */
+function spokenValue(metric: ChartMetric, v: number): string {
+  if (metric === 'sleepMin') return `${durationSpoken(v)} asleep`;
+  if (metric === 'restingHr') return `${formatInt(v)} bpm`;
+  if (metric === 'hrvMs') return `${formatInt(v)} ms`;
+  return `${formatInt(v)} ${CHART_METRICS.find((x) => x.key === metric)!.unit}`;
+}
+
+/** "Steps per day for 7 days, 7-day average 7,521 steps. Gym days: Monday, Thursday and Sunday." */
 export function chartSummary(
   metric: ChartMetric,
   days: readonly ActivityDayDto[],
   avg: number | null,
 ): string {
-  const m = CHART_METRICS.find((x) => x.key === metric)!;
-  const what =
-    metric === 'steps' ? 'Steps' : metric === 'activeMinutes' ? 'Active minutes' : 'Calories';
-  const avgText = avg != null ? `, 7-day average ${formatInt(avg)} ${m.unit}` : '';
+  const avgText = avg != null ? `, 7-day average ${spokenValue(metric, avg)}` : '';
   const gym = days.filter((d) => d.gym);
   let gymText = 'No gym days.';
   if (gym.length && days.length <= 7) {
@@ -145,13 +262,12 @@ export function chartSummary(
     gymText = `${gym.length} gym ${gym.length === 1 ? 'day' : 'days'}.`;
   }
   const n = `${days.length} ${days.length === 1 ? 'day' : 'days'}`;
-  return `${what} per day for ${n}${avgText}. ${gymText}`;
+  return `${WHAT[metric]} for ${n}${avgText}. ${gymText}`;
 }
 
 /** What a screen reader says for one bar: "Thursday 10 December: 11,204 steps, gym day". */
 export function barText(day: ActivityDayDto, metric: ChartMetric, today: string): string {
-  const m = CHART_METRICS.find((x) => x.key === metric)!;
   const v = day[metric];
   const title = day.date === today ? 'Today' : formatDay(day.date, 'long', today);
-  return `${title}: ${v == null ? 'no data' : `${formatInt(v)} ${m.unit}`}${day.gym ? ', gym day' : ''}`;
+  return `${title}: ${v == null ? 'no data' : spokenValue(metric, v)}${day.gym ? ', gym day' : ''}`;
 }

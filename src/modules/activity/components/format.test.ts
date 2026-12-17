@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityDayDto, ActivityDto } from '../types';
 import {
   SYNC_STALE_MS,
+  avgLabel,
   barText,
+  bedWake,
+  chartValue,
+  clockTime,
+  durationLong,
+  durationShort,
+  durationSpoken,
+  metricsFor,
+  wokeDay,
   chartSummary,
   dayTitle,
   distanceIn,
@@ -176,5 +185,68 @@ describe('chart words', () => {
       'Thursday 10 December: 11,204 steps, gym day',
     );
     expect(barText(day('2026-12-13'), 'caloriesKcal', '2026-12-13')).toBe('Today: no data');
+  });
+});
+
+describe('sleep and heart (M6)', () => {
+  it('writes durations short, long and as a screen reader says them', () => {
+    expect(durationShort(432)).toBe('7 h 12');
+    expect(durationShort(425)).toBe('7 h 05');
+    expect(durationShort(20)).toBe('20 m');
+    expect(durationLong(418)).toBe('6 h 58 m');
+    expect(durationLong(45)).toBe('45 m');
+    expect(durationSpoken(432)).toBe('7 hours 12 minutes');
+    expect(durationSpoken(61)).toBe('1 hour 1 minute');
+    expect(durationSpoken(120)).toBe('2 hours');
+    expect(durationSpoken(0)).toBe('0 minutes');
+    expect(durationSpoken(417.6)).toBe('6 hours 58 minutes');
+  });
+
+  it('reads bed and wake times in the profile time zone', () => {
+    const night = { sleepStart: '2026-12-12T23:18:00Z', sleepEnd: '2026-12-13T06:52:00Z' };
+    expect(bedWake(night, 'Europe/London')).toBe('23:18 → 06:52');
+    expect(bedWake(night, 'Asia/Kolkata')).toBe('04:48 → 12:22');
+    expect(bedWake({ sleepStart: null, sleepEnd: null }, 'UTC')).toBeNull();
+    expect(clockTime('nope', 'UTC')).toBe('');
+    expect(wokeDay('2026-12-13', '2026-12-13')).toBe('today');
+    expect(wokeDay('2026-12-10', '2026-12-13')).toBe('Thursday');
+  });
+
+  it('offers only the granted metrics, activity first', () => {
+    const keys = (g: { sleep: boolean; heart: boolean }) => metricsFor(g).map((m) => m.label);
+    expect(keys({ sleep: false, heart: false })).toEqual(['Steps', 'Active min', 'Calories']);
+    expect(keys({ sleep: true, heart: false })).toEqual([
+      'Steps',
+      'Active min',
+      'Calories',
+      'Sleep',
+    ]);
+    expect(keys({ sleep: false, heart: true })).toEqual([
+      'Steps',
+      'Active min',
+      'Calories',
+      'Resting HR',
+      'HRV',
+    ]);
+    expect(keys({ sleep: true, heart: true })).toHaveLength(6);
+  });
+
+  it('plots sleep in hours and labels its average in hours and minutes', () => {
+    const d = day('2026-12-13', { sleepMin: 432, restingHr: 58, gym: true });
+    expect(chartValue(d, 'sleepMin')).toBe(7.2);
+    expect(chartValue(d, 'restingHr')).toBe(58);
+    expect(chartValue(d, 'hrvMs')).toBeNull();
+    expect(avgLabel('sleepMin', 418)).toBe('avg 6 h 58');
+    expect(avgLabel('steps', 7521)).toBe('avg 7,521');
+    expect(barText(d, 'sleepMin', '2026-12-13')).toBe('Today: 7 hours 12 minutes asleep, gym day');
+    expect(barText(d, 'restingHr', '2026-12-13')).toBe('Today: 58 bpm, gym day');
+    expect(chartSummary('hrvMs', [d], 40)).toBe(
+      'HRV per day for 1 day, 7-day average 40 ms. Gym days: Sunday.',
+    );
+  });
+
+  it('counts a day with only sleep or heart values as data', () => {
+    expect(hasAnyData([day('2026-12-13', { restingHr: 58 })])).toBe(true);
+    expect(hasAnyData([day('2026-12-13')])).toBe(false);
   });
 });
