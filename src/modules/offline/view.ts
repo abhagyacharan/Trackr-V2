@@ -2,7 +2,7 @@
 // (the cached bootstrap with the queued mutations applied on top) and the client's PR preview.
 // The server's answer always wins: these only decide what shows until it arrives.
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
-import { e1rmG, prOrder } from '@/modules/lifts/pr';
+import { computePrs, e1rmG, prOrder } from '@/modules/lifts/pr';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import { addDays } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
@@ -15,7 +15,8 @@ type NewSet = Pick<SetDto, 'id' | 'exerciseId' | 'date' | 'weightG' | 'reps' | '
  * The client's PR preview for `set` (same rules as computePrs in lifts/pr.ts), from what the
  * bootstrap knows: the exercise's bests up to its date (`bestByReps`, `bestE1rmG`), whether
  * it has earlier sessions (`lastSession`), and the date's sets logged before this one.
- * - No earlier session: every set of the date is a first log, with no PR.
+ * - No earlier session: the date is the exercise's first day. Every set of it is a first log,
+ *   and computePrs over the date's sets decides which one is the day's best set (its PR).
  * - `reps`: an earlier set at the same rep count exists and this weight beats it.
  * - `e1rm`: reps ≤ 12 and the estimate beats the best earlier estimate.
  * - At 0 g: more reps than every earlier 0 g set the bootstrap shows is a `reps` PR.
@@ -27,7 +28,13 @@ export function previewPr(
   todaySets: readonly SetDto[],
   set: NewSet,
 ): PrPreview {
-  if (exercise.lastSession === null) return { prKind: null, firstLog: true };
+  if (exercise.lastSession === null) {
+    const day = todaySets.filter(
+      (s) => s.exerciseId === set.exerciseId && s.date === set.date && s.id !== set.id,
+    );
+    const mine = computePrs([...day, set]).find((r) => r.id === set.id)!;
+    return { prKind: mine.prKind, firstLog: true };
+  }
 
   const bestByReps = new Map<number, number>();
   for (const [reps, w] of Object.entries(exercise.bestByReps)) bestByReps.set(Number(reps), w);
@@ -57,6 +64,32 @@ export function previewPr(
   const e1rm = est !== null && bestE1rm !== null && est > bestE1rm;
   const prKind: PrKind | null = reps && e1rm ? 'both' : reps ? 'reps' : e1rm ? 'e1rm' : null;
   return { prKind, firstLog: false };
+}
+
+/**
+ * The first day's PR moves to whichever set is now the day's best, so the other sets of an
+ * exercise with no earlier session are re-flagged with computePrs (the same function as the
+ * server). Only exercises in `changed` (a set added, edited or deleted by a queued mutation the
+ * server has not answered); the others keep the flags they have.
+ */
+function reflagFirstDays(
+  exercises: readonly ExerciseDto[],
+  todaySets: readonly SetDto[],
+  changed: ReadonlySet<string>,
+): SetDto[] {
+  const fresh = new Map<string, { prKind: PrKind | null; firstLog: boolean }>();
+  for (const id of changed) {
+    const ex = exercises.find((e) => e.id === id);
+    if (!ex || ex.lastSession !== null) continue;
+    for (const r of computePrs(todaySets.filter((s) => s.exerciseId === id))) {
+      fresh.set(r.id, { prKind: r.prKind, firstLog: r.firstLog });
+    }
+  }
+  if (fresh.size === 0) return todaySets as SetDto[];
+  return todaySets.map((s) => {
+    const f = fresh.get(s.id);
+    return f && (f.prKind !== s.prKind || f.firstLog !== s.firstLog) ? { ...s, ...f } : s;
+  });
 }
 
 /** An ExerciseDto for a catalogue exercise adopted on the phone (no history yet). */
@@ -132,6 +165,8 @@ export function applyMutations(
   let habits = boot.habits;
   /** Sets this overlay put on a date other than the bootstrap's: set id → date. */
   const otherDates = new Map<string, string>();
+  /** Exercises whose sets on the date a queued, unanswered mutation changed (see reflagFirstDays). */
+  const changed = new Set<string>();
 
   const choose = (dayId: string | null) => {
     chosenDayId = dayId;
@@ -156,6 +191,8 @@ export function applyMutations(
         break;
       }
       case 'set.delete': {
+        const gone = todaySets.find((s) => s.id === m.id);
+        if (gone) changed.add(gone.exerciseId);
         todaySets = todaySets.filter((s) => s.id !== m.id);
         otherDates.delete(m.id);
         break;
@@ -173,6 +210,10 @@ export function applyMutations(
       case 'set.upsert': {
         const s = m.set;
         const at = todaySets.findIndex((x) => x.id === s.id);
+        if (!opts.serverFlags?.has(s.id)) {
+          if (at >= 0) changed.add(todaySets[at]!.exerciseId);
+          if (s.date === boot.date) changed.add(s.exerciseId);
+        }
         if (s.date !== boot.date) {
           if (at >= 0) todaySets = todaySets.filter((x) => x.id !== s.id);
           otherDates.set(s.id, s.date);
@@ -210,6 +251,7 @@ export function applyMutations(
       return f && (f.prKind !== s.prKind || f.firstLog !== s.firstLog) ? { ...s, ...f } : s;
     });
   }
+  todaySets = reflagFirstDays(exercises, todaySets, changed);
 
   return {
     ...boot,

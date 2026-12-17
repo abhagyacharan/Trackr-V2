@@ -278,7 +278,8 @@ describe('OfflineEngine adoptions and PRs', () => {
       weightG: 60_000,
       reps: 5,
     });
-    expect(preview).toEqual({ prKind: null, firstLog: true });
+    // The first set of a new exercise is its first day's best so far: a PR (spec m5-polish).
+    expect(preview).toEqual({ prKind: 'e1rm', firstLog: true });
     expect(e.view(DATE).data?.exercises.map((x) => x.name)).toEqual(['Bench press']);
     h.state.online = true;
     await settle(e);
