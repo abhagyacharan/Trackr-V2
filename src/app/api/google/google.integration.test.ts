@@ -6,6 +6,7 @@ import {
   captureConsole,
   connectFlow,
   FAKE_CLIENT_ID,
+  fakeRowCount,
   pendingFrom,
   SECRET_PATTERNS,
   withFakeGoogle,
@@ -110,12 +111,15 @@ describe('GET /api/google/callback', () => {
     expect(row.refreshTokenEnc.includes(Buffer.from('fake-refresh-'))).toBe(false);
     expect(decryptToken(row.refreshTokenEnc, u.userId)).toBe(fake.refreshTokens().at(-1));
     expect(row.refreshExpiresAt!.getTime() - Date.now()).toBeGreaterThan(604_700_000);
-    expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(Date.now());
+    // The browser's ?connected=1 POST does the first sync; the tick waits 5 minutes.
+    expect(row.claimedUntil).toBeNull();
+    expect(row.nextSyncAt.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
+    expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(Date.now() + 5 * 60_000);
 
     const result = await syncUser(u.userId);
     expect(result.status).toBe('active');
     expect(result.error).toBeNull();
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
   });
 
   it('answers ?error=state for a changed state, a missing cookie or another user’s cookie', async () => {
@@ -209,12 +213,12 @@ describe('GET /api/google/callback', () => {
     await syncUser(u.userId);
     const before = await connectionOf(u.userId);
     expect(before.lastSyncedAt).not.toBeNull();
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
 
     // Same account again: days and last sync stay.
     expect((await connectFlow(u)).location).toBe('/activity?connected=1');
     expect((await connectionOf(u.userId)).lastSyncedAt).toEqual(before.lastSyncedAt);
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
     const sameAccountGrant = fake.refreshTokens().at(-1)!;
 
     // Another Google account: the old days go, the old grant is revoked, a 30-day sync follows.
@@ -233,7 +237,41 @@ describe('GET /api/google/callback', () => {
     const calls = fake.calls.length;
     await syncUser(u.userId);
     expect(fake.calls.slice(calls).filter((c) => c.type).length).toBe(12);
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount('fake-health-user-2'));
+  });
+
+  it('a failed Reconnect of the stored account never revokes: the connection still syncs', async () => {
+    const u = await user();
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    const stored = fake.refreshTokens().at(-1)!;
+    expect((await syncUser(u.userId)).error).toBeNull();
+    const before = await connectionOf(u.userId);
+
+    // Reconnect with the scope unticked: ?error=scope, nothing revoked, nothing changed.
+    fake.control.grantScope = 'openid';
+    try {
+      expect((await connectFlow(u)).location).toBe('/activity?error=scope');
+    } finally {
+      fake.control.grantScope = null;
+    }
+    // Reconnect with an account that has no Fitbit: identity unknown, so nothing revoked either.
+    fake.control.linked = false;
+    try {
+      expect((await connectFlow(u)).location).toBe('/activity?error=no_fitbit');
+    } finally {
+      fake.control.linked = true;
+    }
+    expect(fake.isRevoked(stored)).toBe(false);
+    const after = await connectionOf(u.userId);
+    expect(after.refreshTokenEnc.equals(before.refreshTokenEnc)).toBe(true);
+    expect(after.status).toBe('active');
+
+    // The stored grant still works, through a refresh too.
+    await db
+      .update(googleConnection)
+      .set({ accessExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(googleConnection.userId, u.userId));
+    expect(await syncUser(u.userId)).toMatchObject({ status: 'active', error: null });
   });
 
   it('a signed-out callback goes to sign-in and stores nothing', async () => {

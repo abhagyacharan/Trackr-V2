@@ -9,7 +9,7 @@ import {
   sameState,
   type Tokens,
 } from '@/server/google/oauth';
-import { saveConnection } from '@/server/google/sync';
+import { saveConnection, storedHealthUserId } from '@/server/google/sync';
 import { sessionUserId } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +40,7 @@ const to = (outcome: Outcome) => {
  * GET /api/google/callback?code&state (Google's redirect, spec m3-activity §2): state must match
  * the cookie set by /api/google/connect for this signed-in user; exchange the code with the
  * PKCE verifier; the activity scope must be granted; the identity call gives healthUserId
- * (ACCOUNT_NOT_LINKED → revoke, store nothing). Then store the connection and 302 to
+ * (ACCOUNT_NOT_LINKED → store nothing). Then store the connection and 302 to
  * /activity?connected=1, or /activity?error=denied|no_fitbit|state|scope|failed.
  */
 export async function GET(request: Request) {
@@ -69,9 +69,16 @@ export async function GET(request: Request) {
     return to('failed');
   }
 
-  // From here on nothing is stored unless every check passes; the grant is revoked otherwise.
+  // From here on nothing is stored unless every check passes. Revoking a token ends the whole
+  // grant, and a failed Reconnect of the account already stored would kill its working token;
+  // so the new grant is revoked only when the user has no connection, or when the identity call
+  // proved this is another account than the stored one.
+  const stored = await storedHealthUserId(userId);
+  let healthUserId: string | null = null;
   const giveUp = async (outcome: Outcome) => {
-    await revokeToken(tokens.refreshToken ?? tokens.accessToken);
+    if (stored == null || (healthUserId != null && healthUserId !== stored)) {
+      await revokeToken(tokens.refreshToken ?? tokens.accessToken);
+    }
     return to(outcome);
   };
 
@@ -79,9 +86,9 @@ export async function GET(request: Request) {
   const refreshToken = tokens.refreshToken;
   if (!refreshToken) return giveUp('failed');
 
-  let healthUserId: string;
+  let identity: string;
   try {
-    ({ healthUserId } = await getIdentity(tokens.accessToken));
+    identity = healthUserId = (await getIdentity(tokens.accessToken)).healthUserId;
   } catch (err) {
     if (err instanceof GoogleError && err.code === 'no_fitbit') return giveUp('no_fitbit');
     console.warn(
@@ -92,7 +99,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    await saveConnection(userId, { ...tokens, refreshToken }, healthUserId);
+    await saveConnection(userId, { ...tokens, refreshToken }, identity);
   } catch (err) {
     console.error(
       '[google] storing the connection failed:',
