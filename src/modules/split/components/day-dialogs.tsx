@@ -4,6 +4,7 @@ import * as React from 'react';
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
+import { haptic } from '@/lib/haptics';
 
 /** The row menu (⋯): Rename, Move up, Move down, Delete. A sheet on the phone, a popover on desktop. */
 export function DayMenu({
@@ -102,6 +103,7 @@ export function ConfirmDelete({
           pill
           className="lg:min-h-12 lg:rounded-md lg:text-base lg:font-bold"
           onClick={() => {
+            haptic('warning');
             onOpenChange(false);
             onConfirm();
           }}

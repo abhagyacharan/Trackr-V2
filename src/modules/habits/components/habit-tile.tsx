@@ -3,6 +3,7 @@
 import { Check } from '@/components/icons';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
+import { haptic } from '@/lib/haptics';
 
 /**
  * A habit as a checkbox tile (1a, the Show all sheet; _app.js habitTile): a ring that fills
@@ -29,7 +30,10 @@ export function HabitTile({
       role="checkbox"
       aria-checked={done}
       data-card=""
-      onClick={() => onToggle(!done)}
+      onClick={() => {
+        haptic('select');
+        onToggle(!done);
+      }}
       className={cn(
         'flex h-12 min-w-0 items-center gap-[10px] rounded-md bg-surface pr-3 pl-[10px] text-left text-sm font-semibold text-ink',
         'transition-transform duration-fast ease-out active:scale-[.98]',

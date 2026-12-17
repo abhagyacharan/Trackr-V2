@@ -5,6 +5,7 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { haptic } from '@/lib/haptics';
 import { Minus } from '@/modules/today/components/icons';
 
 const FORMAT = { maximumFractionDigits: 2, useGrouping: false } as const;
@@ -49,7 +50,13 @@ export function Dial({
     <NumberField.Root
       id={id}
       value={value}
-      onValueChange={(v) => onValueChange(v)}
+      onValueChange={(v, details) => {
+        // a tick for the − / + buttons only, not for typing or the keyboard
+        if (details.reason === 'increment-press' || details.reason === 'decrement-press') {
+          haptic('tick');
+        }
+        onValueChange(v);
+      }}
       step={step}
       smallStep={decimal ? 0.25 : 1}
       largeStep={step * 4}

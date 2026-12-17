@@ -21,6 +21,14 @@ vi.mock('@/components/ui/sonner', () => ({
 const updatePreferences = vi.fn();
 vi.mock('../actions', () => ({ updatePreferences: (i: unknown) => updatePreferences(i) }));
 
+const haptics = vi.hoisted(() => ({ supported: true, on: true, setOn: vi.fn() }));
+const haptic = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/haptics', () => ({
+  haptic,
+  useHapticsSupported: () => haptics.supported,
+  useHapticsEnabled: () => [haptics.on, haptics.setOn],
+}));
+
 import { TrainingSection } from './training-section';
 
 const profile = { units: 'kg' as const, timeZone: 'Europe/London', daysPerWeek: 4 };
@@ -28,10 +36,14 @@ const HINT = 'Weights are kept in kg; this changes display only';
 
 beforeEach(() => {
   online = true;
+  haptics.supported = true;
+  haptics.on = true;
   updatePreferences.mockResolvedValue({ ok: true, data: { ...profile, units: 'lb' } });
 });
 afterEach(() => {
   cleanup();
+  haptic.mockReset();
+  haptics.setOn.mockReset();
   updatePreferences.mockReset();
   toastError.mockReset();
 });
@@ -112,6 +124,44 @@ describe('TrainingSection', () => {
     await waitFor(() =>
       expect(updatePreferences).toHaveBeenCalledWith({ timeZone: 'America/New_York' }),
     );
+  });
+
+  it('has a Haptics row last in the group that toggles the setting', () => {
+    render(<TrainingSection profile={profile} />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.at(-1)?.textContent).toContain('Haptics');
+    expect(screen.getByText('Taps and buzzes on important actions')).toBeTruthy();
+    const sw = screen.getByRole('switch', { name: 'Haptics' });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(sw);
+    expect(haptics.setOn).toHaveBeenCalledWith(false);
+    expect(haptic).not.toHaveBeenCalled();
+  });
+
+  it('confirms with a tap when Haptics is turned on', () => {
+    haptics.on = false;
+    render(<TrainingSection profile={profile} />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Haptics' }));
+    expect(haptics.setOn).toHaveBeenCalledWith(true);
+    expect(haptic).toHaveBeenCalledWith('select');
+  });
+
+  it('hides the Haptics row when the device cannot', () => {
+    haptics.supported = false;
+    render(<TrainingSection profile={profile} />);
+    expect(screen.queryByRole('switch', { name: 'Haptics' })).toBeNull();
+    expect(screen.queryByText('Haptics')).toBeNull();
+  });
+
+  it('ticks for units and the days stepper, once per change', () => {
+    render(<TrainingSection profile={profile} />);
+    fireEvent.click(radio('lb'));
+    expect(haptic).toHaveBeenCalledExactlyOnceWith('tick');
+    fireEvent.click(radio('lb'));
+    expect(haptic).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'More days' }));
+    expect(haptic).toHaveBeenCalledTimes(2);
+    expect(haptic).toHaveBeenLastCalledWith('tick');
   });
 
   it('is read-only offline', () => {
