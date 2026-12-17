@@ -6,6 +6,7 @@ import { Alert, AlertContent } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { useIsDesktop } from '@/components/use-media-query';
+import { haptic } from '@/lib/haptics';
 import { disconnectGoogle } from '@/modules/activity/actions';
 import { Trash } from '@/modules/activity/components/icons';
 import type { GoogleConnectionDto } from '@/modules/activity/types';
@@ -40,6 +41,7 @@ export function DisconnectSheet({
 
   async function run() {
     if (working) return;
+    haptic('warning');
     setWorking(true);
     setFailed(false);
     try {

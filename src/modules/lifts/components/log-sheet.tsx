@@ -12,6 +12,7 @@ import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { Toaster, toast } from '@/components/ui/sonner';
 import { useIsDesktop } from '@/components/use-media-query';
 import { cn } from '@/lib/cn';
+import { haptic } from '@/lib/haptics';
 import { catalogExercise, type ExerciseKind } from '@/modules/exercises/catalog';
 import { useToday } from '@/modules/offline/use-today';
 import { existingExerciseFor } from '@/modules/offline/view';
@@ -181,10 +182,11 @@ export function LogSheet({
     } else if (target.catalogKey) {
       result = day.logSet({ ...base, catalogKey: target.catalogKey, date });
     } else return;
-    if (result.preview.prKind && typeof navigator !== 'undefined') navigator.vibrate?.(30);
+    haptic(result.preview.prKind ? 'pr' : 'success');
   }
 
   function remove(set: SetDto) {
+    haptic('warning');
     day.deleteSet(set.id);
     if (editingId === set.id) {
       setEditingId(null);

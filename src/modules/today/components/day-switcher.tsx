@@ -13,6 +13,7 @@ import {
   ItemTitle,
 } from '@/components/ui/item';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
+import { haptic } from '@/lib/haptics';
 import { formatDay } from '../format-date';
 import { exerciseCount } from '../summary';
 import type { SplitDayDto } from '../types';
@@ -97,7 +98,10 @@ export function DaySwitcher({
                     <button
                       type="button"
                       aria-current={d.id === shownId ? 'true' : undefined}
-                      onClick={() => onPick(d.id)}
+                      onClick={() => {
+                        haptic('select');
+                        onPick(d.id);
+                      }}
                     >
                       <ItemMedia
                         variant="icon"

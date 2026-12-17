@@ -22,6 +22,9 @@ vi.mock('@/components/ui/responsive-sheet', () => ({
     ) : null,
 }));
 
+const haptic = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/haptics', () => ({ haptic }));
+
 import { HabitsArea } from './habits-area';
 
 afterEach(() => cleanup());
@@ -48,6 +51,13 @@ describe('HabitsArea', () => {
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes.map((b) => b.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('ticking a tile gives a select haptic', () => {
+    haptic.mockReset();
+    render(<HabitsArea habits={list(2)} pending={0} onTick={() => undefined} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Habit 0' }));
+    expect(haptic).toHaveBeenCalledExactlyOnceWith('select');
   });
 
   it('ticking a tile reports the new state', () => {

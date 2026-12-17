@@ -38,6 +38,9 @@ vi.mock('@/modules/offline/use-today', () => ({
   },
 }));
 
+const haptic = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/haptics', () => ({ haptic }));
+
 import { LogSheet } from '@/modules/lifts/components/log-sheet';
 
 const TODAY = '2026-12-13';
@@ -71,6 +74,7 @@ const set = (id: string, kg: number, reps: number, pr = false): SetDto => ({
 beforeEach(() => {
   dates.length = 0;
   toast.mockReset();
+  haptic.mockReset();
   today = {
     data: {
       date: DAY,
@@ -159,6 +163,34 @@ describe('LogSheet mode "day" (2c)', () => {
       'Set deleted · 62.5 × 5',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
     );
+  });
+
+  it('haptics: success on a saved set, pr when the preview is a PR, warning on delete', () => {
+    sheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    expect(haptic).toHaveBeenLastCalledWith('success');
+    (today.logSet as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+      id: 'n',
+      preview: { prKind: 'e1rm' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    expect(haptic).toHaveBeenLastCalledWith('pr');
+    expect(haptic).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: '62.5 × 5, PR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(haptic).toHaveBeenLastCalledWith('warning');
+  });
+
+  it('haptics: a tick for the + and - buttons, none for typing or an invalid set', () => {
+    sheet();
+    fireEvent.click(screen.getByRole('button', { name: 'More reps' }));
+    expect(haptic).toHaveBeenCalledWith('tick');
+    haptic.mockClear();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reps' }), { target: { value: '9' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Weight/ }), { target: { value: '0' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reps' }), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    expect(haptic).not.toHaveBeenCalled();
   });
 
   it('Done closes', () => {
