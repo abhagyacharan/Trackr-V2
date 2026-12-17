@@ -4,7 +4,16 @@
 // then brings the user's exercise back, decisions 2026-12-14). It never guesses an exercise.
 import { formatDay } from '@/modules/today/format-date';
 import type { ExerciseDto, SetDto } from '@/modules/today/types';
-import { CATALOG, nameKey, type CatalogExercise, type ExerciseKind, type Muscle } from '../catalog';
+import {
+  CATALOG,
+  SUBGROUPS,
+  SUBGROUP_LABEL,
+  nameKey,
+  type CatalogExercise,
+  type ExerciseKind,
+  type Muscle,
+  type Subgroup,
+} from '../catalog';
 
 export type PickEntry = {
   /** Unique within the list: `u:<exercise id>` or `c:<catalogue key>`. */
@@ -16,6 +25,8 @@ export type PickEntry = {
   kind: ExerciseKind;
   perDumbbell: boolean;
   muscle: Muscle | null;
+  /** The finer group inside the muscle; null is Other. */
+  subgroup: Subgroup | null;
   /** The latest earlier date it was logged (null: never, or catalogue). */
   lastDate: string | null;
   /** Sets on the date shown. */
@@ -62,6 +73,7 @@ export function mergeExercises(
       kind: e.kind,
       perDumbbell: e.perDumbbell,
       muscle: e.muscle,
+      subgroup: e.subgroup,
       lastDate: e.lastSession?.date ?? null,
       todayCount: count.get(e.id) ?? 0,
       todayAt: at.get(e.id) ?? null,
@@ -77,6 +89,7 @@ export function mergeExercises(
       kind: c.kind,
       perDumbbell: c.perDumbbell,
       muscle: c.muscle,
+      subgroup: c.subgroup,
       lastDate: null,
       todayCount: 0,
       todayAt: null,
@@ -115,15 +128,62 @@ export function recentEntries(
 const fold = (s: string) =>
   s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** The entries matching a muscle chip (null: All) and a search (anywhere in the name). */
+/** A subgroup chip's value: a subgroup, `'other'` (no subgroup) or null (All). */
+export type SubgroupFilter = Subgroup | 'other' | null;
+
+/**
+ * The entries matching a muscle chip (null: All), a subgroup chip (null: All; only with a
+ * muscle) and a search (anywhere in the name).
+ */
 export function filterEntries(
   entries: readonly PickEntry[],
-  { muscle, query }: { muscle: Muscle | null; query: string },
+  {
+    muscle,
+    subgroup = null,
+    query,
+  }: { muscle: Muscle | null; subgroup?: SubgroupFilter; query: string },
 ): PickEntry[] {
   const q = fold(query);
   return entries.filter(
-    (e) => (muscle === null || e.muscle === muscle) && (q === '' || fold(e.name).includes(q)),
+    (e) =>
+      (muscle === null || e.muscle === muscle) &&
+      (muscle === null ||
+        subgroup === null ||
+        (subgroup === 'other' ? e.subgroup === null : e.subgroup === subgroup)) &&
+      (q === '' || fold(e.name).includes(q)),
   );
+}
+
+export type SubgroupGroup<T = PickEntry> = {
+  /** The subgroup, or `'other'` for entries without one. */
+  subgroup: Subgroup | 'other';
+  label: string;
+  entries: T[];
+};
+
+/**
+ * One muscle's entries grouped by subgroup, in SUBGROUPS order with Other last; a group with
+ * no entries is left out. The entries keep their order (A–Z).
+ */
+export function groupBySubgroup<T extends { muscle: Muscle | null; subgroup: Subgroup | null }>(
+  muscle: Muscle,
+  entries: readonly T[],
+): SubgroupGroup<T>[] {
+  const own = entries.filter((e) => e.muscle === muscle);
+  const out: SubgroupGroup<T>[] = SUBGROUPS[muscle].map((g) => ({
+    subgroup: g,
+    label: SUBGROUP_LABEL[g],
+    entries: own.filter((e) => e.subgroup === g),
+  }));
+  out.push({ subgroup: 'other', label: 'Other', entries: own.filter((e) => e.subgroup === null) });
+  return out.filter((g) => g.entries.length > 0);
+}
+
+/** A group's heading in the subgroup chip's own list: "Upper chest", "Lats", "Other". */
+export function subgroupHeading(muscle: Muscle, group: Subgroup | 'other'): string {
+  if (group === 'other') return 'Other';
+  const label = SUBGROUP_LABEL[group];
+  return muscle === 'chest' ? `${label} ${MUSCLE_LABEL[muscle].toLowerCase()}` : label;
 }
 
 /** True when the search is exactly the name of an entry (then no Create row). */
@@ -132,10 +192,17 @@ export function hasExactName(entries: readonly PickEntry[], query: string): bool
   return k !== '' && entries.some((e) => nameKey(e.name) === k);
 }
 
-/** The row's sub line: "Chest · bodyweight · last Mon 30 Nov" or "Arms · today, 4 sets". */
+/**
+ * The row's sub line: "Chest · upper · bodyweight · last Mon 30 Nov" or "Arms · today, 4
+ * sets". A catalogue exercise with no subgroup (Other) says "several muscles".
+ */
 export function entrySub(entry: PickEntry, today?: string): string {
   const parts: string[] = [];
-  if (entry.muscle) parts.push(MUSCLE_LABEL[entry.muscle]);
+  if (entry.muscle) {
+    parts.push(MUSCLE_LABEL[entry.muscle]);
+    if (entry.subgroup) parts.push(SUBGROUP_LABEL[entry.subgroup].toLowerCase());
+    else if (entry.catalogKey !== null) parts.push('several muscles');
+  }
   if (entry.kind === 'bodyweight') parts.push('bodyweight');
   if (entry.todayCount > 0) {
     parts.push(`today, ${entry.todayCount} ${entry.todayCount === 1 ? 'set' : 'sets'}`);
