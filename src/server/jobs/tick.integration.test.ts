@@ -1,5 +1,10 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { captureConsole, connectFlow, withFakeGoogle } from '../../../tests/fake-google/kit';
+import {
+  captureConsole,
+  connectFlow,
+  fakeRowCount,
+  withFakeGoogle,
+} from '../../../tests/fake-google/kit';
 
 // The job tick (spec m3-activity §2): claims with one conditional UPDATE, syncs each.
 const { fake, stop } = await withFakeGoogle();
@@ -102,14 +107,22 @@ describe('runTick', () => {
     expect(logs.lines.some((l) => l.startsWith('[jobs] fitbit.sync failed: Error'))).toBe(true);
   });
 
-  it('runs the real sync for a connected user (first sync after connect)', async () => {
+  it('leaves a new connection to the browser for 5 minutes, then syncs it (fallback)', async () => {
     await claimDue(1000);
     const u = await makeUser(ips, userIds);
     expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    // Just connected: the ?connected=1 POST does the first sync, the tick does not claim it.
+    expect(await claimDue(1000)).not.toContain(u.userId);
+    expect(await runTick()).toEqual({ claimed: 0, failed: 0 });
+    // The POST never came (tab closed): five minutes on, the tick takes it.
+    await db
+      .update(googleConnection)
+      .set({ nextSyncAt: past() })
+      .where(eq(googleConnection.userId, u.userId));
     const r = await runTick();
     expect(r).toEqual({ claimed: 1, failed: 0 });
     const days = await db.select().from(activityDay).where(eq(activityDay.userId, u.userId));
-    expect(days.length).toBe(30);
+    expect(days.length).toBe(fakeRowCount());
     const [row] = await db
       .select()
       .from(googleConnection)

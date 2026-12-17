@@ -3,6 +3,8 @@ import {
   captureConsole,
   connectFlow,
   FAKE_CLIENT_ID,
+  fakeDatesWithData,
+  fakeRowCount,
   SECRET_PATTERNS,
   withFakeGoogle,
 } from '../../../tests/fake-google/kit';
@@ -16,7 +18,8 @@ const { asc, eq } = await import('drizzle-orm');
 const { db } = await import('@/server/db');
 const { activityDay, googleConnection, profile } = await import('@/server/db/schema');
 const { addDays, todayIn } = await import('@/modules/today/dates');
-const { BACKOFF_MS, nextNightly, syncUser } = await import('./sync');
+const { BACKOFF_MS, disconnect, nextNightly, syncUser } = await import('./sync');
+const { getActivity } = await import('@/server/data/activity');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../tests/setup/lift-kit');
 
@@ -85,7 +88,7 @@ describe('syncUser', () => {
     }
 
     const days = await daysOf(u.userId);
-    expect(days).toHaveLength(30);
+    expect(days.map((d) => d.date)).toEqual(fakeDatesWithData('fake-health-user-1', today));
     for (const d of days) {
       const { steps, activeMinutes, caloriesKcal, distanceM } = fakeDay(
         'fake-health-user-1',
@@ -102,21 +105,149 @@ describe('syncUser', () => {
     expect(row.lastError).toBeNull();
   });
 
-  it('a recent last sync fetches yesterday and today only; one over 14 days old fetches 30', async () => {
+  it('a day with no data point of any type stays null (no row), and reads as null', async () => {
     const u = await connected();
     await syncUser(u.userId);
     const today = todayIn('UTC');
+    const all = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29));
+    const blank = all.filter((d) => !fakeDatesWithData('fake-health-user-1', today).includes(d));
+    expect(blank.length).toBeGreaterThan(0);
+    const stored = new Set((await daysOf(u.userId)).map((d) => d.date));
+    const activity = await getActivity(u.userId);
+    for (const date of blank) {
+      expect(fakeDay('fake-health-user-1', date)).toMatchObject({
+        steps: null,
+        activeMinutes: null,
+        caloriesKcal: null,
+        distanceM: null,
+      });
+      expect(stored.has(date)).toBe(false);
+      expect(activity.days.find((d) => d.date === date)).toMatchObject({
+        steps: null,
+        activeMinutes: null,
+        caloriesKcal: null,
+        distanceM: null,
+      });
+    }
+  });
 
-    let from = fake.calls.length;
+  it('a second sync the same day fetches yesterday and today in one call per type', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    const today = todayIn('UTC');
+    const from = fake.calls.length;
     await syncUser(u.userId);
     expect(rollupCalls(from).map((c) => `${c.start}..${c.end}`)).toEqual(
       Array(4).fill(`${addDays(today, -1)}..${addDays(today, 1)}`),
     );
+  });
 
-    await setConnection(u.userId, { lastSyncedAt: new Date(Date.now() - 15 * 86_400_000) });
-    from = fake.calls.length;
+  it('the nightly after last night’s: one call per type, from the day before the last sync', async () => {
+    const u = await connected();
+    const today = todayIn('UTC');
+    await syncUser(u.userId, { now: new Date(`${addDays(today, -1)}T03:00:00Z`) });
+    const from = fake.calls.length;
+    await syncUser(u.userId, { now: new Date(`${today}T03:00:00Z`) });
+    expect(rollupCalls(from).map((c) => `${c.start}..${c.end}`)).toEqual(
+      Array(4).fill(`${addDays(today, -2)}..${addDays(today, 1)}`),
+    );
+  });
+
+  /** Every date of the last 30 that the fake has data for has a row: no gap. */
+  async function expectNoGap(userId: string, today: string) {
+    const stored = new Set((await daysOf(userId)).map((d) => d.date));
+    const missing = fakeDatesWithData('fake-health-user-1', today).filter((d) => !stored.has(d));
+    expect(missing).toEqual([]);
+  }
+
+  it('expired, then the same account reconnected 3 days later: no gap', async () => {
+    const u = await connected();
+    const today = todayIn('UTC');
+    const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
+    await syncUser(u.userId, { now: threeDaysAgo });
+    await setConnection(u.userId, { refreshExpiresAt: new Date(Date.now() - 1000) });
+    expect((await syncUser(u.userId)).status).toBe('expired');
+
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    expect((await connectionOf(u.userId)).lastSyncedAt).toEqual(threeDaysAgo);
+    const from = fake.calls.length;
+    expect(await syncUser(u.userId)).toMatchObject({ status: 'active', error: null });
+    const start = addDays(todayIn('UTC', threeDaysAgo), -1);
+    expect(rollupCalls(from).map((c) => `${c.start}..${c.end}`)).toEqual(
+      Array(4).fill(`${start}..${addDays(today, 1)}`),
+    );
+    await expectNoGap(u.userId, today);
+  });
+
+  it('a 3-day backoff (429 every run), then a good run: no gap', async () => {
+    const u = await connected();
+    const today = todayIn('UTC');
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000);
+    await syncUser(u.userId, { now: day(3) });
+    fake.control.healthStatus = 429;
+    for (const n of [2, 1])
+      expect((await syncUser(u.userId, { now: day(n) })).error).toBe('rate_limited');
+    fake.control.healthStatus = null;
+    expect((await syncUser(u.userId)).error).toBeNull();
+    await expectNoGap(u.userId, today);
+  });
+
+  it('a last sync over 30 days ago fetches the last 30 days only', async () => {
+    const u = await connected();
+    await syncUser(u.userId);
+    await setConnection(u.userId, { lastSyncedAt: new Date(Date.now() - 40 * 86_400_000) });
+    const from = fake.calls.length;
     await syncUser(u.userId);
     expect(rollupCalls(from)).toHaveLength(12);
+  });
+
+  it('a disconnect while a sync is in flight: the sync stores nothing', async () => {
+    const u = await connected();
+    // Synced once, so the in-flight run is one window whose four calls pass Google's auth
+    // before the delay: they come back with data, and only the write guard can stop them.
+    await syncUser(u.userId);
+    fake.control.rollupDelayMs = 400;
+    let from = 0;
+    try {
+      const started = fake.rollupsStarted();
+      from = fake.calls.length;
+      const sync = syncUser(u.userId);
+      await expect.poll(() => fake.rollupsStarted(), { interval: 10 }).toBeGreaterThan(started);
+      await disconnect(u.userId);
+      expect(await sync).toEqual({ status: 'none', lastSyncedAt: null, error: null });
+    } finally {
+      fake.control.rollupDelayMs = 0;
+    }
+    // Google answered with data (the guard, not an error, kept it out).
+    expect(rollupCalls(from).filter((c) => c.status === 200)).toHaveLength(4);
+    expect(await connectionOf(u.userId)).toBeUndefined();
+    expect(await daysOf(u.userId)).toEqual([]);
+  });
+
+  it('a reconnect to another account while a sync is in flight: nothing stored for the old one', async () => {
+    const u = await connected();
+    // Synced once, so the in-flight run is one window whose four calls pass Google's auth
+    // before the delay: they come back with data, and only the write guard can stop them.
+    await syncUser(u.userId);
+    fake.control.rollupDelayMs = 400;
+    let from = 0;
+    try {
+      const started = fake.rollupsStarted();
+      from = fake.calls.length;
+      const sync = syncUser(u.userId);
+      await expect.poll(() => fake.rollupsStarted(), { interval: 10 }).toBeGreaterThan(started);
+      fake.control.healthUserId = 'fake-health-user-2';
+      expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+      await sync;
+    } finally {
+      fake.control.rollupDelayMs = 0;
+      fake.control.healthUserId = 'fake-health-user-1';
+    }
+    const row = await connectionOf(u.userId);
+    // Google answered with data (the guard, not an error, kept it out).
+    expect(rollupCalls(from).filter((c) => c.status === 200)).toHaveLength(4);
+    expect(row).toMatchObject({ healthUserId: 'fake-health-user-2', lastSyncedAt: null });
+    expect(await daysOf(u.userId)).toEqual([]);
   });
 
   it('schedules the next 03:00 in the profile’s time zone', async () => {
@@ -142,7 +273,7 @@ describe('syncUser', () => {
     expect(after.accessExpiresAt.getTime()).toBeGreaterThan(Date.now() + 3_000_000);
     // Google did not restate when access ends on refresh: the stored end stays.
     expect(after.refreshExpiresAt).toEqual(before.refreshExpiresAt);
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
   });
 
   it('does not refresh a token with more than 60 s left', async () => {
@@ -162,7 +293,7 @@ describe('syncUser', () => {
     expect(result.status).toBe('expired');
     expect(rollupCalls(from)).toEqual([]);
     expect((await connectionOf(u.userId)).status).toBe('expired');
-    expect((await daysOf(u.userId)).length).toBe(30);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
 
     // Expired stays expired without calling Google again.
     const again = fake.calls.length;
@@ -212,7 +343,7 @@ describe('syncUser', () => {
       expect(row.lastError).toBe(code);
       expect(row.nextSyncAt.getTime()).toBeGreaterThanOrEqual(now.getTime() + BACKOFF_MS);
       expect(row.nextSyncAt.getTime()).toBeLessThanOrEqual(now.getTime() + BACKOFF_MS + 5 * 60_000);
-      expect((await daysOf(u.userId)).length).toBe(30);
+      expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
 
       // The next good run clears the error.
       fake.control.healthStatus = null;

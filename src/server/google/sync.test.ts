@@ -2,16 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { nextNightly, syncWindows } from './sync';
 
 describe('syncWindows', () => {
-  it('a full sync is the last 30 days in windows of at most 14, end exclusive', () => {
-    expect(syncWindows('2026-12-17', true)).toEqual([
+  it('a first sync is the last 30 days in windows of at most 14, end exclusive', () => {
+    expect(syncWindows('2026-12-17', null)).toEqual([
       ['2026-11-18', '2026-12-02'],
       ['2026-12-02', '2026-12-16'],
       ['2026-12-16', '2026-12-18'],
     ]);
   });
 
-  it('otherwise yesterday and today', () => {
-    expect(syncWindows('2026-01-01', false)).toEqual([['2025-12-31', '2026-01-02']]);
+  it('a sync earlier today fetches yesterday and today', () => {
+    expect(syncWindows('2026-01-01', '2026-01-01')).toEqual([['2025-12-31', '2026-01-02']]);
+  });
+
+  it('the nightly after last night’s fetches from the day before the last sync', () => {
+    expect(syncWindows('2026-12-17', '2026-12-16')).toEqual([['2026-12-15', '2026-12-18']]);
+  });
+
+  it('a gap is fetched from the day before the last sync, in windows of 14', () => {
+    expect(syncWindows('2026-12-17', '2026-12-10')).toEqual([['2026-12-09', '2026-12-18']]);
+    expect(syncWindows('2026-12-17', '2026-11-30')).toEqual([
+      ['2026-11-29', '2026-12-13'],
+      ['2026-12-13', '2026-12-18'],
+    ]);
+  });
+
+  it('never fetches more than the last 30 days', () => {
+    expect(syncWindows('2026-12-17', '2026-10-01')).toEqual(syncWindows('2026-12-17', null));
+    expect(syncWindows('2026-12-17', '2026-11-19')).toEqual(syncWindows('2026-12-17', null));
   });
 });
 

@@ -3,6 +3,7 @@ import {
   captureConsole,
   connectFlow,
   FAKE_CLIENT_ID,
+  fakeRowCount,
   SECRET_PATTERNS,
   withFakeGoogle,
 } from '../../../tests/fake-google/kit';
@@ -64,8 +65,8 @@ describe('disconnectGoogle', () => {
   it('revokes the grant and deletes the connection and every activity_day of that user only', async () => {
     const a = await connectedAndSynced('fake-health-user-a');
     const b = await connectedAndSynced('fake-health-user-b');
-    expect(await dayCount(a.u.userId)).toBe(30);
-    expect(await dayCount(b.u.userId)).toBe(30);
+    expect(await dayCount(a.u.userId)).toBe(fakeRowCount('fake-health-user-a'));
+    expect(await dayCount(b.u.userId)).toBe(fakeRowCount('fake-health-user-b'));
 
     acting.user = a.u;
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
@@ -77,7 +78,7 @@ describe('disconnectGoogle', () => {
     // B untouched.
     expect(fake.isRevoked(b.grant)).toBe(false);
     expect((await connectionOf(b.u.userId)).status).toBe('active');
-    expect(await dayCount(b.u.userId)).toBe(30);
+    expect(await dayCount(b.u.userId)).toBe(fakeRowCount('fake-health-user-b'));
 
     // Idempotent.
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
@@ -92,7 +93,7 @@ describe('disconnectGoogle', () => {
     expect(await disconnectGoogle({ userId: a.u.userId })).toEqual({ ok: true, data: {} });
     expect(fake.isRevoked(a.grant)).toBe(false);
     expect((await connectionOf(a.u.userId)).status).toBe('active');
-    expect(await dayCount(a.u.userId)).toBe(30);
+    expect(await dayCount(a.u.userId)).toBe(fakeRowCount());
   });
 
   it('still deletes everything when Google cannot be reached to revoke', async () => {

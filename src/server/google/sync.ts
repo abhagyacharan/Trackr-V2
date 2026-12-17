@@ -28,9 +28,10 @@ import {
 
 /** Refresh the access token when it expires within this long. */
 const REFRESH_EARLY_MS = 60_000;
-/** A last sync older than this (or none) fetches the full 30 days again. */
-const FULL_SYNC_AFTER_MS = 14 * 86_400_000;
+/** The most a sync fetches: the last 30 days (a first sync, or a last sync that long ago). */
 export const FULL_SYNC_DAYS = 30;
+/** After consent, the browser's ?connected=1 POST does the first sync; the tick waits this long. */
+export const FIRST_SYNC_GRACE_MS = 5 * 60_000;
 /** Calories and active minutes allow 14 days per dailyRollUp call. */
 export const WINDOW_DAYS = 14;
 /** 429 / 5xx: retry no sooner than this, plus up to BACKOFF_JITTER_MS. */
@@ -78,14 +79,24 @@ export function nextNightly(timeZone: string, now: Date): Date {
 }
 
 /**
- * The civil-date windows [start, endExclusive) to fetch for `today`: the last 30 days in
- * windows of at most 14 (full), or yesterday and today.
+ * The civil-date windows [start, endExclusive) to fetch for `today`, in windows of at most 14
+ * days. `lastSyncedDate` is the last sync's date in the profile's time zone (null: never). The
+ * range starts the day before the last sync (Fitbit may have added data to it since), or
+ * yesterday if that is earlier, so no day between two syncs is skipped (expiry and reconnect,
+ * a long backoff, a phone that syncs late); never more than the last 30 days.
  */
-export function syncWindows(today: string, full: boolean): [string, string][] {
+export function syncWindows(today: string, lastSyncedDate: string | null): [string, string][] {
   const end = addDays(today, 1);
-  if (!full) return [[addDays(today, -1), end]];
+  const oldest = addDays(today, -(FULL_SYNC_DAYS - 1));
+  let first = oldest;
+  if (lastSyncedDate != null) {
+    const sinceLast = addDays(lastSyncedDate, -1);
+    const yesterday = addDays(today, -1);
+    first = sinceLast < yesterday ? sinceLast : yesterday;
+    if (first < oldest) first = oldest;
+  }
   const out: [string, string][] = [];
-  for (let start = addDays(today, -(FULL_SYNC_DAYS - 1)); start < end;) {
+  for (let start = first; start < end;) {
     const next = addDays(start, WINDOW_DAYS);
     out.push([start, next < end ? next : end]);
     start = next;
@@ -119,8 +130,8 @@ const errorCode = (err: unknown): string => {
 
 /**
  * Syncs the user's Fitbit days (spec §2): refreshes the access token when it expires within
- * 60 s, fetches the four types (the last 30 days on a first sync or after 14 days, else
- * yesterday and today), upserts activity_day and schedules the next 03:00. A dead refresh
+ * 60 s, fetches the four types (the last 30 days on a first sync, else from the day before the
+ * last sync, or yesterday if earlier, to today; see syncWindows), upserts activity_day and schedules the next 03:00. A dead refresh
  * token (or refresh_expires_at passed, checked without calling Google) → 'expired'; 429 / 5xx →
  * keep data, set last_error, retry after 15 min. Never throws for a Google failure.
  */
@@ -170,9 +181,10 @@ export async function syncUser(
 
     const { timeZone } = await getProfile(userId);
     const today = todayIn(timeZone, now);
-    const full =
-      row.lastSyncedAt == null || now.getTime() - row.lastSyncedAt.getTime() > FULL_SYNC_AFTER_MS;
-    const windows = syncWindows(today, full);
+    const windows = syncWindows(
+      today,
+      row.lastSyncedAt == null ? null : todayIn(timeZone, row.lastSyncedAt),
+    );
 
     let parts: RollupPart[];
     try {
@@ -228,6 +240,16 @@ export async function syncUser(
   return readSyncResult(userId);
 }
 
+/** The healthUserId of the user's stored connection, or null when there is none. */
+export async function storedHealthUserId(userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ healthUserId: googleConnection.healthUserId })
+    .from(googleConnection)
+    .where(eq(googleConnection.userId, userId))
+    .limit(1);
+  return row?.healthUserId ?? null;
+}
+
 /**
  * Claims the user's row for a sync started by POST /api/activity/sync: true when no run
  * (tick or manual) started in the last 5 minutes. One conditional UPDATE.
@@ -250,6 +272,8 @@ export async function claimManualSync(userId: string): Promise<boolean> {
  * Stores a new connection after consent (callback). A different `healthUserId` than the stored
  * one deletes the old account's activity_day rows first and revokes the old grant; a new or
  * changed account starts with last_synced_at null (so the next sync fetches 30 days).
+ * claimed_until is cleared so POST /api/activity/sync can claim the row at once, and
+ * next_sync_at is 5 minutes on so the tick does not take the first sync from it.
  */
 export async function saveConnection(
   userId: string,
@@ -267,7 +291,8 @@ export async function saveConnection(
     accessExpiresAt: tokens.accessExpiresAt,
     refreshExpiresAt: tokens.refreshExpiresAt,
     status: 'active' as const,
-    nextSyncAt: now,
+    // The browser's ?connected=1 POST runs the first sync; the tick is the fallback.
+    nextSyncAt: new Date(now.getTime() + FIRST_SYNC_GRACE_MS),
     claimedUntil: null,
     lastError: null,
   };

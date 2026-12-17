@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
-import { startFakeGoogle } from './server.mjs';
+import { fakeDay, startFakeGoogle } from './server.mjs';
 
 // Integration-test helpers around the fake Google. Call `withFakeGoogle()` with top-level await
 // BEFORE importing any app module (the env is parsed once, on first use), then import routes
@@ -118,3 +118,23 @@ export async function connectFlow(
   const loc = new URL(callback.headers.get('location') ?? '');
   return { location: loc.pathname + loc.search, callback, consentUrl };
 }
+
+/** The dates (oldest first) of the 30 days ending `today` that the fake has any data for. */
+export function fakeDatesWithData(healthUserId: string, today: string): string[] {
+  const out: string[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const date = new Date(Date.parse(`${today}T00:00:00Z`) - i * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const d = fakeDay(healthUserId, date);
+    if (d.steps != null || d.activeMinutes != null || d.caloriesKcal != null || d.distanceM != null)
+      out.push(date);
+  }
+  return out;
+}
+
+/** How many activity_day rows a 30-day sync ending today (UTC) stores for the fake account. */
+export const fakeRowCount = (healthUserId = 'fake-health-user-1', today = utcToday()) =>
+  fakeDatesWithData(healthUserId, today).length;
+
+const utcToday = () => new Date().toISOString().slice(0, 10);
