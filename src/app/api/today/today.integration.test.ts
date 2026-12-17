@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { weekStart } from '@/modules/progress/streak';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '@/server/db';
-import { profile, user as userTable } from '@/server/db/schema';
+import { googleConnection, profile, user as userTable } from '@/server/db/schema';
 import { STREAK_WINDOW_WEEKS, currentWeek } from '@/server/data/today';
 import { cleanup } from '../../../../tests/setup/auth-kit';
 import {
@@ -69,7 +69,7 @@ describe('GET /api/today: the bootstrap', () => {
       trainedToday: false,
       exercises: [],
       todaySets: [],
-      banners: { verifyEmail: true },
+      banners: { verifyEmail: true, fitbitReconnect: false },
       habits: [],
       week: { start: weekStart(today()), gymDates: [], streakBefore: 0 },
     });
@@ -301,5 +301,39 @@ describe('ownership: user B against user A', () => {
     expect(seenByB.habits).toEqual([]);
     expect(seenByB.week.gymDates).toEqual([]);
     expect(JSON.stringify(seenByB)).not.toContain(h);
+  });
+});
+
+describe('GET /api/today: the Fitbit reconnect banner', () => {
+  const connect = (userId: string, status: 'active' | 'expired' | 'error') =>
+    db.insert(googleConnection).values({
+      userId,
+      healthUserId: `h-${userId}`,
+      scopes: 'x',
+      refreshTokenEnc: Buffer.from('r'),
+      accessTokenEnc: Buffer.from('a'),
+      accessExpiresAt: new Date(),
+      status,
+    });
+
+  it('is true only while the connection is expired, and only for its owner', async () => {
+    const a = await user();
+    const b = await user();
+    expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(false);
+    await connect(b.userId, 'expired');
+    expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(false);
+    expect((await getToday(b, today())).body.data?.banners.fitbitReconnect).toBe(true);
+    await connect(a.userId, 'active');
+    expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(false);
+    await db
+      .update(googleConnection)
+      .set({ status: 'error' })
+      .where(eq(googleConnection.userId, a.userId));
+    expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(false);
+    await db
+      .update(googleConnection)
+      .set({ status: 'expired' })
+      .where(eq(googleConnection.userId, a.userId));
+    expect((await getToday(a, today())).body.data?.banners.fitbitReconnect).toBe(true);
   });
 });
