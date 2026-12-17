@@ -50,6 +50,7 @@ describe('createExercise', () => {
         kind: 'weights',
         perDumbbell: true,
         muscle: 'arms',
+        subgroup: null,
         catalogKey: null,
       },
     });
@@ -113,6 +114,7 @@ describe('updateExercise', () => {
         kind: 'bodyweight',
         perDumbbell: false,
         muscle: 'core',
+        subgroup: null,
         catalogKey: null,
       },
     });
@@ -151,6 +153,105 @@ describe('updateExercise', () => {
       .where(and(eq(exercise.id, id), eq(exercise.userId, a.userId)));
     expect(row?.name).toBe('Private lift');
     expect(row?.archivedAt).toBeNull();
+  });
+});
+
+describe('subgroups', () => {
+  const stored = async (id: string) =>
+    (await db.select({ s: exercise.subgroup }).from(exercise).where(eq(exercise.id, id)))[0]?.s;
+
+  it('creates with a subgroup of the muscle; none when left out', async () => {
+    await as();
+    const a = await createExercise({
+      name: 'Spider curl',
+      ...base,
+      muscle: 'arms',
+      subgroup: 'biceps',
+    });
+    expect(a.ok && a.data.subgroup).toBe('biceps');
+    const b = await createExercise({ name: 'Landmine row', ...base, muscle: 'back' });
+    expect(b.ok && b.data.subgroup).toBeNull();
+  });
+
+  it('refuses a subgroup of another muscle, or one without a muscle', async () => {
+    await as();
+    const invalid = { ok: false, error: GUARD_ERRORS.invalidInput };
+    expect(
+      await createExercise({ name: 'Odd', ...base, muscle: 'chest', subgroup: 'biceps' }),
+    ).toEqual(invalid);
+    expect(await createExercise({ name: 'Odd', ...base, muscle: null, subgroup: 'upper' })).toEqual(
+      invalid,
+    );
+    const pecs = { name: 'Odd', ...base, muscle: 'chest', subgroup: 'pecs' };
+    // @ts-expect-error unknown subgroup on purpose
+    expect(await createExercise(pecs)).toEqual(invalid);
+    const id = (await createExercise({ name: 'Fine', ...base, muscle: 'chest' })) as {
+      ok: true;
+      data: { id: string };
+    };
+    expect(
+      await updateExercise({
+        id: id.data.id,
+        name: 'Fine',
+        ...base,
+        muscle: 'legs',
+        subgroup: 'upper',
+      }),
+    ).toEqual(invalid);
+  });
+
+  it('updates the subgroup; without one keeps it while it fits and clears it when the muscle changes', async () => {
+    await as();
+    const r = await createExercise({
+      name: 'Svend press',
+      ...base,
+      muscle: 'chest',
+      subgroup: 'middle',
+    });
+    const id = r.ok ? r.data.id : '';
+    const up = await updateExercise({
+      id,
+      name: 'Svend press',
+      ...base,
+      muscle: 'chest',
+      subgroup: 'upper',
+    });
+    expect(up.ok && up.data.subgroup).toBe('upper');
+    // Renamed, same muscle, no subgroup given: kept.
+    const kept = await updateExercise({ id, name: 'Plate press', ...base, muscle: 'chest' });
+    expect(kept.ok && kept.data.subgroup).toBe('upper');
+    // Moved to another muscle, no subgroup given: cleared (Other).
+    const moved = await updateExercise({ id, name: 'Plate press', ...base, muscle: 'shoulders' });
+    expect(moved.ok && moved.data.subgroup).toBeNull();
+    expect(await stored(id)).toBeNull();
+    // Explicit null clears too.
+    await updateExercise({
+      id,
+      name: 'Plate press',
+      ...base,
+      muscle: 'shoulders',
+      subgroup: 'presses',
+    });
+    const cleared = await updateExercise({
+      id,
+      name: 'Plate press',
+      ...base,
+      muscle: 'shoulders',
+      subgroup: null,
+    });
+    expect(cleared.ok && cleared.data.subgroup).toBeNull();
+  });
+
+  it('sets the subgroup given when an archived name comes back', async () => {
+    const a = await as();
+    const id = await addExercise(a.userId, 'Zercher squat', { archived: true });
+    const r = await createExercise({
+      name: 'Zercher squat',
+      ...base,
+      muscle: 'legs',
+      subgroup: 'quads',
+    });
+    expect(r.ok && r.data).toMatchObject({ id, subgroup: 'quads' });
   });
 });
 

@@ -8,6 +8,7 @@ const ex = (over: Partial<ExerciseListItem>): ExerciseListItem => ({
   kind: 'weights',
   perDumbbell: false,
   muscle: 'chest',
+  subgroup: null,
   daysLogged: 11,
   lastLogged: '2026-12-07',
   archived: false,

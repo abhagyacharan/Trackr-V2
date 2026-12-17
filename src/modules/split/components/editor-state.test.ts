@@ -15,6 +15,7 @@ const ex = (id: string) => ({
   id,
   name: id,
   muscle: null,
+  subgroup: null,
   kind: 'weights' as const,
   perDumbbell: false,
   catalogKey: null,

@@ -16,6 +16,7 @@ const cat = (key: string, name: string, over: Partial<CatalogExercise> = {}): Ca
   kind: 'weights',
   perDumbbell: false,
   muscle: 'chest',
+  subgroup: null,
   ...over,
 });
 

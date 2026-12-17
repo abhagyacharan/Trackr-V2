@@ -244,6 +244,7 @@ describe('exercise.adopt', () => {
       kind: 'weights',
       perDumbbell: true,
       muscle: 'chest',
+      subgroup: 'upper',
       catalogKey: 'incline-dumbbell-press',
     });
 

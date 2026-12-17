@@ -18,7 +18,9 @@ describe('getExerciseList', () => {
     expect(await getExerciseList(u.userId)).toEqual([]);
     const adopt = m.adopt('bench-press');
     await sync(u, [adopt]);
-    expect((await getExerciseList(u.userId)).map((e) => e.id)).toEqual([adopt.id]);
+    expect(await getExerciseList(u.userId)).toEqual([
+      expect.objectContaining({ id: adopt.id, muscle: 'chest', subgroup: 'middle' }),
+    ]);
   });
 
   it('lists every exercise A–Z ignoring case, with days logged and the last date', async () => {
@@ -43,6 +45,7 @@ describe('getExerciseList', () => {
         kind: 'weights',
         perDumbbell: false,
         muscle: null,
+        subgroup: null,
         daysLogged: 2,
         lastLogged: day(-2),
         archived: false,
@@ -53,6 +56,7 @@ describe('getExerciseList', () => {
         kind: 'weights',
         perDumbbell: false,
         muscle: null,
+        subgroup: null,
         daysLogged: 1,
         lastLogged: day(-30),
         archived: true,
@@ -63,6 +67,7 @@ describe('getExerciseList', () => {
         kind: 'bodyweight',
         perDumbbell: false,
         muscle: null,
+        subgroup: null,
         daysLogged: 1,
         lastLogged: today(),
         archived: false,
@@ -73,6 +78,7 @@ describe('getExerciseList', () => {
         kind: 'weights',
         perDumbbell: false,
         muscle: null,
+        subgroup: null,
         daysLogged: 0,
         lastLogged: null,
         archived: false,

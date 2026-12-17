@@ -18,6 +18,7 @@ export function exercise(over: Partial<ExerciseDto> = {}): ExerciseDto {
     kind: 'weights',
     perDumbbell: false,
     muscle: 'chest',
+    subgroup: null,
     catalogKey: null,
     lastSession: null,
     bestByReps: {},

@@ -15,6 +15,7 @@ function applied(key: TemplateKey): SplitEditorDto {
         id: `e-${k}`,
         name: k,
         muscle: null,
+        subgroup: null,
         kind: 'weights' as const,
         perDumbbell: false,
         catalogKey: k,

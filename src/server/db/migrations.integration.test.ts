@@ -178,6 +178,52 @@ describe('migration 0003 on an M2 database', () => {
   });
 });
 
+describe('migration 0004 on an M4 database', () => {
+  it('adds exercise.subgroup, fills adopted rows from the catalogue, and adds app_meta', async () => {
+    const { sql, entry } = await scratchDb('m4');
+    const m4Folder = folderBefore('0004', 4);
+    Object.assign(entry, { folder: m4Folder });
+
+    await migrate(drizzle(sql), { migrationsFolder: m4Folder });
+    const userId = 'm4-user';
+    await sql`insert into "user" (id, name, email) values (${userId}, 'Sam', 'm4@example.com')`;
+    const ex = (n: number) => `0193b1c4-0000-7000-8000-00000000010${n}`;
+    const rows: [string, string, string | null, string | null][] = [
+      [ex(1), 'Bench press', 'chest', 'bench-press'],
+      // Adopted, then moved to another muscle by the user: the catalogue's subgroup would not fit.
+      [ex(2), 'Face pull', 'arms', 'face-pull'],
+      [ex(3), 'Deadlift', 'back', 'deadlift'], // Other in the catalogue
+      [ex(4), 'My press', 'chest', null], // the user's own
+      [ex(5), 'Incline push-up', 'chest', 'incline-push-up'],
+    ];
+    for (const [id, name, muscle, key] of rows) {
+      await sql`insert into exercise (id, user_id, name, name_key, kind, muscle, catalog_key)
+        values (${id}, ${userId}, ${name}, ${name.toLowerCase()}, 'weights', ${muscle}, ${key})`;
+    }
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+
+    const after =
+      await sql`select id, subgroup from exercise where user_id = ${userId} order by id`;
+    expect(after).toEqual([
+      { id: ex(1), subgroup: 'middle' },
+      { id: ex(2), subgroup: null },
+      { id: ex(3), subgroup: null },
+      { id: ex(4), subgroup: null },
+      { id: ex(5), subgroup: 'lower' },
+    ]);
+    // only known keys
+    await expect(sql`update exercise set subgroup = 'pecs' where id = ${ex(4)}`).rejects.toThrow();
+    await sql`update exercise set subgroup = 'upper' where id = ${ex(4)}`;
+
+    await sql`insert into app_meta (key, value) values ('k', 'v')`;
+    const [meta] = await sql`select value, updated_at is not null as stamped from app_meta`;
+    expect(meta).toEqual({ value: 'v', stamped: true });
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+  });
+});
+
 describe('all migrations on an empty database', () => {
   it('apply in order and create every table', async () => {
     const { sql } = await scratchDb('fresh');
@@ -194,6 +240,7 @@ describe('all migrations on an empty database', () => {
         'habit_tick',
         'google_connection',
         'activity_day',
+        'app_meta',
       ]),
     );
     const applied = await sql`select count(*)::int as n from drizzle.__drizzle_migrations`;

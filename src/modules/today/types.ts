@@ -1,6 +1,6 @@
 // GET /api/today → { ok: true, data: TodayBootstrap } (architecture.md "HTTP endpoints",
 // spec m1-core-loop "Frozen contracts"). Fields may be added; never renamed or removed.
-import type { ExerciseKind, Muscle } from '@/modules/exercises/catalog';
+import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
 import type { PrKind } from '@/modules/lifts/pr';
 import type { Units } from '@/modules/lifts/units';
 import type { HabitTodayDto, WeekDto } from '@/modules/progress/types';
@@ -29,6 +29,8 @@ export type ExerciseDto = {
   kind: ExerciseKind;
   perDumbbell: boolean;
   muscle: Muscle | null;
+  /** A subgroup of `muscle` (stored; adopted ones copy the catalogue's); null: Other. */
+  subgroup: Subgroup | null;
   /** The catalogue entry it was adopted from; null for the user's own. */
   catalogKey: string | null;
   /** The latest earlier date with sets of this exercise, and its sets in logged order. */

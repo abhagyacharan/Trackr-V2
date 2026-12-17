@@ -151,6 +151,7 @@ export async function getTodayBootstrap(
       kind: exercise.kind,
       perDumbbell: exercise.perDumbbell,
       muscle: exercise.muscle,
+      subgroup: exercise.subgroup,
       catalogKey: exercise.catalogKey,
       archivedAt: exercise.archivedAt,
     })
@@ -188,6 +189,7 @@ export async function getTodayBootstrap(
     kind: e.kind,
     perDumbbell: e.perDumbbell,
     muscle: e.muscle,
+    subgroup: e.subgroup,
     catalogKey: e.catalogKey,
     lastSession: lastSession.get(e.id) ?? null,
     bestByReps: bestByReps.get(e.id) ?? {},

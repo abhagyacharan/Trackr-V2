@@ -69,6 +69,7 @@ function adoptedExercise(id: string, catalogKey: string): ExerciseDto | null {
     kind: entry.kind,
     perDumbbell: entry.perDumbbell,
     muscle: entry.muscle,
+    subgroup: entry.subgroup,
     catalogKey: entry.key,
     lastSession: null,
     bestByReps: {},

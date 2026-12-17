@@ -98,7 +98,12 @@ describe('day exercises', () => {
     s = ok(await a.addDayExercise({ dayId: day!, exerciseId: own })); // no-op
     expect(s.days[0]!.exercises.map((e) => e.name)).toEqual(['My press', 'Bench press']);
     const bench = s.days[0]!.exercises[1]!;
-    expect(bench).toMatchObject({ catalogKey: 'bench-press', kind: 'weights', muscle: 'chest' });
+    expect(bench).toMatchObject({
+      catalogKey: 'bench-press',
+      kind: 'weights',
+      muscle: 'chest',
+      subgroup: 'middle',
+    });
 
     s = ok(await a.reorderDayExercises({ dayId: day!, exerciseIds: [bench.id, own] }));
     expect(s.days[0]!.exercises.map((e) => e.name)).toEqual(['Bench press', 'My press']);
