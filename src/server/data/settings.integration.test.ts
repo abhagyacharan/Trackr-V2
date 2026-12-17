@@ -5,7 +5,7 @@ import { db } from '@/server/db';
 import { account, profile, user } from '@/server/db/schema';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import { addExercise, addHabit, addSplit, m, makeUser, sync } from '../../../tests/setup/lift-kit';
-import { upsertActivityDays } from './activity';
+import { upsertActivityDays, upsertHealthDays } from './activity';
 import { AccountNotFoundError, getSettings } from './settings';
 
 const userIds: string[] = [];
@@ -58,7 +58,14 @@ describe('getSettings', () => {
       },
       new Date(),
     );
+    // A health_day on an existing date adds nothing; on a new date it adds one.
+    await upsertHealthDays(
+      u.userId,
+      { '2026-01-02': { restingHr: 55 }, '2026-01-03': { sleepMin: 400 } },
+      new Date(),
+    );
     // The other user's rows never count.
+    await upsertHealthDays(other.userId, { '2026-02-01': { sleepMin: 300 } }, new Date());
     const theirs = await addExercise(other.userId, 'Squat');
     await sync(other, [m.upsert({ exerciseId: theirs, date: '2026-01-05', weightG: 1, reps: 1 })]);
 
@@ -67,12 +74,16 @@ describe('getSettings', () => {
     expect(s.counts).toEqual({
       sets: 3,
       daysLogged: 2,
-      fitbitDays: 2,
+      fitbitDays: 3,
       habits: 2,
       exercises: 2,
       splitDays: 2,
     });
-    expect((await getSettings(other.userId)).counts).toMatchObject({ sets: 1, exercises: 1 });
+    expect((await getSettings(other.userId)).counts).toMatchObject({
+      sets: 1,
+      exercises: 1,
+      fitbitDays: 1,
+    });
   });
 
   it('lists Google first, then the password, and only the methods it knows', async () => {

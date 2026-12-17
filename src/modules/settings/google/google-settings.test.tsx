@@ -83,6 +83,57 @@ describe('4f statuses', () => {
     expect(screen.queryByRole('link', { name: /Connect|Reconnect/ })).toBeNull();
   });
 
+  it('Connected with both grants: reads all, nothing not allowed, no Add button', () => {
+    show({ grants: { sleep: true, heart: true } });
+    expect(
+      screen.getByText('Steps, active minutes, calories, distance, sleep, resting heart rate, HRV'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Not allowed')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Add sleep and heart rate' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeTruthy();
+  });
+
+  it('Connected with no grants: Not allowed names both, Add sleep and heart rate links to connect', () => {
+    show();
+    expect(screen.getByText('Not allowed')).toBeTruthy();
+    expect(screen.getByText('Sleep, resting heart rate, HRV')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Add sleep and heart rate' });
+    expect(link.getAttribute('href')).toBe('/api/google/connect');
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeTruthy();
+  });
+
+  it('Sleep only: heart is not allowed and can be added', () => {
+    show({ grants: { sleep: true, heart: false } });
+    expect(screen.getByText('Steps, active minutes, calories, distance, sleep')).toBeTruthy();
+    expect(screen.getByText('Not allowed').nextSibling?.textContent).toBe(
+      'Resting heart rate, HRV',
+    );
+    expect(screen.getByRole('link', { name: 'Add sleep and heart rate' })).toBeTruthy();
+  });
+
+  it('Heart only: sleep is not allowed and can be added', () => {
+    show({ grants: { sleep: false, heart: true } });
+    expect(
+      screen.getByText('Steps, active minutes, calories, distance, resting heart rate, HRV'),
+    ).toBeTruthy();
+    expect(screen.getByText('Not allowed').nextSibling?.textContent).toBe('Sleep');
+    expect(screen.getByRole('link', { name: 'Add sleep and heart rate' })).toBeTruthy();
+  });
+
+  it('Not connected and Expired never show Not allowed or Add', () => {
+    show({ status: 'none' });
+    expect(screen.queryByText('Not allowed')).toBeNull();
+    expect(
+      screen.getByText('Heart rate through the day, location, weight, anything else'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add sleep and heart rate' })).toBeNull();
+    cleanup();
+    show({ status: 'expired' });
+    expect(screen.queryByText('Not allowed')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Add sleep and heart rate' })).toBeNull();
+  });
+
   it('shows the account row only when an email is known', () => {
     show({ googleEmail: 'a@example.com' });
     expect(screen.getByText('a@example.com')).toBeTruthy();
@@ -104,7 +155,7 @@ describe('4f statuses', () => {
     expect(screen.getByRole('link', { name: 'Connect Fitbit' }).getAttribute('href')).toBe(
       '/api/google/connect',
     );
-    expect(screen.getByText(/Sleep, heart rate/)).toBeTruthy();
+    expect(screen.getByText(/Heart rate through the day/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Disconnect/ })).toBeNull();
   });
 

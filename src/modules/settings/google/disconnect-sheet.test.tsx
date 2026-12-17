@@ -21,6 +21,23 @@ afterEach(() => {
   disconnectGoogle.mockReset();
 });
 
+describe('DisconnectSheet copy', () => {
+  it('says activity, sleep and heart rate go, with the count and range', () => {
+    render(
+      <DisconnectSheet
+        open
+        onOpenChange={() => undefined}
+        syncedDays={{ count: 64, first: '2026-10-11', last: '2026-12-13' }}
+        onDisconnected={() => undefined}
+      />,
+    );
+    expect(
+      screen.getByText(/of synced activity, sleep and heart rate \(11 Oct to 13 Dec 2026\)/),
+    ).toBeTruthy();
+    expect(screen.getByText('64 days')).toBeTruthy();
+  });
+});
+
 describe('DisconnectSheet haptics', () => {
   it('confirming gives one warning haptic; Cancel gives none', async () => {
     disconnectGoogle.mockResolvedValue({ ok: true, data: {} });

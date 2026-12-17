@@ -1,6 +1,15 @@
 import { asc, countDistinct, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { account, activityDay, exercise, habit, liftSet, splitDay, user } from '../db/schema';
+import {
+  account,
+  activityDay,
+  exercise,
+  habit,
+  healthDay,
+  liftSet,
+  splitDay,
+  user,
+} from '../db/schema';
 import { getProfile } from './profile';
 
 // 4a, 4h and 4i (spec m4-account-data §1). Every function takes the signed-in `userId` and
@@ -77,7 +86,13 @@ export async function getCounts(userId: string): Promise<SettingsDto['counts']> 
       .select({ sets: count, days: countDistinct(liftSet.date) })
       .from(liftSet)
       .where(eq(liftSet.userId, userId)),
-    db.select({ n: count }).from(activityDay).where(eq(activityDay.userId, userId)),
+    // Dates with an activity_day or a health_day row (same rule as the 4f synced-days count).
+    db.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select ${activityDay.date} as d from ${activityDay} where ${activityDay.userId} = ${userId}
+        union
+        select ${healthDay.date} as d from ${healthDay} where ${healthDay.userId} = ${userId}
+      ) as days`),
     db.select({ n: count }).from(habit).where(eq(habit.userId, userId)),
     db.select({ n: count }).from(exercise).where(eq(exercise.userId, userId)),
     db.select({ n: count }).from(splitDay).where(eq(splitDay.userId, userId)),
