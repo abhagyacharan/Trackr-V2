@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DeleteAccountInput, emailMatches, UpdatePreferencesInput } from './schema';
+import { DeleteAccountInput, emailMatches, isIanaTimeZone, UpdatePreferencesInput } from './schema';
 
 describe('UpdatePreferencesInput', () => {
   const ok = (v: unknown) => UpdatePreferencesInput.safeParse(v).success;
@@ -41,5 +41,58 @@ describe('emailMatches', () => {
     expect(DeleteAccountInput.safeParse({ confirmEmail: 'a@b.c' }).success).toBe(true);
     expect(DeleteAccountInput.safeParse({}).success).toBe(false);
     expect(DeleteAccountInput.safeParse({ confirmEmail: 3 }).success).toBe(false);
+  });
+});
+
+describe('isIanaTimeZone', () => {
+  it('takes every zone this runtime lists (what TimeZoneSheet offers), and UTC', () => {
+    const zones = Intl.supportedValuesOf('timeZone');
+    expect(zones.length).toBeGreaterThan(300);
+    expect(zones.filter((z) => !isIanaTimeZone(z))).toEqual([]);
+    expect(isIanaTimeZone('UTC')).toBe(true);
+  });
+
+  it('takes the newer IANA names browsers list, whichever name this runtime prefers', () => {
+    for (const z of [
+      'Asia/Kolkata',
+      'Asia/Calcutta',
+      'Europe/Kyiv',
+      'America/Nuuk',
+      'Pacific/Kanton',
+    ]) {
+      expect(isIanaTimeZone(z), z).toBe(true);
+    }
+    expect(isIanaTimeZone('America/Argentina/La_Rioja')).toBe(true);
+    expect(isIanaTimeZone('America/Port-au-Prince')).toBe(true);
+    expect(isIanaTimeZone('Etc/GMT+5')).toBe(true);
+  });
+
+  it('refuses offsets, abbreviations, other spellings and unknown names', () => {
+    for (const z of [
+      '+05:00',
+      '-0800',
+      'GMT+5',
+      'EST',
+      'GMT',
+      'EST5EDT',
+      'utc',
+      'Etc/UTC ',
+      'europe/london',
+      'Europe/london',
+      'Europe/LONDON',
+      'EUROPE/LONDON',
+      'Mars/Olympus',
+      'Europe/London/',
+      ' Europe/London',
+      '',
+    ]) {
+      expect(isIanaTimeZone(z), JSON.stringify(z)).toBe(false);
+    }
+  });
+
+  it('is what UpdatePreferencesInput checks', () => {
+    expect(UpdatePreferencesInput.safeParse({ timeZone: 'Asia/Kolkata' }).success).toBe(true);
+    expect(UpdatePreferencesInput.safeParse({ timeZone: '+05:30' }).success).toBe(false);
+    expect(UpdatePreferencesInput.safeParse({ timeZone: 'europe/london' }).success).toBe(false);
   });
 });
