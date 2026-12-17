@@ -21,7 +21,12 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
       <Section title="What Trackr stores">
         <List>
           <li>
-            <b>Your account:</b> your email address, your name and how you sign in.
+            <b>Your account:</b> your email address, your name, how you sign in and, if you use
+            Google sign-in, your Google profile picture&apos;s address.
+          </li>
+          <li>
+            <b>Your sessions:</b> the IP address and browser of each device you are signed in on,
+            and the IP addresses that recently tried to sign in or sign up.
           </li>
           <li>
             <b>Your training:</b> your lifts and sets, your split, your habits and your preferences,
@@ -29,15 +34,21 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
           </li>
           <li>
             <b>Your Fitbit activity, if you connect Fitbit:</b> steps, active minutes, calories and
-            distance for each day. Trackr keeps these only while Fitbit is connected.
+            distance for each day, the ID Google gives your Fitbit account, and the keys that let
+            Trackr read it (encrypted). Trackr keeps these only while Fitbit is connected.
+          </li>
+          <li>
+            <b>On your phone or computer:</b> a copy of your training, so Trackr works without a
+            signal. Signing out or deleting your account removes it.
           </li>
         </List>
       </Section>
 
       <Section title="Why">
         <P>
-          To show it to you. That is the only use Trackr makes of your data. Trackr has no ads, does
-          not sell your data and does not use it to train AI.
+          To show it to you, and, for sessions and IP addresses, to keep your account secure (for
+          example, to limit repeated sign-in attempts). That is the only use Trackr makes of your
+          data. Trackr has no ads, does not sell your data and does not use it to train AI.
         </P>
       </Section>
 
@@ -49,7 +60,7 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
       </Section>
 
       <Section title="Who else sees it">
-        <P>No one else sees your data. Two services handle parts of it:</P>
+        <P>No one else sees your data. These services handle parts of it for Trackr:</P>
         <List>
           <li>
             <b>Resend</b> sends Trackr&apos;s emails, such as the link to confirm your email
@@ -59,10 +70,17 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
             <b>Google</b> runs Google sign-in, if you use it, and supplies your Fitbit data, if you
             connect Fitbit.
           </li>
+          <li>
+            <b>Cloudflare</b> carries every request between your device and Trackr&apos;s server.
+          </li>
+          <li>
+            <b>Oracle Cloud</b> runs the server and stores the encrypted backups.
+          </li>
         </List>
         <P>
-          Trackr uses only the cookies it needs to work: one keeps you signed in, and one gives a
-          new account your time zone. There are no cookies for ads or analytics.
+          Trackr uses only the cookies it needs to work: one keeps you signed in, one gives a new
+          account your time zone, and short-lived ones (minutes) protect the Google sign-in and the
+          Fitbit connection while they happen. There are no cookies for ads or analytics.
         </P>
       </Section>
 
