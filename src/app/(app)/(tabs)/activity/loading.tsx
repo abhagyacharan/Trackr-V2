@@ -1,5 +1,5 @@
-import { TabRootPage } from '@/components/shell/tab-root-page';
+import { ActivitySkeleton } from '@/modules/activity/components/activity-skeleton';
 
 export default function Loading() {
-  return <TabRootPage title="Activity" />;
+  return <ActivitySkeleton />;
 }
