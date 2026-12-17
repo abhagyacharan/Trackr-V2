@@ -33,11 +33,12 @@ function keptNote(n: number): string {
  * - Online: a last sync of everything waiting (sets, day choices, habit ticks). Anything still
  *   waiting stops it ("Couldn't sign out…") and nothing is deleted. Sets the server rejected
  *   can only be dropped behind "Sign out anyway?".
+ * - `children` are more rows of the same group (4a puts Delete account under Sign out).
  * - The offline data is deleted only after the server signed out, and only if nothing is
  *   waiting then: another tab may have queued something after the last sync. If so it is kept
  *   on this device (it cannot sync until the user signs in again) and the row says so.
  */
-export function SignOutButton() {
+export function SignOutButton({ children }: { children?: React.ReactNode }) {
   const router = useRouter();
   const userId = useOfflineEngine()?.userId;
   const online = useOnline();
@@ -153,6 +154,7 @@ export function SignOutButton() {
             ) : null}
           </span>
         </button>
+        {children}
       </div>
       {failed ? (
         <p role="alert" className="mt-3 px-1 text-sm font-semibold text-bad">
