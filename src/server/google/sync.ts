@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   mergeRollups,
   parseRollups,
@@ -10,7 +10,7 @@ import { ROLLUP_TYPES } from '@/modules/activity/schema';
 import type { ActivitySyncResult } from '@/modules/activity/types';
 import { addDays, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
-import { googleConnection } from '../db/schema';
+import { googleConnection, profile } from '../db/schema';
 import { deleteActivity, upsertActivityDays } from '../data/activity';
 import { getProfile } from '../data/profile';
 import { dailyRollUp, GoogleError, isTransient } from './health-client';
@@ -76,6 +76,59 @@ export function nextNightly(timeZone: string, now: Date): Date {
   }
   // Unreachable: tomorrow's 03:00 is always after now.
   return new Date(now.getTime() + 86_400_000);
+}
+
+/**
+ * When an active connection syncs next: the next 03:00 in `timeZone`, or when access ends if
+ * that is sooner (so Today and Activity show "reconnect" on time).
+ */
+export function nextScheduledSync(
+  timeZone: string,
+  refreshExpiresAt: Date | null,
+  now: Date,
+): Date {
+  const next = nextNightly(timeZone, now);
+  const endsSooner = refreshExpiresAt && refreshExpiresAt > now && refreshExpiresAt < next;
+  return endsSooner ? refreshExpiresAt : next;
+}
+
+/**
+ * After the profile's time zone changed (updatePreferences): moves an active connection's
+ * next_sync_at to the next 03:00 in the new zone (capped by refresh_expires_at). A pending
+ * first sync or retry after an error (last_synced_at null or last_error set) keeps its sooner
+ * time. Returns whether a row moved.
+ *
+ * One UPDATE, so its conditions and the cap are read from the row it writes (no read, then
+ * write). A claimed row is not skipped: a sync in flight takes the row lock to finish and reads
+ * the zone under it (syncUser), so whichever of the two writes last uses the new zone.
+ */
+export async function rescheduleForTimeZone(
+  userId: string,
+  timeZone: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const nightly = nextNightly(timeZone, now).toISOString();
+  const nowIso = now.toISOString();
+  const moved = await db
+    .update(googleConnection)
+    .set({
+      nextSyncAt: sql`case
+        when ${googleConnection.refreshExpiresAt} > ${nowIso}::timestamptz
+          and ${googleConnection.refreshExpiresAt} < ${nightly}::timestamptz
+        then ${googleConnection.refreshExpiresAt}
+        else ${nightly}::timestamptz
+      end`,
+    })
+    .where(
+      and(
+        eq(googleConnection.userId, userId),
+        eq(googleConnection.status, 'active'),
+        isNotNull(googleConnection.lastSyncedAt),
+        isNull(googleConnection.lastError),
+      ),
+    )
+    .returning({ userId: googleConnection.userId });
+  return moved.length > 0;
 }
 
 /**
@@ -197,12 +250,6 @@ export async function syncUser(
     }
     const days = mergeRollups(parts);
 
-    let next = nextNightly(timeZone, now);
-    // Wake up when access ends, so Today and Activity show "reconnect" on time.
-    if (refreshExpiresAt && refreshExpiresAt > now && refreshExpiresAt < next) {
-      next = refreshExpiresAt;
-    }
-
     await db.transaction(async (tx) => {
       const [still] = await tx
         .select({ userId: googleConnection.userId })
@@ -210,6 +257,15 @@ export async function syncUser(
         .where(sameGrant(userId, grant))
         .for('update');
       if (!still) return; // disconnected or reconnected meanwhile: store nothing
+      // The zone is read again now, under the row lock: if the user changed it while Google
+      // answered, the next 03:00 is in the new zone. A change that commits after this read
+      // runs rescheduleForTimeZone, whose UPDATE waits for this lock and then moves it.
+      const [zone] = await tx
+        .select({ timeZone: profile.timeZone })
+        .from(profile)
+        .where(eq(profile.userId, userId))
+        .limit(1);
+      const next = nextScheduledSync(zone?.timeZone ?? timeZone, refreshExpiresAt, now);
       await upsertActivityDays(userId, days, now, tx);
       await tx
         .update(googleConnection)
@@ -328,22 +384,51 @@ export async function saveConnection(
 }
 
 /**
+ * The user's stored grant (the refresh token, still encrypted), or null when there is none or
+ * it cannot be read. Read before the rows go, so it can be revoked after (account deletion).
+ * Never throws; a failure is logged by name only.
+ */
+export async function readStoredGrant(userId: string): Promise<Buffer | null> {
+  try {
+    const [row] = await db
+      .select({ refreshTokenEnc: googleConnection.refreshTokenEnc })
+      .from(googleConnection)
+      .where(eq(googleConnection.userId, userId))
+      .limit(1);
+    return row?.refreshTokenEnc ?? null;
+  } catch (err) {
+    console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
+    return null;
+  }
+}
+
+/**
+ * Revokes a grant read by readStoredGrant at Google, best effort: an unreadable token or a
+ * Google failure is logged by name only (never the token) and never throws. Writes nothing.
+ */
+export async function revokeStoredGrant(userId: string, refreshTokenEnc: Buffer): Promise<void> {
+  try {
+    await revokeToken(decryptToken(refreshTokenEnc, userId));
+  } catch (err) {
+    console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
+  }
+}
+
+/**
+ * Revokes the user's Health grant at Google now, best effort (disconnect: before the rows go).
+ * Never throws.
+ */
+export async function revokeGrant(userId: string): Promise<void> {
+  const grant = await readStoredGrant(userId);
+  if (grant) await revokeStoredGrant(userId, grant);
+}
+
+/**
  * Disconnects the user's Google account: revokes the grant at Google (best effort), then in one
  * transaction deletes the connection and every activity_day row of the user. Idempotent.
  */
 export async function disconnect(userId: string): Promise<{ deletedDays: number }> {
-  const [row] = await db
-    .select({ refreshTokenEnc: googleConnection.refreshTokenEnc })
-    .from(googleConnection)
-    .where(eq(googleConnection.userId, userId))
-    .limit(1);
-  if (row) {
-    try {
-      await revokeToken(decryptToken(row.refreshTokenEnc, userId));
-    } catch (err) {
-      console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
-    }
-  }
+  await revokeGrant(userId);
   const deletedDays = await db.transaction(async (tx) => {
     await tx.delete(googleConnection).where(eq(googleConnection.userId, userId));
     return deleteActivity(userId, tx);

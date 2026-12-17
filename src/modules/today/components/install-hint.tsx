@@ -9,6 +9,8 @@ import { Copy, Share, SquarePlus } from './icons';
 import { INSTALL_HINT_KEY, installPlatform, type InstallPlatform } from './install-platform';
 import { SheetHeader } from './sheet-header';
 
+type InstallKind = InstallPlatform | 'manual';
+
 type PromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -54,7 +56,16 @@ function seen(): boolean {
  * the Share → Add to Home Screen steps, other iPhone browsers a copy-link hint. Closing it in
  * any way remembers it (localStorage), so it never comes back by itself.
  */
-export function InstallHint({ enabled }: { enabled: boolean }) {
+export function InstallHint({
+  enabled,
+  forceOpen = false,
+  onForceClose,
+}: {
+  enabled: boolean;
+  /** 4a "Install app": open the hint on demand, on any width, whether or not it was seen. */
+  forceOpen?: boolean;
+  onForceClose?: () => void;
+}) {
   const desktop = useIsDesktop();
   const hasPrompt = React.useSyncExternalStore(
     subscribe,
@@ -65,7 +76,7 @@ export function InstallHint({ enabled }: { enabled: boolean }) {
   const [copied, setCopied] = React.useState(false);
 
   const platform: InstallPlatform | null =
-    enabled && desktop === false && !closed && !seen() && !standalone()
+    !forceOpen && enabled && desktop === false && !closed && !seen() && !standalone()
       ? installPlatform({
           userAgent: navigator.userAgent,
           standalone: false,
@@ -79,6 +90,7 @@ export function InstallHint({ enabled }: { enabled: boolean }) {
   if (platform && shown === null) setShown(platform);
 
   const close = () => {
+    if (forceOpen) return onForceClose?.();
     try {
       window.localStorage.setItem(INSTALL_HINT_KEY, new Date().toISOString());
     } catch {
@@ -108,10 +120,20 @@ export function InstallHint({ enabled }: { enabled: boolean }) {
     }
   }
 
-  const kind = shown;
+  // On demand (4a): the steps for this browser, or the generic words when it has none.
+  const forced: InstallKind | null = forceOpen
+    ? (installPlatform({
+        userAgent: navigator.userAgent,
+        standalone: false,
+        desktop: false,
+        maxTouchPoints: navigator.maxTouchPoints ?? 0,
+        hasPrompt,
+      }) ?? 'manual')
+    : null;
+  const kind: InstallKind | null = forceOpen ? forced : shown;
   return (
     <ResponsiveSheet
-      open={kind !== null && !closed}
+      open={kind !== null && (forceOpen || !closed)}
       onOpenChange={(o) => (o ? undefined : close())}
       title="Install Trackr"
     >
@@ -176,6 +198,20 @@ export function InstallHint({ enabled }: { enabled: boolean }) {
             </Button>
             <Button variant="ghost" block onClick={close}>
               {copied ? 'Done' : 'Not now'}
+            </Button>
+          </div>
+        </>
+      ) : kind === 'manual' ? (
+        <>
+          <SheetHeader title="Put Trackr on your home screen">
+            <p>
+              Open your browser&apos;s menu and choose Install app or Add to Home Screen. It opens
+              like an app and works when the gym has no signal.
+            </p>
+          </SheetHeader>
+          <div className="mt-6 grid gap-2">
+            <Button size="pill" block onClick={close}>
+              Got it
             </Button>
           </div>
         </>

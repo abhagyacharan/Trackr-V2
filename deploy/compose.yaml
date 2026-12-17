@@ -54,6 +54,7 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
       EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM in .env}
       FITBIT_ACCESS_CONTACT: ${FITBIT_ACCESS_CONTACT:-}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
     ports:
       - '127.0.0.1:3100:3000'
     depends_on:

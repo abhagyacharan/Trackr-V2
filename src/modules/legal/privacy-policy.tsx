@@ -1,0 +1,129 @@
+import { A, Contact, LegalPage, List, P, Section } from './prose';
+
+export const USER_DATA_POLICY_URL =
+  'https://developers.google.com/terms/api-services-user-data-policy';
+
+/**
+ * The privacy policy. Only facts from the M4 spec (docs/specs/m4-account-data.md, wp3): change
+ * the text when the facts change, and the date in prose.tsx with it.
+ */
+export function PrivacyPolicy({ contact }: { contact: string | null }) {
+  return (
+    <LegalPage title="Privacy policy">
+      <Section title="Who runs Trackr">
+        <P>
+          Trackr is a gym tracker. <b>Bhagya Charan Aela</b> runs it and is responsible for your
+          data (the controller, under UK GDPR).
+        </P>
+        <Contact email={contact}>To ask about your data, email</Contact>
+      </Section>
+
+      <Section title="What Trackr stores">
+        <List>
+          <li>
+            <b>Your account:</b> your email address, your name, how you sign in and, if you use
+            Google sign-in, your Google profile picture&apos;s address.
+          </li>
+          <li>
+            <b>Your sessions:</b> the IP address and browser of each device you are signed in on,
+            and the IP addresses that recently tried to sign in or sign up.
+          </li>
+          <li>
+            <b>Your training:</b> your lifts and sets, your split, your habits and your preferences,
+            such as units and time zone.
+          </li>
+          <li>
+            <b>Your Fitbit activity, if you connect Fitbit:</b> steps, active minutes, calories and
+            distance for each day, the ID Google gives your Fitbit account, and the keys that let
+            Trackr read it (encrypted). Trackr keeps these only while Fitbit is connected.
+          </li>
+          <li>
+            <b>On your phone or computer:</b> a copy of your training, so Trackr works without a
+            signal. Signing out or deleting your account removes it.
+          </li>
+        </List>
+      </Section>
+
+      <Section title="Why">
+        <P>
+          To show it to you, and, for sessions and IP addresses, to keep your account secure (for
+          example, to limit repeated sign-in attempts). That is the only use Trackr makes of your
+          data. Trackr has no ads, does not sell your data and does not use it to train AI.
+        </P>
+      </Section>
+
+      <Section title="Where it is kept">
+        <P>
+          On a server Trackr runs on Oracle Cloud. A backup is made every night. Backups are
+          encrypted and kept for 30 days.
+        </P>
+      </Section>
+
+      <Section title="Who else sees it">
+        <P>No one else sees your data. These services handle parts of it for Trackr:</P>
+        <List>
+          <li>
+            <b>Resend</b> sends Trackr&apos;s emails, such as the link to confirm your email
+            address.
+          </li>
+          <li>
+            <b>Google</b> runs Google sign-in, if you use it, and supplies your Fitbit data, if you
+            connect Fitbit.
+          </li>
+          <li>
+            <b>Cloudflare</b> carries every request between your device and Trackr&apos;s server.
+          </li>
+          <li>
+            <b>Oracle Cloud</b> runs the server and stores the encrypted backups.
+          </li>
+        </List>
+        <P>
+          Trackr uses only the cookies it needs to work: one keeps you signed in, one gives a new
+          account your time zone, and short-lived ones (minutes) protect the Google sign-in and the
+          Fitbit connection while they happen. There are no cookies for ads or analytics.
+        </P>
+      </Section>
+
+      <Section title="Data from Google">
+        <P>
+          When you connect Fitbit, Trackr reads your daily activity from Google, read-only. It uses
+          that data only to show it to you. It does not pass it on to anyone, except when you ask,
+          for example when you export your data.
+        </P>
+        <P>
+          Trackr&apos;s use and transfer of information received from Google APIs to any other app
+          will adhere to the <A href={USER_DATA_POLICY_URL}>Google API Services User Data Policy</A>
+          , including the Limited Use requirements.
+        </P>
+        <P>
+          When you disconnect Fitbit, Trackr deletes all the Fitbit data it holds about you, at
+          once.
+        </P>
+      </Section>
+
+      <Section title="Take it or delete it">
+        <P>You can export all your data at any time, from Settings, as JSON or CSV files.</P>
+        <P>
+          Deleting your account, also from Settings, deletes your account and all your data at once.
+          Copies in backups are gone within 30 days, when those backups age out.
+        </P>
+      </Section>
+
+      <Section title="Your rights">
+        <P>Under UK GDPR you have the right to:</P>
+        <List>
+          <li>see the data Trackr holds about you (access)</li>
+          <li>have it corrected</li>
+          <li>have it deleted</li>
+          <li>take it with you (portability)</li>
+          <li>object to how it is used</li>
+        </List>
+        <Contact email={contact}>To use any of these rights, email</Contact>
+        <P>
+          You can also complain to the Information Commissioner&apos;s Office (ICO) at{' '}
+          <A href="https://ico.org.uk">ico.org.uk</A>.
+        </P>
+      </Section>
+    </LegalPage>
+  );
+}

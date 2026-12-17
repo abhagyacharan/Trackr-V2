@@ -53,6 +53,7 @@ import { Switch } from '@/components/ui/switch';
 import { TextField } from '@/components/ui/text-field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ActivityKit } from './activity-kit';
+import { SettingsKit } from './settings-kit';
 import { ProgressKit } from './progress-kit';
 
 const H2 = 'font-display text-lg font-extrabold tracking-[.01em] uppercase';
@@ -495,6 +496,7 @@ export function KitClient() {
 
         <ProgressKit H2={H2} />
         <ActivityKit H2={H2} />
+        <SettingsKit H2={H2} />
       </main>
       <Toaster />
     </TrackrMotion>

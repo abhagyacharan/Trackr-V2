@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EnvError, GOOGLE_URL_DEFAULTS, features, googleUrls, parseEnv } from './env';
+import {
+  EnvError,
+  GOOGLE_URL_DEFAULTS,
+  contactEmail,
+  features,
+  googleUrls,
+  parseEnv,
+  startupWarnings,
+} from './env';
 
 const good = {
   DATABASE_URL: 'postgres://u:p@127.0.0.1:5434/db',
@@ -23,6 +31,7 @@ describe('parseEnv', () => {
       resend: false,
       health: false,
       devOutbox: false,
+      contact: false,
     });
   });
 
@@ -121,5 +130,55 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...good, DISABLE_JOBS: '0' }).DISABLE_JOBS).toBe('0');
     expect(parseEnv({ ...good, DISABLE_JOBS: '' }).DISABLE_JOBS).toBeUndefined();
     expect(() => parseEnv({ ...good, DISABLE_JOBS: 'true' })).toThrow(/DISABLE_JOBS/);
+  });
+});
+
+describe('contactEmail', () => {
+  it('is CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT, else null', () => {
+    expect(contactEmail(parseEnv(good))).toBeNull();
+    expect(features(parseEnv(good)).contact).toBe(false);
+    const fitbit = parseEnv({ ...good, FITBIT_ACCESS_CONTACT: 'fitbit@example.com' });
+    expect(contactEmail(fitbit)).toBe('fitbit@example.com');
+    const both = parseEnv({
+      ...good,
+      FITBIT_ACCESS_CONTACT: 'fitbit@example.com',
+      CONTACT_EMAIL: 'hello@example.com',
+    });
+    expect(contactEmail(both)).toBe('hello@example.com');
+    expect(features(both).contact).toBe(true);
+  });
+
+  it('refuses a CONTACT_EMAIL that is not an email, and treats empty as unset', () => {
+    expect(() => parseEnv({ ...good, CONTACT_EMAIL: 'not an email' })).toThrow(EnvError);
+    expect(parseEnv({ ...good, CONTACT_EMAIL: '' }).CONTACT_EMAIL).toBeUndefined();
+  });
+});
+
+describe('contactEmail fallback and the start-up warning', () => {
+  it('uses FITBIT_ACCESS_CONTACT only when it is an email', () => {
+    expect(contactEmail(parseEnv({ ...good, FITBIT_ACCESS_CONTACT: 'Ask Bhagya' }))).toBeNull();
+    expect(
+      contactEmail(parseEnv({ ...good, FITBIT_ACCESS_CONTACT: 'https://example.com/contact' })),
+    ).toBeNull();
+    expect(contactEmail(parseEnv({ ...good, FITBIT_ACCESS_CONTACT: ' me@example.com ' }))).toBe(
+      'me@example.com',
+    );
+    expect(features(parseEnv({ ...good, FITBIT_ACCESS_CONTACT: 'not an address' })).contact).toBe(
+      false,
+    );
+  });
+
+  it('warns on https without a contact address, and only then', () => {
+    expect(startupWarnings(parseEnv(prod))).toEqual([expect.stringMatching(/CONTACT_EMAIL/)]);
+    expect(startupWarnings(parseEnv({ ...prod, FITBIT_ACCESS_CONTACT: 'a name' }))).toHaveLength(1);
+    expect(startupWarnings(parseEnv({ ...prod, CONTACT_EMAIL: 'hello@example.com' }))).toEqual([]);
+    expect(
+      startupWarnings(parseEnv({ ...prod, FITBIT_ACCESS_CONTACT: 'hello@example.com' })),
+    ).toEqual([]);
+    expect(startupWarnings(parseEnv(good))).toEqual([]);
+  });
+
+  it('never fails start-up for a missing contact address', () => {
+    expect(() => parseEnv(prod)).not.toThrow();
   });
 });

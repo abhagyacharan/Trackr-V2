@@ -22,6 +22,8 @@ const schema = z.object({
   RESEND_API_KEY: optional(z.string()),
   EMAIL_FROM: optional(z.string()),
   FITBIT_ACCESS_CONTACT: optional(z.string()),
+  // The contact address on /privacy and /terms (spec m4-account-data, decision 1).
+  CONTACT_EMAIL: optional(z.email()),
   BACKUP_AGE_RECIPIENT: optional(z.string()),
   // "1" exposes GET /api/dev/outbox (dev and e2e only); ignored while RESEND_API_KEY is set.
   ENABLE_DEV_OUTBOX: optional(z.enum(['0', '1'])),
@@ -104,7 +106,31 @@ export function features(e: Env) {
       e.GOOGLE_HEALTH_CLIENT_SECRET != null &&
       e.TOKEN_ENC_KEY != null,
     devOutbox: e.ENABLE_DEV_OUTBOX === '1' && e.RESEND_API_KEY == null,
+    contact: contactEmail(e) != null,
   };
+}
+
+const isEmail = (s: string) => z.email().safeParse(s).success;
+
+/**
+ * The address /privacy and /terms give: CONTACT_EMAIL, else FITBIT_ACCESS_CONTACT when it is an
+ * email (it may be other text, such as a name or a URL), else null.
+ */
+export function contactEmail(e: Env = env): string | null {
+  if (e.CONTACT_EMAIL) return e.CONTACT_EMAIL;
+  const fitbit = e.FITBIT_ACCESS_CONTACT?.trim();
+  return fitbit && isEmail(fitbit) ? fitbit : null;
+}
+
+/** Things worth fixing that do not stop the app: logged once at start-up. */
+export function startupWarnings(e: Env): string[] {
+  const warnings: string[] = [];
+  if (new URL(e.BETTER_AUTH_URL).protocol === 'https:' && contactEmail(e) == null) {
+    warnings.push(
+      'no contact address: set CONTACT_EMAIL (or an email in FITBIT_ACCESS_CONTACT); /privacy and /terms show none',
+    );
+  }
+  return warnings;
 }
 
 let cached: Env | undefined;
@@ -120,9 +146,11 @@ function load(): Env {
     const f = features(cached);
     const on = (b: boolean) => (b ? 'on' : 'off');
     console.log(
-      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}` +
+      `[env] Google sign-in ${on(f.googleSignIn)}, Resend ${on(f.resend)}, Health API ${on(f.health)}, ` +
+        `contact address ${on(f.contact)}` +
         (f.devOutbox ? ', dev outbox on (/api/dev/outbox)' : ''),
     );
+    for (const w of startupWarnings(cached)) console.warn(`[env] ${w}`);
   }
   return cached;
 }

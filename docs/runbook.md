@@ -229,7 +229,7 @@ docker compose logs trackr-app | grep '\[env\]'
 curl -s http://127.0.0.1:3100/api/health; echo
 ```
 
-- The `[env]` line should say `Google sign-in on, Resend on, Health API off`.
+- The `[env]` line should say `Google sign-in on, Resend on, Health API off, contact address on|off` (Health and the contact address turn on once their variables are set).
 - Health should answer `{"ok":true,"db":true,…}`.
 - If the app keeps restarting, `docker compose logs trackr-app | head -20` names the missing or wrong value. Paste it back.
 
