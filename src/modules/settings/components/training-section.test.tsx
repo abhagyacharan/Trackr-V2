@@ -126,10 +126,26 @@ describe('TrainingSection', () => {
     );
   });
 
-  it('has a Haptics row last in the group that toggles the setting', () => {
+  it('groups Training (units, days, the plan rows) and Preferences (time zone, Haptics, Theme)', () => {
+    render(<TrainingSection profile={profile} plan={<div role="listitem">Split</div>} />);
+    const groups = screen.getAllByRole('list');
+    expect(groups).toHaveLength(2);
+    const texts = (g: HTMLElement) =>
+      [...g.querySelectorAll('[role="listitem"]')].map((r) => r.textContent ?? '');
+    const [training, prefs] = groups.map(texts);
+    expect(training).toHaveLength(3);
+    expect(training[0]).toContain('Units');
+    expect(training[1]).toContain('Gym days per week');
+    expect(training[2]).toBe('Split');
+    expect(prefs[0]).toContain('Time zone');
+    expect(prefs[1]).toContain('Haptics');
+    expect(prefs[2]).toContain('Theme');
+    expect(screen.getByText('Training')).toBeTruthy();
+    expect(screen.getByText('Preferences')).toBeTruthy();
+  });
+
+  it('has a Haptics row that toggles the setting', () => {
     render(<TrainingSection profile={profile} />);
-    const rows = screen.getAllByRole('listitem');
-    expect(rows.at(-1)?.textContent).toContain('Haptics');
     expect(screen.getByText('Taps and buzzes on important actions')).toBeTruthy();
     const sw = screen.getByRole('switch', { name: 'Haptics' });
     expect(sw.getAttribute('aria-checked')).toBe('true');

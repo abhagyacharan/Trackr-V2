@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { ArrowLeftRight } from 'lucide-react';
-import { ChevronRight, CircleCheck } from '@/components/icons';
+import { CircleCheck } from '@/components/icons';
 import { TabRootPage } from '@/components/shell/tab-root-page';
 import { FadeIn } from '@/components/ui/fade-in';
-import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
+import { ItemGroup } from '@/components/ui/item';
 import { Dumbbell } from '@/modules/today/components/icons';
 import { ConnectionRow } from '@/modules/settings/google/connection-row';
 import { AccountCard } from '@/modules/settings/components/account-card';
 import { DataAndAccount } from '@/modules/settings/components/data-and-account';
-import { AppearanceSection } from '@/modules/settings/components/appearance-section';
+import { SettingsRow } from '@/modules/settings/components/settings-row';
 import { TrainingSection } from '@/modules/settings/components/training-section';
 import { requireUser } from '@/server/auth/session';
 import { getGoogleConnection } from '@/server/data/activity';
@@ -46,57 +45,31 @@ export default async function SettingsPage() {
       <TabRootPage title="Settings" panel={<div className="mt-6">{card}</div>}>
         <div className="lg:max-w-[680px]">
           <div className="mt-4 lg:hidden">{card}</div>
-          <TrainingSection profile={profile} />
-          <AppearanceSection />
-          <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Your plan</p>
-          <ItemGroup>
-            <div role="listitem">
-              <Item asChild>
-                <Link href="/settings/split">
-                  <ItemMedia variant="icon">
-                    <ArrowLeftRight aria-hidden="true" size={20} />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>Split</ItemTitle>
-                  </ItemContent>
-                  <span className="text-sm font-semibold text-muted">
-                    {days.length} {days.length === 1 ? 'day' : 'days'}
-                  </span>
-                  <ChevronRight aria-hidden="true" className="text-muted" />
-                </Link>
-              </Item>
-            </div>
-            <div role="listitem">
-              <Item asChild>
-                <Link href="/settings/habits">
-                  <ItemMedia variant="icon">
-                    <CircleCheck aria-hidden="true" />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>Habits</ItemTitle>
-                  </ItemContent>
-                  <span className="text-sm font-semibold text-muted">
-                    {habits.active.length} active
-                  </span>
-                  <ChevronRight aria-hidden="true" className="text-muted" />
-                </Link>
-              </Item>
-            </div>
-            <div role="listitem">
-              <Item asChild>
-                <Link href="/settings/exercises">
-                  <ItemMedia variant="icon">
-                    <Dumbbell aria-hidden="true" />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>Exercises</ItemTitle>
-                  </ItemContent>
-                  <span className="text-sm font-semibold text-muted">{exerciseCount}</span>
-                  <ChevronRight aria-hidden="true" className="text-muted" />
-                </Link>
-              </Item>
-            </div>
-          </ItemGroup>
+          <TrainingSection
+            profile={profile}
+            plan={
+              <>
+                <SettingsRow
+                  icon={<ArrowLeftRight aria-hidden="true" size={20} />}
+                  title="Split"
+                  value={`${days.length} ${days.length === 1 ? 'day' : 'days'}`}
+                  href="/settings/split"
+                />
+                <SettingsRow
+                  icon={<CircleCheck aria-hidden="true" />}
+                  title="Habits"
+                  value={`${habits.active.length} active`}
+                  href="/settings/habits"
+                />
+                <SettingsRow
+                  icon={<Dumbbell aria-hidden="true" />}
+                  title="Exercises"
+                  value={String(exerciseCount)}
+                  href="/settings/exercises"
+                />
+              </>
+            }
+          />
           <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Connections</p>
           <ItemGroup>
             <div role="listitem">
