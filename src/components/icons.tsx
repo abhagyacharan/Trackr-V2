@@ -15,6 +15,7 @@ import {
   Minus as LucideMinus,
   ShieldCheck as LucideShieldCheck,
   Trash2 as LucideTrash2,
+  Vibrate as LucideVibrate,
   Eye as LucideEye,
   EyeOff as LucideEyeOff,
   Mail as LucideMail,
@@ -67,3 +68,4 @@ export const KeyRound = token(LucideKeyRound); // 4a Change password
 export const Minus = token(LucideMinus); // 4a days stepper
 export const ShieldCheck = token(LucideShieldCheck); // 4a Privacy policy
 export const Trash2 = token(LucideTrash2); // 4a, 4i Delete
+export const Vibrate = token(LucideVibrate); // 4a Haptics
