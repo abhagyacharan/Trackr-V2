@@ -2,7 +2,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FadeIn, resetSkeletonMarks, SkeletonMark, SKELETON_WINDOW_MS } from './fade-in';
+import {
+  FadeIn,
+  fadeTargets,
+  resetSkeletonMarks,
+  SkeletonMark,
+  SKELETON_WINDOW_MS,
+} from './fade-in';
 
 const animate = vi.fn(() => ({ cancel: vi.fn() }));
 let reduced = false;
@@ -88,5 +94,17 @@ describe('FadeIn', () => {
       </FadeIn>,
     );
     expect(container.firstElementChild?.className).toBe('flex');
+  });
+
+  it('never fades the wrapper of a fixed desktop panel: its siblings and the panel fade apart', () => {
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<div id="panel" data-shell-panel=""><h1>Push</h1></div>' +
+      '<section id="col"><div id="inner"><div id="deep" data-shell-panel=""></div><p id="p"></p></div></section>' +
+      '<p id="plain"></p>';
+    const ids = fadeTargets(root).map((e) => e.id);
+    expect(ids).toEqual(['panel', 'deep', 'p', 'plain']);
+    const none = document.createElement('div');
+    expect(fadeTargets(none)).toEqual([none]);
   });
 });

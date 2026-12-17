@@ -13,7 +13,8 @@ import * as React from 'react';
  * fades. Content that renders at once (a cached tab, a full page load, data already there) finds
  * no recent skeleton and shows at once. The fade is a Web Animation started before the first
  * paint (no flash of full opacity), with the duration and easing read from the design tokens;
- * reduced motion zeroes the token, so nothing runs. Only opacity moves, so nothing shifts, and
+ * reduced motion zeroes the token, so nothing runs. A desktop panel inside is faded on its own
+ * (see `fadeTargets`). Only opacity moves, so nothing shifts, and
  * the content is never hidden from assistive tech (no aria-hidden, no display change).
  */
 
@@ -62,6 +63,25 @@ function cssValue(name: string): string {
 /** For a FadeIn that stands in a full-height column (auth and onboarding pages). */
 export const FADE_COLUMN = 'flex flex-1 flex-col';
 
+const PANEL = '[data-shell-panel]';
+
+/**
+ * What to fade. Opacity below 1 makes a stacking context, and the desktop panel (`ShellPanel`) is
+ * `position: fixed` above the shell's aside: inside a fading wrapper it would sit under the
+ * aside's background until the fade ends. So the wrapper itself never fades when it holds a
+ * panel: its children do, one by one, and the panel fades on its own.
+ */
+export function fadeTargets(root: HTMLElement): HTMLElement[] {
+  if (!root.querySelector(PANEL)) return [root];
+  const out: HTMLElement[] = [];
+  for (const child of Array.from(root.children)) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (child.matches(PANEL) || !child.querySelector(PANEL)) out.push(child);
+    else out.push(...fadeTargets(child));
+  }
+  return out;
+}
+
 export function FadeIn({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -72,11 +92,11 @@ export function FadeIn({ children, className }: { children: React.ReactNode; cla
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const duration = cssTime('--duration-base');
     if (duration <= 0) return;
-    const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration,
-      easing: cssValue('--ease-out') || 'ease-out',
-    });
-    return () => animation.cancel();
+    const easing = cssValue('--ease-out') || 'ease-out';
+    const animations = fadeTargets(el).map((t) =>
+      t.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing }),
+    );
+    return () => animations.forEach((a) => a.cancel());
   }, []);
 
   return (
