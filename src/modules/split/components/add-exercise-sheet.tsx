@@ -13,17 +13,34 @@ import {
 import { FieldError } from '@/components/ui/field';
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { CATALOG, MUSCLES, nameKey, type Muscle } from '@/modules/exercises/catalog';
+import {
+  CATALOG,
+  MUSCLES,
+  SUBGROUP_LABEL,
+  nameKey,
+  type Muscle,
+  type Subgroup,
+} from '@/modules/exercises/catalog';
+import {
+  groupBySubgroup,
+  subgroupHeading,
+  type SubgroupFilter,
+} from '@/modules/exercises/components/exercise-list';
+import { SubgroupChips } from '@/modules/exercises/components/subgroup-chips';
+import { haptic } from '@/lib/haptics';
 import { createExercise } from '@/modules/exercises/actions';
 import type { SplitEditorExerciseDto } from '@/modules/split/types';
 import type { AddExerciseInput } from './use-split-editor';
-import { cap, exerciseSub, MuscleIcon } from './muscle-icon';
+import { cap, MuscleIcon } from './muscle-icon';
 
 type Row = {
   /** Unique, for cmdk. */
   value: string;
   name: string;
   muscle: Muscle | null;
+  subgroup: Subgroup | null;
+  /** From the built-in catalogue (an Other one is "several muscles"). */
+  catalogue: boolean;
   kind: 'weights' | 'bodyweight';
   perDumbbell: boolean;
   input: AddExerciseInput;
@@ -31,6 +48,18 @@ type Row = {
 
 const LEAD =
   'grid size-[36px] shrink-0 place-items-center rounded-sm bg-well text-muted group-data-selected/command-item:bg-surface';
+
+/** "Chest · upper · weights", "Chest · several muscles · bodyweight". */
+function rowSub(r: Row): string {
+  const type = r.kind === 'bodyweight' ? 'bodyweight' : r.perDumbbell ? 'per dumbbell' : 'weights';
+  if (!r.muscle) return `No muscle group · ${type}`;
+  const mid = r.subgroup
+    ? SUBGROUP_LABEL[r.subgroup].toLowerCase()
+    : r.catalogue
+      ? 'several muscles'
+      : null;
+  return [cap(r.muscle), mid, type].filter(Boolean).join(' · ');
+}
 
 type Props = {
   open: boolean;
@@ -71,6 +100,7 @@ function AddExerciseBody({
 }: Pick<Props, 'onOpenChange' | 'inDay' | 'custom' | 'onAdd'>) {
   const [query, setQuery] = React.useState('');
   const [chip, setChip] = React.useState<Muscle | 'all'>('all');
+  const [subgroup, setSubgroup] = React.useState<SubgroupFilter>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -82,6 +112,8 @@ function AddExerciseBody({
         value: `mine:${e.id}`,
         name: e.name,
         muscle: e.muscle,
+        subgroup: e.subgroup,
+        catalogue: e.catalogKey !== null,
         kind: e.kind,
         perDumbbell: e.perDumbbell,
         input: { exerciseId: e.id },
@@ -93,6 +125,8 @@ function AddExerciseBody({
       value: `cat:${e.key}`,
       name: e.name,
       muscle: e.muscle,
+      subgroup: e.subgroup,
+      catalogue: true,
       kind: e.kind,
       perDumbbell: e.perDumbbell,
       input: { catalogKey: e.key },
@@ -100,14 +134,40 @@ function AddExerciseBody({
     return [...mine, ...catalogue].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
   }, [inDay, custom]);
 
-  const shown = chip === 'all' ? rows : rows.filter((r) => r.muscle === chip);
   const q = query.trim();
+  const muscleRows = React.useMemo(
+    () => (chip === 'all' ? rows : rows.filter((r) => r.muscle === chip)),
+    [rows, chip],
+  );
+  const groups = React.useMemo(
+    () => (chip === 'all' ? [] : groupBySubgroup(chip, muscleRows)),
+    [chip, muscleRows],
+  );
+  const activeSub: SubgroupFilter =
+    subgroup !== null && groups.some((g) => g.subgroup === subgroup) ? subgroup : null;
+  // A search hides the subgroup row and looks through the whole muscle.
+  const grouped = chip !== 'all' && q === '';
+  const shownGroups = activeSub === null ? groups : groups.filter((g) => g.subgroup === activeSub);
+  const createSub: Subgroup | null = activeSub && activeSub !== 'other' ? activeSub : null;
   const exact = q !== '' && [...rows, ...inDay].some((r) => nameKey(r.name) === nameKey(q));
 
   function pick(row: Row) {
+    haptic('select');
     onAdd(row.input);
     onOpenChange(false);
   }
+
+  const item = (r: Row) => (
+    <CommandItem key={r.value} value={r.name} onSelect={() => pick(r)}>
+      <span className={LEAD}>
+        <MuscleIcon muscle={r.muscle} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold [overflow-wrap:anywhere]">{r.name}</span>
+        <span className="block text-sm text-muted">{rowSub(r)}</span>
+      </span>
+    </CommandItem>
+  );
 
   async function create() {
     if (busy || q === '') return;
@@ -119,6 +179,7 @@ function AddExerciseBody({
         kind: 'weights',
         perDumbbell: false,
         muscle: chip === 'all' ? null : chip,
+        subgroup: createSub,
       });
       if (!res.ok) {
         setError(
@@ -158,7 +219,10 @@ function AddExerciseBody({
         variant="chip"
         aria-label="Muscle group"
         value={chip}
-        onValueChange={(v) => setChip((v || 'all') as Muscle | 'all')}
+        onValueChange={(v) => {
+          setChip((v || 'all') as Muscle | 'all');
+          setSubgroup(null);
+        }}
         className="mt-1"
       >
         <ToggleGroupItem value="all">All</ToggleGroupItem>
@@ -169,28 +233,40 @@ function AddExerciseBody({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {grouped && groups.length > 0 ? (
+        <SubgroupChips
+          muscle={chip as Muscle}
+          groups={groups}
+          value={activeSub}
+          onChange={setSubgroup}
+        />
+      ) : null}
       {error ? <FieldError className="mt-2">{error}</FieldError> : null}
       <CommandList className="mt-1 max-h-none flex-1 lg:max-h-[440px]">
         <CommandEmpty>{q ? `No exercise called “${q}”.` : 'Nothing here.'}</CommandEmpty>
-        <CommandGroup
-          heading={
-            chip === 'all'
-              ? 'All exercises'
-              : `${cap(chip)} · ${shown.length} ${shown.length === 1 ? 'exercise' : 'exercises'}`
-          }
-        >
-          {shown.map((r) => (
-            <CommandItem key={r.value} value={r.name} onSelect={() => pick(r)}>
-              <span className={LEAD}>
-                <MuscleIcon muscle={r.muscle} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold [overflow-wrap:anywhere]">{r.name}</span>
-                <span className="block text-sm text-muted">{exerciseSub(r)}</span>
-              </span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        {grouped ? (
+          shownGroups.map((g, i) => (
+            <CommandGroup
+              key={g.subgroup}
+              heading={`${
+                activeSub === null ? g.label : subgroupHeading(chip as Muscle, g.subgroup)
+              } · ${g.entries.length}`}
+              className={i > 0 ? 'mt-2' : undefined}
+            >
+              {g.entries.map(item)}
+            </CommandGroup>
+          ))
+        ) : (
+          <CommandGroup
+            heading={
+              chip === 'all'
+                ? 'All exercises'
+                : `${cap(chip)} · ${muscleRows.length} ${muscleRows.length === 1 ? 'exercise' : 'exercises'}`
+            }
+          >
+            {muscleRows.map(item)}
+          </CommandGroup>
+        )}
         <CommandGroup forceMount className="mt-2">
           {q !== '' && !exact ? (
             <CommandItem
