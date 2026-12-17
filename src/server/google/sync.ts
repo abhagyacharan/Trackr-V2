@@ -384,21 +384,43 @@ export async function saveConnection(
 }
 
 /**
- * Revokes the user's Health grant at Google, best effort: a missing connection, an unreadable
- * token or a Google failure is logged by name only (never the token) and never throws. Writes
- * nothing. Used by disconnect and by account deletion.
+ * The user's stored grant (the refresh token, still encrypted), or null when there is none or
+ * it cannot be read. Read before the rows go, so it can be revoked after (account deletion).
+ * Never throws; a failure is logged by name only.
  */
-export async function revokeGrant(userId: string): Promise<void> {
+export async function readStoredGrant(userId: string): Promise<Buffer | null> {
   try {
     const [row] = await db
       .select({ refreshTokenEnc: googleConnection.refreshTokenEnc })
       .from(googleConnection)
       .where(eq(googleConnection.userId, userId))
       .limit(1);
-    if (row) await revokeToken(decryptToken(row.refreshTokenEnc, userId));
+    return row?.refreshTokenEnc ?? null;
+  } catch (err) {
+    console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
+    return null;
+  }
+}
+
+/**
+ * Revokes a grant read by readStoredGrant at Google, best effort: an unreadable token or a
+ * Google failure is logged by name only (never the token) and never throws. Writes nothing.
+ */
+export async function revokeStoredGrant(userId: string, refreshTokenEnc: Buffer): Promise<void> {
+  try {
+    await revokeToken(decryptToken(refreshTokenEnc, userId));
   } catch (err) {
     console.warn('[fitbit] revoke skipped:', err instanceof Error ? err.name : 'unknown');
   }
+}
+
+/**
+ * Revokes the user's Health grant at Google now, best effort (disconnect: before the rows go).
+ * Never throws.
+ */
+export async function revokeGrant(userId: string): Promise<void> {
+  const grant = await readStoredGrant(userId);
+  if (grant) await revokeStoredGrant(userId, grant);
 }
 
 /**

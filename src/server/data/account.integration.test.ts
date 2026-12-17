@@ -8,6 +8,24 @@ import {
 } from '../../../tests/fake-google/kit';
 
 // deleteUserAccount (4i) against the fake Google (spec m4-account-data §1).
+
+// `failTransaction.next` makes the next db.transaction() reject, as a failed delete would.
+const { failTransaction } = vi.hoisted(() => ({ failTransaction: { next: false } }));
+vi.mock('@/server/db', async (orig) => {
+  const real = await orig<typeof import('@/server/db')>();
+  const db = new Proxy(real.db, {
+    get(target, prop) {
+      if (prop === 'transaction' && failTransaction.next) {
+        failTransaction.next = false;
+        return async () => {
+          throw new Error('connection lost');
+        };
+      }
+      return Reflect.get(target, prop);
+    },
+  });
+  return { ...real, db };
+});
 const { fake, stop } = await withFakeGoogle();
 const logs = captureConsole();
 
@@ -20,7 +38,6 @@ const { syncUser } = await import('@/server/google/sync');
 const { authFetch, cleanup } = await import('../../../tests/setup/auth-kit');
 const { addExercise, addHabit, addSplit, addTicks, m, makeUser, sync } =
   await import('../../../tests/setup/lift-kit');
-const { AccountNotFoundError } = await import('./settings');
 const { deleteUserAccount, getAccountEmail } = await import('./account');
 
 type TestUser = Awaited<ReturnType<typeof makeUser>>;
@@ -156,14 +173,58 @@ describe('deleteUserAccount', () => {
     expect(logs.lines.some((l) => l.startsWith('[fitbit] revoke skipped:'))).toBe(true);
   });
 
-  it('deletes a user without a Google connection; a second call finds nothing', async () => {
+  it('deletes a user without a Google connection; a second call answers null', async () => {
     const u = await makeUser(ips, userIds);
     const sessions = () => db.select().from(session).where(eq(session.userId, u.userId));
     expect(await sessions()).not.toHaveLength(0);
-    await deleteUserAccount(u.userId);
+    expect(await deleteUserAccount(u.userId)).toEqual({ email: expect.any(String) });
     expect(await sessions()).toHaveLength(0);
     expect(await db.select().from(user).where(eq(user.id, u.userId))).toHaveLength(0);
-    await expect(deleteUserAccount(u.userId)).rejects.toBeInstanceOf(AccountNotFoundError);
+    expect(await deleteUserAccount(u.userId)).toBeNull();
+  });
+
+  it('two deletes at once: one deletes and revokes, the other answers null', async () => {
+    const a = await filledUser('fake-health-user-1');
+    const from = fake.calls.length;
+    const results = await Promise.all([
+      deleteUserAccount(a.u.userId),
+      deleteUserAccount(a.u.userId),
+    ]);
+    expect(results.filter((r) => r === null)).toHaveLength(1);
+    expect(results.find((r) => r !== null)).toEqual({ email: a.email });
+    expect(fake.isRevoked(a.grant)).toBe(true);
+    expect(fake.calls.slice(from).filter((c) => c.path === '/revoke')).toHaveLength(1);
+    for (const [name, n] of Object.entries(await rowsOf(a.u.userId))) expect(n, name).toBe(0);
+  });
+
+  it('a delete that fails revokes nothing and leaves every row', async () => {
+    const a = await filledUser('fake-health-user-1');
+    const before = await rowsOf(a.u.userId);
+    const from = fake.calls.length;
+    failTransaction.next = true;
+    await expect(deleteUserAccount(a.u.userId)).rejects.toThrow('connection lost');
+    expect(fake.calls.slice(from).filter((c) => c.path === '/revoke')).toEqual([]);
+    expect(fake.isRevoked(a.grant)).toBe(false);
+    expect(await rowsOf(a.u.userId)).toEqual(before);
+  });
+
+  it('revokes only after the rows are gone', async () => {
+    const a = await filledUser('fake-health-user-1');
+    let rowsAtRevoke: number | null = null;
+    const realFetch = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input instanceof Request ? input.url : input).endsWith('/revoke')) {
+        rowsAtRevoke = (await rowsOf(a.u.userId)).user!;
+      }
+      return realFetch(input, init);
+    });
+    try {
+      await deleteUserAccount(a.u.userId);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(rowsAtRevoke).toBe(0);
+    expect(fake.isRevoked(a.grant)).toBe(true);
   });
 
   it('leaves other users’ reset tokens alone', async () => {
