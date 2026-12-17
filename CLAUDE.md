@@ -105,7 +105,7 @@ docs/architecture.md  system diagram, data model, contracts
 | M2  | Progress, habits | 2a–2c, streak, habits (4d + ticks on 1a), exercises list 4e; e2e: log over two days → chart and streak; checked on phone | [ ]    |
 | M3  | Activity         | 3a, 4f, 4g, Fitbit connect, nightly + on-open sync, reconnect after expiry, freshness spike done; e2e with a faked Health API; maker's Fitbit connected on the phone | [ ]    |
 | M4  | Account and data | 4a complete, export 4h (JSON + CSV), delete account 4i, 9a, privacy and terms pages; e2e: export then delete; user B cannot read user A (integration test) | [ ]    |
-| M5  | Polish           | haptics (setting in 4a), log sheet slides up every time, data fades in over skeletons, muscle subgroups in 1d, 4c and 1e, the best set of day 1 is a PR; e2e: subgroup chips and the day-1 PR; haptics felt on the phone | [x]    |
+| M5  | Polish           | haptics (setting in 4a), log sheet slides up every time, data fades in over skeletons, muscle subgroups in 1d, 4c and 1e, the best set of day 1 is a PR; e2e: subgroup chips and the day-1 PR; haptics felt on the phone | [ ]    |
 | L   | Launch           | `/ship` checklist done                                                                                              | [ ]    |
 
 ## Commits
