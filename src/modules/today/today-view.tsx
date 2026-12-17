@@ -27,6 +27,7 @@ import { streakFromWeek } from '@/modules/progress/streak';
 import { DaySwitcher, SPLIT_HREF } from './components/day-switcher';
 import { ExerciseRow } from './components/exercise-row';
 import { ArrowRightLeft, Moon } from './components/icons';
+import { AccountBanner } from './components/fitbit-banner';
 import { InstallHint } from './components/install-hint';
 import { formatDay } from './format-date';
 import { HabitsArea } from './habits-area';
@@ -41,7 +42,6 @@ import {
 } from './summary';
 import { TodaySkeleton } from './today-skeleton';
 import { useTodayDate } from './use-today-date';
-import { VerifyBanner } from './verify-banner';
 
 const DAY_H = 'font-display font-black uppercase';
 const SEC_H =
@@ -412,9 +412,13 @@ export function TodayView({
 
       {signedOutBanner}
       {staleBanner}
-      {verified || signedOut ? null : (
-        <VerifyBanner email={email} className="mt-[14px] lg:mt-0 lg:mb-5 lg:max-w-[680px]" />
-      )}
+      <AccountBanner
+        fitbitReconnect={data.banners.fitbitReconnect}
+        verified={verified}
+        signedOut={signedOut}
+        email={email}
+        className="mt-[14px] lg:mt-0 lg:mb-5 lg:max-w-[680px]"
+      />
 
       <div className="lg:hidden">
         <StreakCard streak={streak} className="mt-[14px]" />
