@@ -8,6 +8,13 @@ import {
   CircleAlert as LucideCircleAlert,
   CircleCheck as LucideCircleCheck,
   CloudOff as LucideCloudOff,
+  Download as LucideDownload,
+  FileText as LucideFileText,
+  Globe as LucideGlobe,
+  KeyRound as LucideKeyRound,
+  Minus as LucideMinus,
+  ShieldCheck as LucideShieldCheck,
+  Trash2 as LucideTrash2,
   Eye as LucideEye,
   EyeOff as LucideEyeOff,
   Mail as LucideMail,
@@ -53,3 +60,10 @@ export const Eye = token(LucideEye);
 export const EyeOff = token(LucideEyeOff);
 export const RefreshCw = token(LucideRefreshCw); // Try again
 export const Smartphone = token(LucideSmartphone); // install hint
+export const Download = token(LucideDownload); // 4h Export
+export const FileText = token(LucideFileText); // 4a Terms
+export const Globe = token(LucideGlobe); // 4a Time zone
+export const KeyRound = token(LucideKeyRound); // 4a Change password
+export const Minus = token(LucideMinus); // 4a days stepper
+export const ShieldCheck = token(LucideShieldCheck); // 4a Privacy policy
+export const Trash2 = token(LucideTrash2); // 4a, 4i Delete

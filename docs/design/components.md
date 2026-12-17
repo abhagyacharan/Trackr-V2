@@ -72,6 +72,11 @@
 | Activity tiles (today's four numbers, 7-day averages) | 3a | ours (`src/modules/activity/components/activity-tiles.tsx`): surface cards on the grid, numbers via NumberFlow (`AnimatedNumber`) | 2 × 2 on the phone, a row of four on desktop; plate blue numbers, muted when access ended; screen readers get "Steps: 8,412" |
 | Activity chart card and day card | 3a | shadcn `toggle-group` (metric, range) + our `BarChart`; the day card is ours (`day-card.tsx`) | steps first; today chosen at first; "Gym day" in words beside the ink square |
 | Connect Fitbit card | 3a | ours (`connect-card.tsx`): `button` (act variant, as a link to `/api/google/connect`) + `alert` (bad) for Google's `?error=` | what is read and never read; "Invite-only while in testing · Request access" (mailto `FITBIT_ACCESS_CONTACT`, hidden when unset); disabled offline |
+| Settings row (link, button, or a control at the right) | 4a | shadcn `item` (`src/modules/settings/components/settings-row.tsx`) | the same row look as 4b and 4e; a disabled row keeps its place and says "Needs a connection" |
+| Units, gym days, time zone | 4a | shadcn `toggle-group` (segment) + `button` (icon) for the stepper + the onboarding `TimeZoneSheet` | saved in place; "Saving…" replaces the units hint; a failure is a Sonner toast with Retry and the old value comes back |
+| Account card | 4a | ours (`account-card.tsx`): a card on the surface, the initial on the well | email wraps; "Not confirmed · Resend link" is words, the colour only backs it up; in the desktop panel it steps one tone as every `data-card` |
+| Export sheet | 4h | `responsive-sheet` + shadcn `radio-group` (`RadioChoice`) + `alert` + `button` (loading) | the file is fetched and saved from the browser (blob, `download` link), then its name and size show |
+| Delete account | 4i | shadcn `dialog` (role alertdialog) on desktop, `sheet` (full) on the phone + `text-field` + `button` (new `danger-fill` variant) | Delete forever is the one filled red in the app; enabled only when the typed email matches |
 
 ### Overlays and feedback
 

@@ -6,29 +6,44 @@ import { TabRootPage } from '@/components/shell/tab-root-page';
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Dumbbell } from '@/modules/today/components/icons';
 import { ConnectionRow } from '@/modules/settings/google/connection-row';
-import { SignOutButton } from '@/modules/settings/sign-out-button';
+import { AccountCard } from '@/modules/settings/components/account-card';
+import { DataAndAccount } from '@/modules/settings/components/data-and-account';
+import { TrainingSection } from '@/modules/settings/components/training-section';
 import { requireUser } from '@/server/auth/session';
 import { getGoogleConnection } from '@/server/data/activity';
 import { getExerciseList } from '@/server/data/exercises';
 import { getHabits } from '@/server/data/habits';
-import { getProfile } from '@/server/data/profile';
+import { getSettings } from '@/server/data/settings';
 import { getSplitEditor } from '@/server/data/split';
+import pkg from '../../../../../package.json';
 
 export const metadata: Metadata = { title: 'Settings · Trackr' };
 
 export default async function SettingsPage() {
   const user = await requireUser('/settings');
-  const [{ days }, habits, exercises, connection, profile] = await Promise.all([
+  const [{ days }, habits, exercises, connection, settings] = await Promise.all([
     getSplitEditor(user.id),
     getHabits(user.id),
     getExerciseList(user.id),
     getGoogleConnection(user.id),
-    getProfile(user.id),
+    getSettings(user.id),
   ]);
   const exerciseCount = exercises.filter((e) => !e.archived).length;
+  const { account, profile, counts } = settings;
+  const card = (
+    <AccountCard
+      email={account.email}
+      name={account.name}
+      methods={account.methods}
+      emailVerified={account.emailVerified}
+    />
+  );
+  const build = process.env.GIT_SHA?.slice(0, 7) || 'dev';
   return (
-    <TabRootPage title="Settings">
+    <TabRootPage title="Settings" panel={<div className="mt-6">{card}</div>}>
       <div className="lg:max-w-[680px]">
+        <div className="mt-4 lg:hidden">{card}</div>
+        <TrainingSection profile={profile} />
         <p className="mx-1 mt-6 mb-2 text-sm font-bold text-muted">Your plan</p>
         <ItemGroup>
           <div role="listitem">
@@ -84,9 +99,15 @@ export default async function SettingsPage() {
             <ConnectionRow connection={connection} timeZone={profile.timeZone} />
           </div>
         </ItemGroup>
-        <div className="mt-6">
-          <SignOutButton />
-        </div>
+        <DataAndAccount
+          userId={user.id}
+          email={account.email}
+          methods={account.methods}
+          counts={counts}
+        />
+        <p className="mt-5 text-center text-xs text-muted">
+          Trackr {pkg.version} · {build}
+        </p>
       </div>
     </TabRootPage>
   );

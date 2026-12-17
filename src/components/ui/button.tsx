@@ -22,6 +22,8 @@ const buttonVariants = cva(
         secondary: 'bg-well text-ink',
         ghost: 'text-ink',
         danger: 'text-bad shadow-[inset_0_0_0_2px_var(--bad)]',
+        // the one irreversible action (4i Delete forever): filled
+        'danger-fill': 'bg-bad text-background',
         // activity's own action (Connect / Reconnect Fitbit)
         act: 'bg-act-fill text-on-act',
         // yellow as text: "Show all" and other text actions
