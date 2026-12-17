@@ -17,20 +17,23 @@ export type BackfillResult =
   { status: 'done'; exercises: number } | { status: 'already_done' } | { status: 'busy' };
 
 /**
- * Recomputes PR flags for every (user, exercise) with sets, in batches of `batchSize`, with the
- * existing per-exercise recompute (only changed rows are written). One transaction under a
- * transaction-level advisory lock: another server starting at the same time gets 'busy', and
- * the completion row is written with the flags, so a crash leaves nothing half done. Logs no
- * user data (only counts, from the caller).
+ * Recomputes PR flags for every (user, exercise) with sets, paging the pairs `batchSize` at a
+ * time, with the existing per-exercise recompute (only changed rows are written).
+ *
+ * The outer transaction holds only the advisory lock (no row locks), so a second server starting
+ * at the same time gets 'busy'. Each exercise is recomputed in its own short transaction on
+ * another connection, so a sync that touches the same sets waits at most for one exercise, never
+ * for the whole run. The completion row is written last: a crash part-way leaves some exercises
+ * done (the recompute is idempotent) and the next start runs again. Logs no user data.
  */
 export async function backfillPrFlags(batchSize = 200): Promise<BackfillResult> {
-  return db.transaction(async (tx) => {
-    const [lock] = await tx.execute<{ locked: boolean }>(
+  return db.transaction(async (lockTx) => {
+    const [lock] = await lockTx.execute<{ locked: boolean }>(
       sql`select pg_try_advisory_xact_lock(${LOCK_ID}) as locked`,
     );
     if (!lock?.locked) return { status: 'busy' } as const;
 
-    const [done] = await tx
+    const [done] = await db
       .select({ key: appMeta.key })
       .from(appMeta)
       .where(eq(appMeta.key, PR_BACKFILL_KEY));
@@ -39,7 +42,7 @@ export async function backfillPrFlags(batchSize = 200): Promise<BackfillResult> 
     let exercises = 0;
     let after: { userId: string; exerciseId: string } | null = null;
     for (;;) {
-      const page: { userId: string; exerciseId: string }[] = await tx
+      const page: { userId: string; exerciseId: string }[] = await db
         .selectDistinct({ userId: liftSet.userId, exerciseId: liftSet.exerciseId })
         .from(liftSet)
         .where(
@@ -52,13 +55,15 @@ export async function backfillPrFlags(batchSize = 200): Promise<BackfillResult> 
         )
         .orderBy(asc(liftSet.userId), asc(liftSet.exerciseId))
         .limit(batchSize);
-      for (const p of page) await recomputePrs(tx, p.userId, p.exerciseId);
+      for (const p of page) {
+        await db.transaction((tx) => recomputePrs(tx, p.userId, p.exerciseId));
+      }
       exercises += page.length;
       if (page.length < batchSize) break;
       after = page[page.length - 1]!;
     }
 
-    await tx
+    await db
       .insert(appMeta)
       .values({ key: PR_BACKFILL_KEY, value: new Date().toISOString() })
       .onConflictDoNothing();
