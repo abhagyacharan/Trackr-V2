@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackr M7 insights screens</title>
+<meta name="claude:search" content="Screen prototypes for a gym tracker's insights feature, for review. Pick a screen and a state to see a ready-to-train card, its detail sheet, a stalled-lift note and a sleep-versus-strength note, at phone or desktop size, in light or dark.">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--background); color: var(--ink); font: 16px/1.5 var(--font-body); }
+  header { padding: 20px 16px 8px; max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: var(--font-display); font-size: 40px; line-height: 1.05; margin: 0; text-transform: uppercase; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  nav, .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px; max-width: 1240px; margin: 0 auto; }
+  button { font: 700 14px/1 var(--font-body); min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--background); border-color: var(--ink); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .label { width: 100%; font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+  #note { max-width: 1240px; margin: 4px auto 0; padding: 0 16px; font-size: 15px; }
+  .stage { padding: 12px 16px 40px; display: flex; justify-content: center; }
+  .box { overflow: hidden; border-radius: 16px; border: 1px solid var(--hairline); background: var(--surface); }
+  iframe { border: 0; display: block; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>M7 insights</h1>
+  <p>Screens to approve: the Ready to train card on Today, its detail sheet, and the notes on a lift. Pick a screen, then a state. The data is made up.</p>
+</header>
+<nav id="screens" aria-label="Screen"></nav>
+<div class="row" id="states" aria-label="State"></div>
+<div class="row" id="opts"></div>
+<p id="note"></p>
+<div class="stage"><div class="box" id="box"><iframe id="f" title="Screen prototype"></iframe></div></div>
+<script>
+{
+  const S = [
+    { f: '1a-today', n: '1a Today', note: 'The Ready to train card. No Fitbit means no card.', s: [['ready-well', 'Well rested'], ['ready-normal', 'Normal'], ['ready-below', 'Below your normal'], ['ready-history', 'Not enough nights'], ['ready-waiting', 'Waiting for last night'], ['ready-offline', 'Offline'], ['ready-loading', 'Loading']] },
+    { f: '1g-ready', n: '1g Ready sheet', note: 'Opens when you tap the card: each value against your normal, with 14 days.', s: [['filled', 'Below your normal'], ['well', 'Well rested'], ['nohrv', 'No HRV last night']] },
+    { f: '2b-lift', n: '2b Lift', note: 'Scroll down inside the screen to the notes under the chart.', s: [['stalled', 'Stalled'], ['stalled-same', 'Stalled, nothing changed'], ['stalled-nofit', 'Stalled, no Fitbit'], ['filled', 'Sleep and this lift'], ['sleep-flat', 'No clear difference'], ['sleep-need', 'Not enough data'], ['offline', 'Offline']] },
+    { f: '2a-progress', n: '2a Progress', note: 'Overhead press carries the Stalled mark (scroll down inside the screen).', s: [['stalled', 'Stalled lift']] },
+  ];
+  const st = { i: 0, k: S[0].s[0][0], view: innerWidth > 900 ? 'desktop' : 'phone', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
+  const $ = (id) => document.getElementById(id);
+  const btn = (label, on, fn) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', on); b.onclick = fn; return b; };
+  const fit = () => {
+    const w = st.view === 'phone' ? 390 : 1440, h = st.view === 'phone' ? 844 : 900;
+    const room = Math.min(document.documentElement.clientWidth - 34, w);
+    const k = room / w, f = $('f');
+    f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.transform = `scale(${k})`;
+    $('box').style.width = w * k + 2 + 'px'; $('box').style.height = h * k + 2 + 'px';
+  };
+  const draw = () => {
+    const sc = S[st.i];
+    $('screens').replaceChildren(...S.map((x, i) => btn(x.n, i === st.i, () => { st.i = i; st.k = x.s[0][0]; draw(); })));
+    $('states').replaceChildren(...sc.s.map(([k, l]) => btn(l, k === st.k, () => { st.k = k; draw(); })));
+    $('opts').replaceChildren(
+      btn('Phone', st.view === 'phone', () => { st.view = 'phone'; draw(); }), btn('Desktop', st.view === 'desktop', () => { st.view = 'desktop'; draw(); }),
+      btn('Light', st.theme === 'light', () => { st.theme = 'light'; draw(); }), btn('Dark', st.theme === 'dark', () => { st.theme = 'dark'; draw(); }));
+    $('note').textContent = sc.note;
+    document.documentElement.dataset.theme = st.theme;
+    $('f').src = `screens/${sc.f}.html?state=${st.k}&theme=${st.theme}&view=${st.view}&bare=1`;
+    fit();
+  };
+  addEventListener('resize', fit);
+  draw();
+}
+</script>
+</body>
+</html>
