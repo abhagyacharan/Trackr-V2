@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- None on load: the screen is there at once. The empty plate on the bar fills once (slow 320 ms ease-out) as a hello.
+  Reduced motion: drawn filled, no animation.
+- Set up my training: the button presses to scale .98 (fast 120 ms), then 0h replaces this page (no slide; steps are pages).
+
+Notes:
+- New (maker, 2026-12-18): the step between a new account and onboarding, so nobody lands straight in a form.
+- Shown once: right after a new account is made (Google or email), before 0h. Not shown on a resume (they left onboarding
+  at a later step) and never after onboarding. An account that already finished onboarding goes to Today as before.
+- The name is the first word of the Google profile name; an email account has no name, so it says "Hi there".
+- One primary: Set up my training (into 0h). Nothing else to tap but Sign out, small, top right, for the wrong account.
+- The three lines are the onboarding ahead (0h–0k), not a tour of the app.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0w Hi</title>
+<link rel="icon" href="../logo/trackr/icons-src/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../logo/trackr/png/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="_base.css">
+<style>
+  .hi-bar { display: block; width: 100%; max-width: 330px; height: auto; margin: var(--space-2) 0 var(--space-8); }
+  .ahead { display: grid; gap: 2px; margin-top: var(--space-8); }
+  .ahead li { display: flex; gap: var(--space-4); align-items: center; min-height: 64px; padding: var(--space-3) var(--space-4); background: var(--surface); }
+  .ahead li:first-child { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  .ahead li:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); }
+  .ahead .n { font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; color: var(--accent-ink); width: 20px; flex: none; text-align: center; }
+  .ahead .nm { font-weight: 700; font-size: var(--text-base); }
+  .ahead .sub { color: var(--muted); font-size: var(--text-sm); }
+  .auth h1.long { font-size: var(--text-xl); line-height: var(--leading-xl); overflow-wrap: anywhere; }
+  .took { text-align: center; color: var(--muted); font-size: var(--text-sm); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_auth.js"></script>
+<script src="_kit.js"></script>
+<script>
+const bar = () => {
+  const s = '<rect x="0" y="29" width="150" height="6" rx="3" fill="var(--muted)" opacity=".55"/><rect x="14" y="22" width="8" height="20" rx="2" fill="var(--muted)"/>'
+    + '<rect x="27" y="3" width="15" height="58" rx="4" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/><rect x="26" y="32" width="17" height="30" rx="4" fill="var(--accent)"/>';
+  return `<svg class="hi-bar" viewBox="0 0 150 64" role="img" aria-label="An empty barbell with your first plate going on">${s}</svg>`;
+};
+const page = (o) => `${AU.top(false, '<a class="btn btn-ghost btn-sm" href="0a-home.html">Sign out</a>')}
+  ${bar()}
+  <h1${o.long ? ' class="long"' : ''}>Hi ${o.name || 'there'}</h1>
+  <p class="lede">Welcome to Trackr. <b>About a minute of setup</b> and Today will know what you train next.</p>
+  <ol class="ahead">
+    <li><span class="n">1</span><span class="grow"><span class="nm">How you train</span><span class="sub" style="display:block">Experience, goal and days a week</span></span></li>
+    <li><span class="n">2</span><span class="grow"><span class="nm">Pick a split</span><span class="sub" style="display:block">A template you can change any time</span></span></li>
+    <li><span class="n">3</span><span class="grow"><span class="nm">Log your first set</span><span class="sub" style="display:block">Today shows what's next</span></span></li>
+  </ol>
+  <div class="foot">${AU.primary('Set up my training')}</div>`;
+K.mount({
+  id: '0w', name: 'Hi', kind: 'auth',
+  states: [
+    { key: 'google', label: 'Google (has a name)', content: () => page({ name: 'Priya' }) },
+    { key: 'email', label: 'Email (no name)', content: () => page({}) },
+    { key: 'long', label: 'Worst case', content: () => page({ name: 'Venkatasubramanian', long: true }) },
+  ],
+});
+</script>
+</body>
+</html>
