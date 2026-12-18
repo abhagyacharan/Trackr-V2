@@ -4,6 +4,8 @@ import { db } from '../db';
 import { profile } from '../db/schema';
 import { ensureProfile } from './profile';
 
+export { onboardingPath } from '@/modules/onboarding/path';
+
 export type OnboardingStep = 'about' | 'week' | 'split' | 'edit';
 
 export const STEPS: readonly OnboardingStep[] = ['about', 'week', 'split', 'edit'];

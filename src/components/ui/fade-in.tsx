@@ -61,7 +61,7 @@ function cssValue(name: string): string {
 }
 
 /** For a FadeIn that stands in a full-height column (auth and onboarding pages). */
-export const FADE_COLUMN = 'flex flex-1 flex-col';
+export { FADE_COLUMN } from './fade-column';
 
 const PANEL = '[data-shell-panel]';
 

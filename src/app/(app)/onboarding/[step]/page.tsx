@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
+import { FADE_COLUMN } from '@/components/ui/fade-column';
+import { FadeIn } from '@/components/ui/fade-in';
 import { isTimeZone } from '@/lib/time-zone';
 import { AboutForm } from '@/modules/onboarding/components/about-form';
 import { EditSplit } from '@/modules/onboarding/components/edit-split';
@@ -9,7 +10,12 @@ import { splitHasEdits } from '@/modules/onboarding/components/template-match';
 import { WeekForm } from '@/modules/onboarding/components/week-form';
 import { requireUser } from '@/server/auth/session';
 import { TZ_COOKIE } from '@/server/auth/tz-cookie';
-import { getOnboardingState, STEPS, type OnboardingStep } from '@/server/data/onboarding';
+import {
+  getOnboardingState,
+  onboardingPath,
+  STEPS,
+  type OnboardingStep,
+} from '@/server/data/onboarding';
 import { getSplitEditor } from '@/server/data/split';
 
 const isStep = (s: string): s is OnboardingStep => (STEPS as readonly string[]).includes(s);
@@ -28,7 +34,7 @@ export default async function OnboardingStepPage({
   const user = await requireUser(`/onboarding/${step}`);
   const state = await getOnboardingState(user.id);
   if (!state.step) redirect('/today');
-  if (STEPS.indexOf(step) > STEPS.indexOf(state.step)) redirect(`/onboarding/${state.step}`);
+  if (STEPS.indexOf(step) > STEPS.indexOf(state.step)) redirect(onboardingPath(state) ?? '/today');
 
   const { profile } = state;
   const wrap = (content: React.ReactNode) => (
