@@ -5,7 +5,8 @@ import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 import { Trash } from './icons';
 
-// 3a "Not connected" (screen 3a connect, denied): what Trackr reads and never reads, before
+// 3a "Not connected" (screen 3a connect, denied): what Trackr reads (activity; since M6 sleep,
+// resting heart rate and HRV, which can be unticked on Google's page) and never reads, before
 // Google's consent page; after a failed return from Google, what happened and Try again. Connect
 // is activity's blue button (btn-act) and a plain link to GET /api/google/connect (a 302 to
 // Google). Invite-only while in testing (spec m3 decided 1): a mailto to FITBIT_ACCESS_CONTACT,
@@ -108,17 +109,21 @@ export function ConnectCard({
         Connect Fitbit
       </h2>
       <p className="mt-1 text-sm text-muted">
-        See your steps next to your gym days. Trackr reads four numbers a day through Google, and
-        nothing else.
+        See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day
+        through Google, and nothing else.
       </p>
       <ul className="mt-3 grid gap-2 text-sm">
         <li className="flex items-center gap-2">
           <Check size={18} className="text-act" />
           Steps, active minutes, calories, distance
         </li>
+        <li className="flex items-center gap-2">
+          <Check size={18} className="shrink-0 text-act" />
+          Sleep, resting heart rate, HRV (you can untick these on Google&apos;s page)
+        </li>
         <li className="flex items-center gap-2 text-muted">
-          <X size={18} />
-          Never sleep, heart rate, location, weight or anything else
+          <X size={18} className="shrink-0" />
+          Never heart rate through the day, location, weight or anything else
         </li>
         <li className="flex items-center gap-2 text-muted">
           <Trash size={18} />

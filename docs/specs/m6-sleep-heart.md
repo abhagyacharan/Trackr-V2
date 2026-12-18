@@ -1,6 +1,6 @@
 # Spec: M6 sleep and heart (Fitbit through the Google Health API)
 
-> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18. Screens approved 2026-12-18 (3a, 4f, 4g, 4h, 4i). Build plan below; building on `feat/m6-sleep-heart`.
+> **Status:** draft 2026-12-18. M6 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18. Screens approved 2026-12-18 (3a, 4f, 4g, 4h, 4i). Built 2026-12-18 on `feat/m6-sleep-heart` (wp1–wp4, review fixed); the phone check with the Fitbit Air is left.
 
 ## Goal
 

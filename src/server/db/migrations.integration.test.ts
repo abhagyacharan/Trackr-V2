@@ -224,6 +224,80 @@ describe('migration 0004 on an M4 database', () => {
   });
 });
 
+describe('migration 0005 on an M5 database', () => {
+  it('keeps M5 activity data and adds a usable health_day table', async () => {
+    const { sql, entry } = await scratchDb('m5');
+    const m5Folder = folderBefore('0005', 5);
+    Object.assign(entry, { folder: m5Folder });
+
+    await migrate(drizzle(sql), { migrationsFolder: m5Folder });
+    const [before] = await sql`select to_regclass('public.health_day') as hd`;
+    expect(before).toEqual({ hd: null });
+
+    const userId = 'm5-user';
+    const enc = Buffer.from([1, 2, 3]);
+    await sql`insert into "user" (id, name, email) values (${userId}, 'Sam', 'm5@example.com')`;
+    await sql`insert into google_connection
+      (user_id, health_user_id, scopes, refresh_token_enc, access_token_enc, access_expires_at)
+      values (${userId}, 'h-1', 'scope', ${enc}, ${enc}, now())`;
+    await sql`insert into activity_day (user_id, date, steps, synced_at)
+      values (${userId}, '2026-12-10', 8000, now())`;
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+
+    const [kept] = await sql`select steps, (select scopes from google_connection
+      where user_id = ${userId}) as scopes from activity_day where user_id = ${userId}`;
+    expect(kept).toEqual({ steps: 8000, scopes: 'scope' });
+
+    await sql`insert into health_day (user_id, date, sleep_min, in_bed_min, deep_min, sleep_start,
+      sleep_end, synced_at) values (${userId}, '2026-12-10', 412, 462, 78,
+      '2026-12-09T17:40:00Z', '2026-12-10T01:22:00Z', now())`;
+    const [h] = await sql`select sleep_min, light_min, resting_hr, hrv_ms,
+      sleep_end = '2026-12-10T01:22:00Z'::timestamptz as end_ok from health_day
+      where user_id = ${userId}`;
+    expect(h).toEqual({
+      sleep_min: 412,
+      light_min: null,
+      resting_hr: null,
+      hrv_ms: null,
+      end_ok: true,
+    });
+    // one row per (user, date); no negative values; synced_at required; no unknown user
+    await expect(
+      sql`insert into health_day (user_id, date, synced_at) values (${userId}, '2026-12-10', now())`,
+    ).rejects.toThrow();
+    for (const col of [
+      'sleep_min',
+      'in_bed_min',
+      'deep_min',
+      'light_min',
+      'rem_min',
+      'awake_min',
+      'resting_hr',
+      'hrv_ms',
+    ]) {
+      await expect(
+        sql`insert into health_day (user_id, date, ${sql(col)}, synced_at)
+          values (${userId}, '2026-12-11', -1, now())`,
+        col,
+      ).rejects.toThrow();
+    }
+    await expect(
+      sql`insert into health_day (user_id, date) values (${userId}, '2026-12-11')`,
+    ).rejects.toThrow();
+    await expect(
+      sql`insert into health_day (user_id, date, synced_at) values ('nobody', '2026-12-11', now())`,
+    ).rejects.toThrow();
+
+    // deleting the user removes the health days
+    await sql`delete from "user" where id = ${userId}`;
+    const [left] = await sql`select count(*)::int as n from health_day`;
+    expect(left.n).toBe(0);
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+  });
+});
+
 describe('all migrations on an empty database', () => {
   it('apply in order and create every table', async () => {
     const { sql } = await scratchDb('fresh');
@@ -241,6 +315,7 @@ describe('all migrations on an empty database', () => {
         'google_connection',
         'activity_day',
         'app_meta',
+        'health_day',
       ]),
     );
     const applied = await sql`select count(*)::int as n from drizzle.__drizzle_migrations`;

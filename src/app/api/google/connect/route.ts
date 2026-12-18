@@ -18,8 +18,9 @@ const to = (path: string, setCookie?: string) => {
 };
 
 /**
- * GET /api/google/connect → 302 to Google consent for the one Health scope (PKCE S256, offline,
- * prompt=consent), with state + verifier in a 10-minute httpOnly cookie on /api/google.
+ * GET /api/google/connect → 302 to Google consent for the Health scopes (activity, sleep, health
+ * metrics; PKCE S256, offline, prompt=consent), with state + verifier in a 10-minute httpOnly
+ * cookie on /api/google.
  * Signed out → sign-in; Health API off or over the limit → /activity?error=failed.
  */
 export async function GET(request: Request) {

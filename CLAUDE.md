@@ -5,14 +5,14 @@
 ## Now
 
 - **Phase:** see `docs/STATE.md` (phase table and the last session's handoff note). Read it first.
-- **Milestone:** M6 Sleep and heart next (spec `docs/specs/m6-sleep-heart.md`, draft 2026-12-18; the maker moved it before Launch), then Launch (`/ship`). M3's Fitbit check passed on the phone 2026-12-18 (Fitbit Air; numbers still to compare after a full day). M5 Polish merged 2026-12-17 (PR #32); left: haptics, sheet slide and fade felt on the S24 Ultra. M4 account and data merged 2026-12-17 (PR #27); left: the maker reads /privacy and /terms, `CONTACT_EMAIL` on the VM, both pages on Google's branding page, the phone checks (#28, #29). M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
+- **Milestone:** M6 Sleep and heart built 2026-12-18 on `feat/m6-sleep-heart` (spec `docs/specs/m6-sleep-heart.md`; the maker moved it before Launch); left: the PR, the two scopes on Google Cloud's Data access page, the check with the Fitbit Air. Then Launch (`/ship`). M3's Fitbit check passed on the phone 2026-12-18 (Fitbit Air; numbers still to compare after a full day). M5 Polish merged 2026-12-17 (PR #32); left: haptics, sheet slide and fade felt on the S24 Ultra. M4 account and data merged 2026-12-17 (PR #27); left: the maker reads /privacy and /terms, `CONTACT_EMAIL` on the VM, both pages on Google's branding page, the phone checks (#28, #29). M3 merged 2026-12-17 (PR #23); left: Google Cloud setup and VM env, the freshness spike, the maker's Fitbit on the phone. M2 merged 2026-12-16 (PR #15), check on the phone left. M1 merged 2026-12-15 (PR #14), check at the gym left. M0 done 2026-12-15.
 - **Open:** system design approved 2026-12-13 (`docs/architecture.md`); design system frozen 2026-12-14 (B1 · Calibrated, `docs/design/DESIGN.md` + `tokens.css`); screens approved 2026-12-14 (`docs/design/screens/index.html`); M0 live 2026-12-14; the VM's one Cloudflare tunnel `oracle` serves every app there (decisions 2026-12-14). The 14-day budget has no slack. Spikes: `spikes/README.md`. Not-checked items are GitHub issues labelled `not-checked`.
 - **Phone:** the maker's phone is a Samsung Galaxy S24 Ultra (Chrome, installed PWA); every "checked on the real phone" step runs there. iPhone stays supported for other users.
 - **Live at:** https://trackr.abhagyacharan.xyz (Oracle VM `~/trackr`, compose project `trackr`, app on `127.0.0.1:3100`; deploys on every green build of `main`).
 
 ## What this is
 
-A phone-first gym tracker (PWA) for people who lift: logging a lift takes seconds, and Trackr shows whether you are getting stronger and why, next to how active you have been (Fitbit steps, active minutes, calories, distance via the Google Health API; sleep and heart rate are backlog). V2 of a single-user app from early 2026, rebuilt for everyone with email or Google sign-in. Brief: `docs/brief.md`. Non-goals are listed there; do not build them.
+A phone-first gym tracker (PWA) for people who lift: logging a lift takes seconds, and Trackr shows whether you are getting stronger and why, next to how active you have been (Fitbit steps, active minutes, calories, distance, and since M6 sleep, resting heart rate and HRV, via the Google Health API). V2 of a single-user app from early 2026, rebuilt for everyone with email or Google sign-in. Brief: `docs/brief.md`. Non-goals are listed there; do not build them.
 
 ## How we work
 
@@ -53,8 +53,8 @@ Versions in `package.json` are the source of truth (exact pins; npm latest on 20
 - Weights are integer grams (`weight_g`); never floats in the database. Money, when it comes, in integer minor units. Dates the user picks are floating (`date`) and read in the profile's time zone.
 - Logging writes (sets, habit ticks, day choice) go only through `POST /api/sync`, are idempotent by client-made UUIDv7 ids, and the server recomputes PR flags; the client's PR badge is a preview.
 - No secrets in git (gitleaks runs in CI). `.env.example` lists every variable, with no values.
-- Fitbit data and email addresses are sensitive: never log them or send them to an outside service other than the one they came from. Google tokens are encrypted at rest and never exported. Disconnecting Google deletes every `activity_day` row.
-- Request only the Health API scope `googlehealth.activity_and_fitness.readonly`. A new scope is a decision (restricted scopes need verification and CASA).
+- Fitbit data and email addresses are sensitive: never log them or send them to an outside service other than the one they came from. Google tokens are encrypted at rest and never exported. Disconnecting Google deletes every `activity_day` and `health_day` row.
+- Request only the Health API scopes `googlehealth.activity_and_fitness.readonly` (required), `googlehealth.sleep.readonly` and `googlehealth.health_metrics_and_measurements.readonly` (both optional at consent; decisions 2026-12-18). A new scope is a decision (restricted scopes need verification and CASA).
 - A not-owned id answers exactly like a missing one (404, screen 9a).
 
 ## Definition of done

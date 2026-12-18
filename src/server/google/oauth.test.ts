@@ -12,6 +12,7 @@ vi.mock('../env', async (orig) => {
 });
 
 const {
+  CONNECT_SCOPES,
   HEALTH_SCOPE,
   clearPendingCookie,
   createAuthRequest,
@@ -26,7 +27,7 @@ const withCookie = (cookie: string) =>
   new Request('http://localhost:3000/api/google/callback', { headers: { cookie } });
 
 describe('createAuthRequest', () => {
-  it('builds Google’s consent URL with the one scope, PKCE S256 and offline consent', () => {
+  it('builds Google’s consent URL with the three scopes, PKCE S256 and offline consent', () => {
     const { url, pending } = createAuthRequest('user-1');
     const u = new URL(url);
     expect(u.origin + u.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
@@ -34,7 +35,7 @@ describe('createAuthRequest', () => {
       client_id: 'client-id',
       redirect_uri: 'http://localhost:3000/api/google/callback',
       response_type: 'code',
-      scope: HEALTH_SCOPE,
+      scope: CONNECT_SCOPES.join(' '),
       access_type: 'offline',
       prompt: 'consent',
       include_granted_scopes: 'false',
@@ -47,10 +48,15 @@ describe('createAuthRequest', () => {
     expect(createAuthRequest('user-1').pending.state).not.toBe(pending.state);
   });
 
-  it('asks only for the activity scope', () => {
+  it('asks for activity, sleep and health metrics, and nothing else', () => {
     expect(HEALTH_SCOPE).toBe(
       'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
     );
+    expect(CONNECT_SCOPES).toEqual([
+      'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+      'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+      'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+    ]);
     expect(redirectUri()).toBe('http://localhost:3000/api/google/callback');
   });
 });

@@ -3,7 +3,8 @@ import type { ActivityDto } from '@/modules/activity/types';
 import { todayIn } from '@/modules/today/dates';
 import { db } from '@/server/db';
 import { googleConnection } from '@/server/db/schema';
-import { upsertActivityDays } from '@/server/data/activity';
+import { HEART_SCOPE, SLEEP_SCOPE } from '@/modules/activity/scopes';
+import { upsertActivityDays, upsertHealthDays } from '@/server/data/activity';
 import { appUrl, cleanup, newIp } from '../../../../tests/setup/auth-kit';
 import { addExercise, m, makeUser, sync, type TestUser } from '../../../../tests/setup/lift-kit';
 import { GET } from './route';
@@ -36,7 +37,7 @@ describe('GET /api/activity', () => {
     await db.insert(googleConnection).values({
       userId: u.userId,
       healthUserId: 'health-1',
-      scopes: 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+      scopes: `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly ${SLEEP_SCOPE}`,
       refreshTokenEnc: Buffer.from('secret-refresh-bytes'),
       accessTokenEnc: Buffer.from('secret-access-bytes'),
       accessExpiresAt: new Date(),
@@ -44,6 +45,22 @@ describe('GET /api/activity', () => {
     await upsertActivityDays(
       u.userId,
       { [today()]: { steps: 4200, activeMinutes: 0, caloriesKcal: 900, distanceM: 3100 } },
+      new Date(),
+    );
+    await upsertHealthDays(
+      u.userId,
+      {
+        [today()]: {
+          sleepMin: 432,
+          inBedMin: 462,
+          deepMin: 78,
+          lightMin: 231,
+          remMin: 103,
+          awakeMin: 41,
+          sleepStart: '2026-01-01T23:10:00Z',
+          sleepEnd: '2026-01-02T07:12:00Z',
+        },
+      },
       new Date(),
     );
     const bench = await addExercise(u.userId, 'Bench press');
@@ -62,13 +79,26 @@ describe('GET /api/activity', () => {
       activeMinutes: 0,
       caloriesKcal: 900,
       distanceM: 3100,
+      sleepMin: 432,
+      inBedMin: 462,
+      deepMin: 78,
+      lightMin: 231,
+      remMin: 103,
+      awakeMin: 41,
+      sleepStart: '2026-01-01T23:10:00.000Z',
+      sleepEnd: '2026-01-02T07:12:00.000Z',
+      restingHr: null,
+      hrvMs: null,
       gym: true,
       lifts: ['Bench press'],
     });
+    expect(d.grants).toEqual({ sleep: true, heart: false });
+    expect(d.avg7).toMatchObject({ sleepMin: 432, restingHr: null, hrvMs: null });
     expect(d.connection.status).toBe('active');
     expect(Object.keys(d.connection).sort()).toEqual([
       'accessEndsAt',
       'googleEmail',
+      'grants',
       'lastError',
       'lastSyncedAt',
       'status',
@@ -83,7 +113,7 @@ describe('GET /api/activity', () => {
     await db.insert(googleConnection).values({
       userId: a.userId,
       healthUserId: 'health-a',
-      scopes: 'x',
+      scopes: `x ${SLEEP_SCOPE} ${HEART_SCOPE}`,
       refreshTokenEnc: Buffer.from('r'),
       accessTokenEnc: Buffer.from('a'),
       accessExpiresAt: new Date(),
@@ -93,11 +123,16 @@ describe('GET /api/activity', () => {
       { [today()]: { steps: 9000, activeMinutes: 30, caloriesKcal: 2500, distanceM: 7000 } },
       new Date(),
     );
+    await upsertHealthDays(a.userId, { [today()]: { restingHr: 58, hrvMs: 42 } }, new Date());
     const { res, body } = await getActivity(b);
     expect(res.status).toBe(200);
     expect(body.data!.connection.status).toBe('none');
     expect(body.data!.connection.syncedDays.count).toBe(0);
     expect(body.data!.days.every((d) => d.steps == null && !d.gym)).toBe(true);
-    expect((await getActivity(a)).body.data!.days.at(-1)!.steps).toBe(9000);
+    expect(body.data!.days.every((d) => d.restingHr == null && d.hrvMs == null)).toBe(true);
+    expect(body.data!.grants).toEqual({ sleep: false, heart: false });
+    const own = (await getActivity(a)).body.data!;
+    expect(own.days.at(-1)).toMatchObject({ steps: 9000, restingHr: 58, hrvMs: 42 });
+    expect(own.grants).toEqual({ sleep: true, heart: true });
   });
 });

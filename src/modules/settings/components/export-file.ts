@@ -39,7 +39,8 @@ export function includedLines(c: SettingsDto['counts']): string[] {
     plural(c.sets, 'set', 'sets'),
     `${plural(c.habits, 'habit', 'habits')} and their ticks`,
   ];
-  if (c.fitbitDays > 0) lines.push(plural(c.fitbitDays, 'Fitbit day', 'Fitbit days'));
+  if (c.fitbitDays > 0)
+    lines.push(`${plural(c.fitbitDays, 'Fitbit day', 'Fitbit days')} (activity, sleep, heart)`);
   return lines;
 }
 
@@ -48,7 +49,10 @@ export function deletionRows(c: SettingsDto['counts']): [string, string][] {
   return [
     [c.sets === 1 ? 'set' : 'sets', formatCount(c.sets)],
     [c.daysLogged === 1 ? 'day logged' : 'days logged', formatCount(c.daysLogged)],
-    [c.fitbitDays === 1 ? 'Fitbit day' : 'Fitbit days', formatCount(c.fitbitDays)],
+    [
+      `${c.fitbitDays === 1 ? 'Fitbit day' : 'Fitbit days'} (activity, sleep, heart)`,
+      formatCount(c.fitbitDays),
+    ],
     [c.habits === 1 ? 'habit and its ticks' : 'habits and their ticks', formatCount(c.habits)],
   ];
 }

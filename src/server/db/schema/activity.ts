@@ -82,3 +82,39 @@ export const activityDay = pgTable(
     check('activity_day_distance_m_check', sql`${t.distanceM} >= 0`),
   ],
 );
+
+// M6 sleep and heart (spec m6-sleep-heart §2). Apart from activity_day so each scope's data can
+// be deleted on its own: sleep columns from `googlehealth.sleep.readonly`, resting_hr and hrv_ms
+// from `googlehealth.health_metrics_and_measurements.readonly`. Null means no value (never 0).
+export const healthDay = pgTable(
+  'health_day',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    // The local date the main sleep ended; for heart values, Google's civil date.
+    date: date('date').notNull(),
+    sleepMin: integer('sleep_min'),
+    inBedMin: integer('in_bed_min'),
+    deepMin: integer('deep_min'),
+    lightMin: integer('light_min'),
+    remMin: integer('rem_min'),
+    awakeMin: integer('awake_min'),
+    sleepStart: timestamp('sleep_start', { withTimezone: true }),
+    sleepEnd: timestamp('sleep_end', { withTimezone: true }),
+    restingHr: integer('resting_hr'),
+    hrvMs: integer('hrv_ms'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'health_day_pk', columns: [t.userId, t.date] }),
+    check('health_day_sleep_min_check', sql`${t.sleepMin} >= 0`),
+    check('health_day_in_bed_min_check', sql`${t.inBedMin} >= 0`),
+    check('health_day_deep_min_check', sql`${t.deepMin} >= 0`),
+    check('health_day_light_min_check', sql`${t.lightMin} >= 0`),
+    check('health_day_rem_min_check', sql`${t.remMin} >= 0`),
+    check('health_day_awake_min_check', sql`${t.awakeMin} >= 0`),
+    check('health_day_resting_hr_check', sql`${t.restingHr} >= 0`),
+    check('health_day_hrv_ms_check', sql`${t.hrvMs} >= 0`),
+  ],
+);

@@ -18,12 +18,14 @@ const logs = captureConsole();
 
 const { eq } = await import('drizzle-orm');
 const { db } = await import('@/server/db');
-const { activityDay, googleConnection } = await import('@/server/db/schema');
+const { activityDay, googleConnection, healthDay } = await import('@/server/db/schema');
 const { decryptToken } = await import('@/server/google/token-cipher');
 const { syncUser } = await import('@/server/google/sync');
 const { appUrl, cleanup } = await import('../../../../tests/setup/auth-kit');
 const { makeUser } = await import('../../../../tests/setup/lift-kit');
-const { HEALTH_SCOPE } = await import('@/server/google/oauth');
+const { CONNECT_SCOPES, HEALTH_SCOPE } = await import('@/server/google/oauth');
+const { HEART_SCOPE, SLEEP_SCOPE } = await import('@/modules/activity/scopes');
+const { getGoogleConnection } = await import('@/server/data/activity');
 
 const userIds: string[] = [];
 const ips: string[] = [];
@@ -38,6 +40,9 @@ const connectionOf = async (userId: string) =>
   (await db.select().from(googleConnection).where(eq(googleConnection.userId, userId)))[0];
 const daysOf = (userId: string) =>
   db.select().from(activityDay).where(eq(activityDay.userId, userId));
+const healthOf = (userId: string) =>
+  db.select().from(healthDay).where(eq(healthDay.userId, userId));
+const count = <T>(rows: T[], pick: (r: T) => unknown) => rows.filter((r) => pick(r) != null).length;
 
 describe('GET /api/google/connect', () => {
   it('sends a signed-out visitor to sign-in', async () => {
@@ -46,7 +51,7 @@ describe('GET /api/google/connect', () => {
     expect(new URL(res.headers.get('location')!).pathname).toBe('/signin');
   });
 
-  it('redirects to consent with the one scope, PKCE S256, offline and prompt=consent', async () => {
+  it('redirects to consent with the three scopes, PKCE S256, offline and prompt=consent', async () => {
     const u = await user();
     const res = await callConnect(u);
     expect(res.status).toBe(302);
@@ -56,7 +61,8 @@ describe('GET /api/google/connect', () => {
     expect(p.get('client_id')).toBe(FAKE_CLIENT_ID);
     expect(p.get('redirect_uri')).toBe(`${appUrl()}/api/google/callback`);
     expect(p.get('response_type')).toBe('code');
-    expect(p.get('scope')).toBe(HEALTH_SCOPE);
+    expect(p.get('scope')).toBe(`${HEALTH_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}`);
+    expect(CONNECT_SCOPES.join(' ')).toBe(p.get('scope'));
     expect(p.get('access_type')).toBe('offline');
     expect(p.get('prompt')).toBe('consent');
     expect(p.get('include_granted_scopes')).toBe('false');
@@ -102,7 +108,7 @@ describe('GET /api/google/callback', () => {
     expect(row).toMatchObject({
       status: 'active',
       healthUserId: 'fake-health-user-1',
-      scopes: HEALTH_SCOPE,
+      scopes: `${HEALTH_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}`,
       lastSyncedAt: null,
       googleEmail: null,
       lastError: null,
@@ -120,7 +126,28 @@ describe('GET /api/google/callback', () => {
     expect(result.status).toBe('active');
     expect(result.error).toBeNull();
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
+    expect((await healthOf(u.userId)).length).toBeGreaterThan(0);
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: true, heart: true });
   });
+
+  it.each([
+    [['sleep', 'heart'], HEALTH_SCOPE, { sleep: false, heart: false }],
+    [['sleep'], `${HEALTH_SCOPE} ${HEART_SCOPE}`, { sleep: false, heart: true }],
+    [['heart'], `${HEALTH_SCOPE} ${SLEEP_SCOPE}`, { sleep: true, heart: false }],
+  ] as const)(
+    'connects with %j unticked: only the activity scope is required; the grants say what is left',
+    async (withhold, scopes, grants) => {
+      const u = await user();
+      fake.control.withhold = [...withhold];
+      try {
+        expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+      } finally {
+        fake.control.withhold = [];
+      }
+      expect((await connectionOf(u.userId)).scopes).toBe(scopes);
+      expect((await getGoogleConnection(u.userId)).grants).toEqual(grants);
+    },
+  );
 
   it('answers ?error=state for a changed state, a missing cookie or another user’s cookie', async () => {
     const a = await user();
@@ -214,11 +241,14 @@ describe('GET /api/google/callback', () => {
     const before = await connectionOf(u.userId);
     expect(before.lastSyncedAt).not.toBeNull();
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
+    const health = await healthOf(u.userId);
+    expect(health.length).toBeGreaterThan(0);
 
-    // Same account again: days and last sync stay.
+    // Same account again: days, sleep and heart, and last sync stay.
     expect((await connectFlow(u)).location).toBe('/activity?connected=1');
     expect((await connectionOf(u.userId)).lastSyncedAt).toEqual(before.lastSyncedAt);
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
+    expect(await healthOf(u.userId)).toEqual(health);
     const sameAccountGrant = fake.refreshTokens().at(-1)!;
 
     // Another Google account: the old days go, the old grant is revoked, a 30-day sync follows.
@@ -231,6 +261,7 @@ describe('GET /api/google/callback', () => {
     const after = await connectionOf(u.userId);
     expect(after).toMatchObject({ healthUserId: 'fake-health-user-2', lastSyncedAt: null });
     expect(await daysOf(u.userId)).toEqual([]);
+    expect(await healthOf(u.userId)).toEqual([]);
     expect(fake.isRevoked(sameAccountGrant)).toBe(true);
     expect(fake.isRevoked(fake.refreshTokens().at(-1)!)).toBe(false);
 
@@ -238,6 +269,40 @@ describe('GET /api/google/callback', () => {
     await syncUser(u.userId);
     expect(fake.calls.slice(calls).filter((c) => c.type).length).toBe(12);
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount('fake-health-user-2'));
+  });
+
+  it('the same account re-consenting without sleep: sleep goes, heart and activity stay', async () => {
+    const u = await user();
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    await syncUser(u.userId);
+    const before = await healthOf(u.userId);
+    expect(count(before, (r) => r.sleepMin)).toBeGreaterThan(0);
+    const hearts = count(before, (r) => r.restingHr);
+    expect(hearts).toBeGreaterThan(0);
+
+    // "Allow" later re-runs connect: here the person unticks sleep this time.
+    fake.control.withhold = ['sleep'];
+    try {
+      expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    } finally {
+      fake.control.withhold = [];
+    }
+    const after = await healthOf(u.userId);
+    expect(count(after, (r) => r.sleepMin)).toBe(0);
+    expect(count(after, (r) => r.sleepStart)).toBe(0);
+    expect(count(after, (r) => r.restingHr)).toBe(hearts);
+    expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: false, heart: true });
+
+    // "Allow" brings it back: a newly granted group makes the next sync fetch 30 days.
+    const lastSync = (await connectionOf(u.userId)).lastSyncedAt;
+    expect(lastSync).not.toBeNull();
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    expect((await connectionOf(u.userId)).lastSyncedAt).toBeNull();
+    await syncUser(u.userId);
+    expect(count(await healthOf(u.userId), (r) => r.sleepMin)).toBe(
+      count(before, (r) => r.sleepMin),
+    );
   });
 
   it('a failed Reconnect of the stored account never revokes: the connection still syncs', async () => {

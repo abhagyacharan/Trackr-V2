@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { fakeDay } from '../fake-google/server.mjs';
+import { fakeDay, fakeHealthDay } from '../fake-google/server.mjs';
 import { signUpOnboarded } from './helpers';
 
 // The database the e2e server uses (playwright.config.ts).
@@ -108,11 +108,20 @@ test('activity: connect Fitbit, first sync, 4f connected, disconnect deletes the
   ).toBeVisible();
 });
 
-/** How many of `dates` the fake sends any value for: the rows Trackr stores. */
+/**
+ * How many of `dates` the fake sends any value for: the days Trackr stores. Since M6 a day counts
+ * when it has activity or sleep or heart (the default consent grants all three).
+ */
 function storedDays(dates: string[]) {
-  return dates.filter((date) =>
-    Object.values(pick(fakeDay('fake-health-user-1', date))).some((v) => v != null),
-  ).length;
+  return dates.filter((date) => {
+    const h = fakeHealthDay('fake-health-user-1', date);
+    return (
+      Object.values(pick(fakeDay('fake-health-user-1', date))).some((v) => v != null) ||
+      h.sleep != null ||
+      h.restingHr != null ||
+      h.hrvMs != null
+    );
+  }).length;
 }
 
 function pick(d: {

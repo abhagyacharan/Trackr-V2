@@ -1,6 +1,7 @@
 // A fake Google for tests: OAuth consent, token, revoke and the Health API v4 endpoints Trackr
-// uses (identity and the four dailyRollUp types), with the response shapes the spike saw
-// (decisions 2026-12-14). Dependency-free. Integration tests import `startFakeGoogle()`; the
+// uses (identity, the four dailyRollUp types, and M6's sleep reconcile and the daily resting
+// heart rate and HRV lists), with the response shapes the spike saw (decisions 2026-12-14) and
+// the M6 docs describe (spec m6-sleep-heart "What Google offers"). Dependency-free. Integration tests import `startFakeGoogle()`; the
 // e2e suite runs this file (`node tests/fake-google/server.mjs`, port FAKE_GOOGLE_PORT, 3199).
 //
 // Paths mirror Google's, so the app only swaps base URLs:
@@ -8,6 +9,13 @@
 //   GOOGLE_TOKEN_URL      = <fake>   → POST /token, POST /revoke
 //   GOOGLE_HEALTH_API_URL = <fake>   → GET  /v4/users/me/identity,
 //                                      POST /v4/users/me/dataTypes/{type}/dataPoints:dailyRollUp
+//                                      GET  /v4/users/me/dataTypes/sleep/dataPoints:reconcile
+//                                      GET  /v4/users/me/dataTypes/daily-resting-heart-rate/dataPoints
+//                                      GET  /v4/users/me/dataTypes/daily-heart-rate-variability/dataPoints
+//
+// Scopes: consent grants what was asked minus `withhold` (the person unticked sleep and/or heart
+// rate); `withdrawn` takes a scope away from every grant later (the person removed it at
+// Google): a sleep or heart read without its scope answers 403 PERMISSION_DENIED.
 //
 // Control (tests): POST /__control with a JSON patch of `control` below, POST /__reset,
 // GET /__calls (every request, without secrets). Control is global to the process, so tests
@@ -19,6 +27,10 @@ import { pathToFileURL } from 'node:url';
 
 export const HEALTH_SCOPE =
   'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly';
+export const SLEEP_SCOPE = 'https://www.googleapis.com/auth/googlehealth.sleep.readonly';
+export const HEART_SCOPE =
+  'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly';
+const GROUP_SCOPE = { sleep: SLEEP_SCOPE, heart: HEART_SCOPE };
 
 /** Days a dailyRollUp range may span, per type (architecture.md, Health API row). */
 const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-minutes': 14 };
@@ -35,6 +47,19 @@ const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-
  * @property {429 | 500 | 503 | null} healthStatus  Every Health API call answers this status.
  * @property {string | null} clientId  When set, the client id the token endpoint accepts.
  * @property {number} rollupDelayMs  dailyRollUp answers after this long (in-flight tests).
+ * @property {('sleep' | 'heart')[]} withhold  Scopes the next consent leaves unticked.
+ * @property {('sleep' | 'heart')[]} withdrawn  Scopes taken from every grant (403 on their reads).
+ * @property {number | null} maxPageSize  Caps the page size of the M6 reads (paging tests).
+ * @property {number} sleepOffsetS  UTC offset (s) of the fake's sleep sessions.
+ * @property {{ type: string; reason: string } | null} healthForbidden  Reads of that data type
+ *   (e.g. 'daily-heart-rate-variability') answer 403 PERMISSION_DENIED with that ErrorInfo
+ *   reason (e.g. 'SERVICE_DISABLED'): a refusal that is not a missing scope.
+ * @property {string[]} missingHealthDates  Dates (YYYY-MM-DD) with no sleep, resting HR or HRV
+ *   point any more (the person deleted the night at Google).
+ * @property {boolean} junkHealthPoints  Each sleep or heart response gets one more point of an
+ *   unknown shape (Trackr skips and counts it).
+ * @property {'sleep' | 'heart' | null} brokenHealth  That group answers a body that is not a
+ *   `{ dataPoints }` response (parse-error tests).
  */
 
 /** @returns {Control} */
@@ -49,6 +74,14 @@ const defaultControl = () => ({
   healthStatus: null,
   clientId: null,
   rollupDelayMs: 0,
+  withhold: [],
+  withdrawn: [],
+  maxPageSize: null,
+  sleepOffsetS: 0,
+  brokenHealth: null,
+  healthForbidden: null,
+  missingHealthDates: [],
+  junkHealthPoints: false,
 });
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -95,6 +128,150 @@ export function fakeDay(healthUserId, date) {
     },
   };
 }
+
+/** A local wall-clock time on `date` + `days` in a zone `offsetS` east of UTC → epoch ms. */
+const localMs = (date, days, hh, mm, offsetS) =>
+  Date.parse(`${addDays(date, days)}T00:00:00Z`) + (hh * 60 + mm) * 60_000 - offsetS * 1000;
+const isoMs = (ms) => new Date(ms).toISOString();
+
+/**
+ * The deterministic sleep and heart values the fake serves for the night that ends on `date`
+ * (local) and the day `date`, as Trackr should store them. Every 9th day (number 2 mod 9) has
+ * no night recorded; every 4th day has a nap in the afternoon (it must never count); every
+ * 10th day (number 7 mod 10) has no resting heart rate and every 6th (number 1 mod 6) no HRV.
+ */
+export function fakeHealthDay(healthUserId, date, offsetS = 0) {
+  const h = hash(`sleep|${healthUserId}|${date}`);
+  const n = dayNumber(date);
+  let sleep = null;
+  if (n % 9 !== 2) {
+    const deep = 50 + (h % 50);
+    const light = 180 + ((h >>> 8) % 90);
+    const rem = 70 + ((h >>> 16) % 50);
+    const awake = 20 + ((h >>> 4) % 30);
+    const asleep = deep + light + rem;
+    const inBed = asleep + awake;
+    // Bed at 22:30 + up to 89 min the evening before; wake inBed minutes later.
+    const start = localMs(date, -1, 22, 30 + ((h >>> 12) % 90), offsetS);
+    const end = start + inBed * 60_000;
+    sleep = {
+      sleepMin: asleep,
+      inBedMin: inBed,
+      deepMin: deep,
+      lightMin: light,
+      remMin: rem,
+      awakeMin: awake,
+      sleepStart: isoMs(start),
+      sleepEnd: isoMs(end),
+    };
+  }
+  return {
+    sleep,
+    nap: n % 4 === 0,
+    restingHr: n % 10 === 7 ? null : 50 + (h % 20),
+    hrvMs: n % 6 === 1 ? null : 25 + (h % 50),
+    // Raw HRV with a fraction, as Google sends it (Trackr rounds).
+    hrvRaw: 25 + (h % 50) + 0.3,
+  };
+}
+
+const offsetDuration = (offsetS) => `${offsetS}s`;
+
+/** The sleep data points (main sleep and nap) that end on local `date`. */
+function sleepPoints(healthUserId, date, offsetS) {
+  const day = fakeHealthDay(healthUserId, date, offsetS);
+  const points = [];
+  const interval = (startMs, endMs) => ({
+    startTime: isoMs(startMs),
+    startUtcOffset: offsetDuration(offsetS),
+    endTime: isoMs(endMs),
+    endUtcOffset: offsetDuration(offsetS),
+  });
+  if (day.sleep) {
+    const s = day.sleep;
+    const start = Date.parse(s.sleepStart);
+    const end = Date.parse(s.sleepEnd);
+    points.push({
+      dataPointName: `users/me/dataTypes/sleep/dataPoints/main-${date}`,
+      sleep: {
+        interval: interval(start, end),
+        type: 'STAGES',
+        stages: [
+          { startTime: isoMs(start), endTime: isoMs(start + s.lightMin * 60_000), type: 'LIGHT' },
+        ],
+        metadata: { mainSleep: true, processed: true },
+        summary: {
+          minutesInSleepPeriod: String(s.inBedMin),
+          minutesAsleep: String(s.sleepMin),
+          minutesAwake: String(s.awakeMin),
+          minutesToFallAsleep: '7',
+          stagesSummary: [
+            { type: 'LIGHT', minutes: String(s.lightMin), count: '24' },
+            { type: 'DEEP', minutes: String(s.deepMin), count: '4' },
+            { type: 'REM', minutes: String(s.remMin), count: '6' },
+            { type: 'AWAKE', minutes: String(s.awakeMin), count: '19' },
+          ],
+        },
+      },
+    });
+  }
+  if (day.nap) {
+    // A long afternoon nap (more minutes than some nights would be, never the main sleep).
+    const start = localMs(date, 0, 13, 0, offsetS);
+    const end = localMs(date, 0, 16, 30, offsetS);
+    points.push({
+      dataPointName: `users/me/dataTypes/sleep/dataPoints/nap-${date}`,
+      sleep: {
+        interval: interval(start, end),
+        type: 'CLASSIC',
+        metadata: { mainSleep: false, processed: true },
+        summary: {
+          minutesInSleepPeriod: '210',
+          minutesAsleep: '200',
+          minutesAwake: '10',
+          stagesSummary: [{ type: 'LIGHT', minutes: '200', count: '1' }],
+        },
+      },
+    });
+  }
+  return points;
+}
+
+/** Parses `{field} >= "a" AND {field} < "b"` (dates); null when it is not that. */
+function dateRangeFilter(filter, field) {
+  const f = field.replace(/\./g, '\\.');
+  const m = new RegExp(
+    `^${f} >= "(\\d{4}-\\d{2}-\\d{2})" AND ${f} < "(\\d{4}-\\d{2}-\\d{2})"$`,
+  ).exec(filter ?? '');
+  return m ? { start: m[1], end: m[2] } : null;
+}
+
+/** A 403 PERMISSION_DENIED with an ErrorInfo `reason` other than a missing scope. */
+const forbidden = (reason) => ({
+  error: {
+    code: 403,
+    message: 'The caller does not have permission.',
+    status: 'PERMISSION_DENIED',
+    details: [
+      { '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, domain: 'googleapis.com' },
+    ],
+  },
+});
+
+const PERMISSION_DENIED = {
+  error: {
+    code: 403,
+    message: 'Request had insufficient authentication scopes.',
+    status: 'PERMISSION_DENIED',
+    details: [
+      {
+        '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+        reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+        domain: 'googleapis.com',
+      },
+    ],
+  },
+};
 
 function rollupPoint(type, date, day) {
   const point = {
@@ -151,7 +328,7 @@ const statusError = (status) => ({
 export async function startFakeGoogle(opts = {}) {
   /** @type {Control} */
   const control = defaultControl();
-  /** @type {{ method: string; path: string; grantType?: string; type?: string; start?: string; end?: string; status: number }[]} */
+  /** @type {{ method: string; path: string; grantType?: string; type?: string; dataType?: string; filter?: string; pageSize?: string; pageToken?: string; start?: string; end?: string; status: number }[]} */
   const calls = [];
   const codes = new Map(); // code → { challenge, redirectUri, clientId, scope, healthUserId }
   const accessTokens = new Map(); // token → { grant, expiresAt }
@@ -182,6 +359,13 @@ export async function startFakeGoogle(opts = {}) {
   };
 
   /** The grant behind a live access token in the Authorization header, or null. */
+  /** A grant's scopes now: as consented, minus what `withdrawn` took away. */
+  const scopeOf = (g) =>
+    g.scope
+      .split(/\s+/)
+      .filter((s) => s && !control.withdrawn.some((k) => GROUP_SCOPE[k] === s))
+      .join(' ');
+
   const grantOf = (req) => {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? '');
     const t = m && accessTokens.get(m[1]);
@@ -246,15 +430,23 @@ export async function startFakeGoogle(opts = {}) {
           return send(302, undefined, { location: back.toString() });
         }
         const code = `fake-code-${randomBytes(12).toString('hex')}`;
+        // What the person ticked: everything asked for, minus what they left unticked.
+        const granted =
+          control.grantScope ??
+          p
+            .get('scope')
+            .split(' ')
+            .filter((s) => !control.withhold.some((k) => GROUP_SCOPE[k] === s))
+            .join(' ');
         codes.set(code, {
           challenge: p.get('code_challenge'),
           redirectUri,
           clientId: p.get('client_id'),
-          scope: control.grantScope ?? p.get('scope'),
+          scope: granted,
           healthUserId: control.healthUserId,
         });
         back.searchParams.set('code', code);
-        back.searchParams.set('scope', control.grantScope ?? p.get('scope'));
+        back.searchParams.set('scope', granted);
         return send(302, undefined, { location: back.toString() });
       }
 
@@ -308,7 +500,7 @@ export async function startFakeGoogle(opts = {}) {
           return send(200, {
             access_token: issueAccess(grant),
             expires_in: control.accessExpiresIn,
-            scope: g.scope,
+            scope: scopeOf(g),
             token_type: 'Bearer',
           });
         }
@@ -338,6 +530,92 @@ export async function startFakeGoogle(opts = {}) {
             name: 'users/me/identity',
             healthUserId: g.healthUserId,
             legacyUserId: `LEGACY${hash(g.healthUserId) % 100000}`,
+          });
+        }
+
+        const health = /^\/v4\/users\/me\/dataTypes\/([a-z-]+)\/dataPoints(:reconcile)?$/.exec(
+          url.pathname,
+        );
+        if (health && req.method === 'GET') {
+          const [, type, reconcile] = health;
+          const spec = {
+            sleep: { group: 'sleep', field: 'sleep.interval.civil_end_time', reconcile: true },
+            'daily-resting-heart-rate': {
+              group: 'heart',
+              field: 'daily_resting_heart_rate.date',
+              reconcile: false,
+            },
+            'daily-heart-rate-variability': {
+              group: 'heart',
+              field: 'daily_heart_rate_variability.date',
+              reconcile: false,
+            },
+          }[type];
+          call.dataType = type;
+          const p = url.searchParams;
+          call.filter = p.get('filter') ?? '';
+          if (p.get('pageSize')) call.pageSize = p.get('pageSize');
+          if (p.get('pageToken')) call.pageToken = p.get('pageToken');
+          // Trackr reads sleep with reconcile and the daily types with list; anything else is
+          // a mistake the test should see.
+          if (!spec || Boolean(reconcile) !== spec.reconcile)
+            return send(404, { error: { code: 404 } });
+          if (!scopeOf(g).split(' ').includes(GROUP_SCOPE[spec.group])) {
+            return send(403, PERMISSION_DENIED, {
+              'www-authenticate': `Bearer realm="https://accounts.google.com/", error="insufficient_scope", scope="${GROUP_SCOPE[spec.group]}"`,
+            });
+          }
+          if (control.healthForbidden?.type === type) {
+            return send(403, forbidden(control.healthForbidden.reason));
+          }
+          const r = dateRangeFilter(call.filter, spec.field);
+          if (!r || r.end <= r.start) {
+            return send(400, { error: { code: 400, status: 'INVALID_ARGUMENT' } });
+          }
+          call.start = r.start;
+          call.end = r.end;
+          if (control.brokenHealth === spec.group) return send(200, { dataPoints: 'not a list' });
+          const offsetS = control.sleepOffsetS;
+          const points = [];
+          // Newest first; days without a value are left out.
+          for (let d = addDays(r.end, -1); d >= r.start; d = addDays(d, -1)) {
+            if (control.missingHealthDates.includes(d)) continue;
+            if (type === 'sleep') {
+              points.push(...sleepPoints(g.healthUserId, d, offsetS).reverse());
+              continue;
+            }
+            const day = fakeHealthDay(g.healthUserId, d, offsetS);
+            const name = `users/me/dataTypes/${type}/dataPoints/${d}`;
+            if (type === 'daily-resting-heart-rate' && day.restingHr != null) {
+              points.push({
+                name,
+                dailyRestingHeartRate: { date: civilOf(d), beatsPerMinute: String(day.restingHr) },
+              });
+            }
+            if (type === 'daily-heart-rate-variability' && day.hrvMs != null) {
+              points.push({
+                name,
+                dailyHeartRateVariability: {
+                  date: civilOf(d),
+                  averageHeartRateVariabilityMilliseconds: day.hrvRaw,
+                  deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds: day.hrvRaw + 8,
+                },
+              });
+            }
+          }
+          if (control.junkHealthPoints) {
+            points.push({ name: `users/me/dataTypes/${type}/dataPoints/junk`, unknownShape: {} });
+          }
+          // Sleep pages hold at most 25 (Google clamps); the daily types 1440.
+          let size = Number(p.get('pageSize') || (type === 'sleep' ? 25 : 1440));
+          if (type === 'sleep') size = Math.min(size, 25);
+          if (control.maxPageSize) size = Math.min(size, control.maxPageSize);
+          const from = Number(p.get('pageToken') || 0);
+          const page = points.slice(from, from + size);
+          const next = from + size < points.length ? String(from + size) : '';
+          return send(200, {
+            ...(page.length ? { dataPoints: page } : {}),
+            ...(next ? { nextPageToken: next } : {}),
           });
         }
 

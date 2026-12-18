@@ -72,6 +72,16 @@ function days(fill = true): ActivityDayDto[] {
     activeMinutes: fill ? 30 + (i % 10) : null,
     caloriesKcal: fill ? 2000 + i : null,
     distanceM: fill ? 4000 + i * 70 : null,
+    sleepMin: null,
+    inBedMin: null,
+    deepMin: null,
+    lightMin: null,
+    remMin: null,
+    awakeMin: null,
+    sleepStart: null,
+    sleepEnd: null,
+    restingHr: null,
+    hrvMs: null,
     gym: date === '2026-12-10' || date === TODAY,
     lifts:
       date === '2026-12-10'
@@ -94,6 +104,7 @@ function data(
       accessEndsAt: null,
       lastError: null,
       syncedDays: { count: 30, first: '2026-11-14', last: TODAY },
+      grants: { sleep: false, heart: false },
       ...conn,
     },
     units: 'kg',
@@ -101,7 +112,16 @@ function data(
     // The expectations below are written on this machine's clock.
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     days: days(),
-    avg7: { steps: 7521, activeMinutes: 38, caloriesKcal: 2290, distanceM: 5300 },
+    avg7: {
+      steps: 7521,
+      activeMinutes: 38,
+      caloriesKcal: 2290,
+      distanceM: 5300,
+      sleepMin: null,
+      restingHr: null,
+      hrvMs: null,
+    },
+    grants: { sleep: false, heart: false },
     accessContact: 'access@trackr.example',
     enabled: true,
     ...over,
@@ -138,7 +158,10 @@ describe('ActivityView states', () => {
     show(data({ status: 'none', lastSyncedAt: null }, { days: days(false) }));
     expect(screen.getByText('Steps, active minutes, calories, distance')).toBeTruthy();
     expect(
-      screen.getByText('Never sleep, heart rate, location, weight or anything else'),
+      screen.getByText("Sleep, resting heart rate, HRV (you can untick these on Google's page)"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Never heart rate through the day, location, weight or anything else'),
     ).toBeTruthy();
     const connect = screen.getByRole('link', { name: 'Connect Fitbit' });
     expect(connect.getAttribute('href')).toBe('/api/google/connect');
@@ -389,5 +412,279 @@ describe('ActivityView on-open sync', () => {
     search = new URLSearchParams({ connected: '1' });
     show(null);
     expect(sync).toHaveBeenCalledOnce();
+  });
+});
+
+// M6: sleep and heart (screen 3a sleepTile, heartTiles, askTile, addCard, the chips, the night).
+
+/** A local time on the given day of Dec 2026, as an ISO instant (the test's time zone is local). */
+const at = (day: number, h: number, m: number) => new Date(2026, 11, day, h, m).toISOString();
+
+/** Days with nights: today 7 h 12 (23:18 → 06:52), Thursday 5 h 52 (00:12 → 06:04). */
+function healthDays(over: { todayNight?: boolean } = {}): ActivityDayDto[] {
+  return days().map((d) => {
+    const dom = Number(d.date.slice(8));
+    const isToday = d.date === TODAY;
+    const isThu = d.date === '2026-12-10';
+    if (isToday && over.todayNight === false) return { ...d, restingHr: 58, hrvMs: 42 };
+    const sleepMin = isToday ? 432 : isThu ? 352 : 400;
+    return {
+      ...d,
+      sleepMin,
+      inBedMin: sleepMin + 20,
+      deepMin: isToday ? 84 : 60,
+      remMin: isToday ? 98 : 80,
+      lightMin: isToday ? 230 : sleepMin - 140,
+      awakeMin: 20,
+      sleepStart: isToday ? at(12, 23, 18) : isThu ? at(10, 0, 12) : at(dom - 1, 23, 0),
+      sleepEnd: isToday ? at(13, 6, 52) : isThu ? at(10, 6, 4) : at(dom, 6, 0),
+      restingHr: isToday ? 58 : isThu ? 62 : 60,
+      hrvMs: isToday ? 42 : isThu ? 35 : 40,
+    };
+  });
+}
+
+function health(
+  grants: { sleep: boolean; heart: boolean } = { sleep: true, heart: true },
+  over: { todayNight?: boolean } = {},
+  conn: Partial<GoogleConnectionDto> = {},
+): ActivityDto {
+  const base = data({ grants, ...conn });
+  return {
+    ...base,
+    grants,
+    days: healthDays(over),
+    avg7: { ...base.avg7, sleepMin: 418, restingHr: 59, hrvMs: 40 },
+  };
+}
+
+const section = () => screen.getByRole('region', { name: 'Sleep and heart' });
+const chips = () =>
+  within(screen.getByRole('radiogroup', { name: 'Metric' }))
+    .getAllByRole('radio')
+    .map((r) => r.textContent);
+
+describe('ActivityView sleep and heart', () => {
+  it('both granted: sleep last night, resting heart rate and HRV with 7-day averages', () => {
+    show(health());
+    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    // durations read as hours and minutes, the times in the profile's zone
+    expect(
+      within(list).getByText('Sleep last night: 7 hours 12 minutes, 23:18 to 06:52'),
+    ).toBeTruthy();
+    expect(list.textContent).toContain('23:18 → 06:52');
+    // the stage bar is decoration; the four stages are named in text
+    const bar = list.querySelector('[data-stages]')!;
+    expect(bar.getAttribute('aria-hidden')).toBe('true');
+    expect(bar.children).toHaveLength(4);
+    for (const s of ['Deep', 'REM', 'Light', 'Awake'])
+      expect(within(list).getByText(s)).toBeTruthy();
+    expect(within(list).getByText('1 hour 24 minutes')).toBeTruthy();
+    expect(within(list).getByText('3 hours 50 minutes')).toBeTruthy();
+    expect(within(list).getByText('20 minutes')).toBeTruthy();
+    // the average: shown "6 h 58 m", read "6 hours 58 minutes"
+    expect(within(list).getByText('6 h 58 m')).toBeTruthy();
+    expect(within(list).getByText('6 hours 58 minutes')).toBeTruthy();
+    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    expect(within(list).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(within(list).getByText('avg 59 · 7 days')).toBeTruthy();
+    expect(within(list).getByText('avg 40 · 7 days')).toBeTruthy();
+    expect(within(section()).queryByText('Add sleep and heart rate')).toBeNull();
+    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Sleep', 'Resting HR', 'HRV']);
+  });
+
+  it('neither granted (a connection from before M6): the Add card, three chips, no Night line', () => {
+    show(data());
+    expect(within(section()).getByText('Add sleep and heart rate')).toBeTruthy();
+    const allow = within(section()).getByRole('link', { name: 'Allow on Google' });
+    expect(allow.getAttribute('href')).toBe('/api/google/connect');
+    expect(allow.getAttribute('data-variant')).toBe('act');
+    expect(within(section()).getByText('Never heart rate through the day')).toBeTruthy();
+    expect(within(section()).queryByRole('list', { name: 'Sleep and heart' })).toBeNull();
+    expect(chips()).toEqual(['Steps', 'Active min', 'Calories']);
+    const card = screen.getByRole('region', { name: 'Chosen day' });
+    expect(card.querySelector('[data-night]')).toBeNull();
+    expect(card.textContent).not.toContain('Night');
+  });
+
+  it('sleep not allowed: its Allow tile, the heart tiles still show; no Sleep chip', () => {
+    show(health({ sleep: false, heart: true }));
+    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    expect(within(list).getByText('Sleep')).toBeTruthy();
+    expect(within(list).getByText("Not allowed on Google's page.")).toBeTruthy();
+    expect(
+      within(list).getByRole('link', { name: 'Allow sleep on Google' }).getAttribute('href'),
+    ).toBe('/api/google/connect');
+    expect(within(list).queryByText(/Sleep last night/)).toBeNull();
+    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Resting HR', 'HRV']);
+    const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
+    expect(night.textContent).not.toContain('asleep');
+    expect(night.textContent).not.toContain('→');
+    expect(night.textContent).toContain('58bpm resting');
+    expect(night.textContent).toContain('42ms HRV');
+  });
+
+  it('heart not allowed: its Allow tile, sleep still shows; no heart chips', () => {
+    show(health({ sleep: true, heart: false }));
+    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    expect(within(list).getByText('Resting heart rate and HRV')).toBeTruthy();
+    expect(
+      within(list).getByRole('link', { name: 'Allow resting heart rate and HRV on Google' }),
+    ).toBeTruthy();
+    expect(within(list).queryByText(/^Resting heart rate:/)).toBeNull();
+    expect(within(list).getByText(/^Sleep last night: 7 hours 12 minutes/)).toBeTruthy();
+    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Sleep']);
+    const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
+    expect(night.textContent).toContain('asleep');
+    expect(night.textContent).not.toContain('bpm');
+    expect(night.textContent).not.toContain('HRV');
+  });
+
+  it('no night recorded today: says so even when the night before has one; heart still shows', () => {
+    show(health(undefined, { todayNight: false }));
+    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    expect(within(list).getByText('No night recorded')).toBeTruthy();
+    expect(within(list).getByText('Wear your Fitbit to bed to see sleep here.')).toBeTruthy();
+    expect(within(list).queryByText(/^Sleep last night:/)).toBeNull();
+    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
+    expect(night.textContent).toContain('No night recorded');
+  });
+
+  it('offline: Allow is disabled', () => {
+    show(health({ sleep: false, heart: true }), { status: 'offline' });
+    const btn = within(section()).getByRole('button', { name: 'Allow sleep on Google' });
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    show(data(), { status: 'offline' });
+    const add = within(section()).getByRole('button', { name: 'Allow on Google' });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Allowing needs the internet.')).toBeTruthy();
+  });
+
+  it('expired: the sleep and heart numbers show muted (stale)', () => {
+    show(health(undefined, undefined, { status: 'expired' }));
+    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    expect(list.getAttribute('data-stale')).toBe('true');
+    expect(within(list).getByText(/^Sleep last night:/)).toBeTruthy();
+  });
+
+  it('sync error: the section still shows under the alert', () => {
+    show(health(undefined, undefined, { status: 'error', lastError: 'rate_limited' }));
+    expect(screen.getByText("Couldn't sync with Fitbit")).toBeTruthy();
+    expect(within(section()).getByText('HRV: 42 ms')).toBeTruthy();
+  });
+
+  it('loading and first sync: the skeleton has the sleep and heart shapes', () => {
+    show(null);
+    expect(document.querySelector('[data-sk=sleep-heart]')).toBeTruthy();
+    cleanup();
+    show(data({ lastSyncedAt: null }, { days: days(false) }), { syncing: true });
+    expect(document.querySelector('[data-sk=sleep-heart]')).toBeTruthy();
+  });
+
+  it('a day with only sleep and heart data is not the "no Fitbit data" card', () => {
+    const d = health();
+    show({
+      ...d,
+      days: d.days.map((x) => ({
+        ...x,
+        steps: null,
+        activeMinutes: null,
+        caloriesKcal: null,
+        distanceM: null,
+      })),
+    });
+    expect(screen.queryByText('Connected, but no Fitbit data yet')).toBeNull();
+    expect(section()).toBeTruthy();
+  });
+});
+
+describe('ActivityView chart: sleep and heart', () => {
+  const group = () => screen.getByRole('group', { name: /per (day|night) for/ });
+
+  it('the chips are radios in their own wrapping group; the range switch sits after them', () => {
+    show(health());
+    const metric = screen.getByRole('radiogroup', { name: 'Metric' });
+    // a box of its own (display: contents would drop its role and label in some browsers)
+    expect(metric.className).not.toMatch(/\bcontents\b/);
+    expect(metric.className).toMatch(/\bflex-wrap\b/);
+    // the range is not inside the chips' group
+    expect(within(metric).queryByRole('radio', { name: '7d' })).toBeNull();
+    const radios = within(metric).getAllByRole('radio');
+    expect(radios).toHaveLength(6);
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios.slice(1).every((r) => r.getAttribute('aria-checked') === 'false')).toBe(true);
+    const range = screen.getByRole('radiogroup', { name: 'Range' });
+    expect(
+      within(range)
+        .getAllByRole('radio')
+        .map((r) => r.textContent),
+    ).toEqual(['7d', '30d']);
+    // the range sits at the end of the chips' last line, in the room a hidden spacer keeps
+    expect(metric.parentElement).toBe(range.parentElement);
+    expect(range.className).toMatch(/\babsolute\b/);
+    const room = metric.querySelector('[data-slot="range-room"]');
+    expect(room?.getAttribute('aria-hidden')).toBe('true');
+    expect(room).toBe(metric.lastElementChild);
+    expect(metric.compareDocumentPosition(range) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Sleep: in hours, the average "avg 6 h 58", read as hours and minutes', () => {
+    show(health());
+    fireEvent.click(screen.getByRole('radio', { name: 'Sleep' }));
+    expect(screen.getByRole('radio', { name: 'Sleep' }).getAttribute('aria-checked')).toBe('true');
+    expect(group().getAttribute('aria-label')).toMatch(
+      /^Time asleep per night for 7 days, 7-day average 6 hours 58 minutes asleep\./,
+    );
+    expect(screen.getByText('avg 6 h 58')).toBeTruthy();
+    expect(document.querySelectorAll('[data-bar]')).toHaveLength(7);
+    fireEvent.click(screen.getByRole('radio', { name: '30d' }));
+    expect(document.querySelectorAll('[data-bar]')).toHaveLength(30);
+    expect(group().getAttribute('aria-label')).toMatch(/^Time asleep per night for 30 days/);
+  });
+
+  it('Resting HR in bpm, HRV in ms', () => {
+    show(health());
+    fireEvent.click(screen.getByRole('radio', { name: 'Resting HR' }));
+    expect(group().getAttribute('aria-label')).toMatch(
+      /^Resting heart rate per day for 7 days, 7-day average 59 bpm\./,
+    );
+    expect(screen.getByText('avg 59')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'HRV' }));
+    expect(group().getAttribute('aria-label')).toMatch(
+      /^HRV per day for 7 days, 7-day average 40 ms\./,
+    );
+  });
+
+  it('a metric whose grant goes away falls back to Steps', () => {
+    const { rerender } = show(health());
+    fireEvent.click(screen.getByRole('radio', { name: 'HRV' }));
+    hook = { ...hook, data: health({ sleep: true, heart: false }) };
+    rerender(<ActivityView />);
+    expect(group().getAttribute('aria-label')).toMatch(/^Steps per day/);
+    expect(screen.queryByRole('radio', { name: 'HRV' })).toBeNull();
+  });
+
+  it('the day card has the Night line: bed → wake, woke today / Thursday, asleep, bpm, ms', () => {
+    show(health());
+    const card = screen.getByRole('region', { name: 'Chosen day' });
+    const night = card.querySelector('[data-night]')!;
+    expect(night.textContent).toContain('Night · 23:18 → 06:52, woke today');
+    expect(within(card).getByText('7 h 12').getAttribute('aria-hidden')).toBe('true');
+    expect(within(card).getByText(/7 hours 12 minutes/)).toBeTruthy();
+    expect(night.textContent).toContain('58bpm resting');
+    expect(night.textContent).toContain('42ms HRV');
+    group().focus();
+    fireEvent.keyDown(group(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(group(), { key: 'ArrowLeft' });
+    fireEvent.keyDown(group(), { key: 'ArrowLeft' });
+    expect(card.textContent).toContain('Thursday 10 December');
+    expect(card.querySelector('[data-night]')!.textContent).toContain(
+      'Night · 00:12 → 06:04, woke Thursday',
+    );
+    expect(within(card).getByText('5 h 52')).toBeTruthy();
+    expect(card.querySelector('[data-night]')!.textContent).toContain('62bpm resting');
   });
 });

@@ -38,6 +38,7 @@ const { syncUser } = await import('@/server/google/sync');
 const { authFetch, cleanup } = await import('../../../tests/setup/auth-kit');
 const { addExercise, addHabit, addSplit, addTicks, m, makeUser, sync } =
   await import('../../../tests/setup/lift-kit');
+const { upsertHealthDays } = await import('./activity');
 const { deleteUserAccount, getAccountEmail } = await import('./account');
 
 type TestUser = Awaited<ReturnType<typeof makeUser>>;
@@ -100,6 +101,12 @@ async function filledUser(healthUserId: string) {
   expect((await connectFlow(u)).location).toBe('/activity?connected=1');
   const grant = fake.refreshTokens().at(-1)!;
   await syncUser(u.userId);
+  // Sleep and heart (M6): written directly until the sync reads them.
+  await upsertHealthDays(
+    u.userId,
+    { '2026-01-01': { sleepMin: 420, restingHr: 58, hrvMs: 42 } },
+    new Date(),
+  );
   return { u, email, grant };
 }
 
@@ -111,7 +118,15 @@ describe('deleteUserAccount', () => {
   it('covers user, verification and every table with a user_id column', () => {
     const names = ownedTables().map((t) => t.name);
     expect(names).toEqual(
-      expect.arrayContaining(['user', 'session', 'account', 'profile', 'lift_set', 'activity_day']),
+      expect.arrayContaining([
+        'user',
+        'session',
+        'account',
+        'profile',
+        'lift_set',
+        'activity_day',
+        'health_day',
+      ]),
     );
     expect(names).toHaveLength(new Set(names).size);
   });

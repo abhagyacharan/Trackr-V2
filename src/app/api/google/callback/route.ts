@@ -39,7 +39,8 @@ const to = (outcome: Outcome) => {
 /**
  * GET /api/google/callback?code&state (Google's redirect, spec m3-activity §2): state must match
  * the cookie set by /api/google/connect for this signed-in user; exchange the code with the
- * PKCE verifier; the activity scope must be granted; the identity call gives healthUserId
+ * PKCE verifier; the activity scope must be granted (sleep and health metrics are optional and
+ * stored as granted or not, spec m6-sleep-heart §1); the identity call gives healthUserId
  * (ACCOUNT_NOT_LINKED → store nothing). Then store the connection and 302 to
  * /activity?connected=1, or /activity?error=denied|no_fitbit|state|scope|failed.
  */

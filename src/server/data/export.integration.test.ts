@@ -17,7 +17,7 @@ import {
   sync,
   type TestUser,
 } from '../../../tests/setup/lift-kit';
-import { upsertActivityDays } from './activity';
+import { upsertActivityDays, upsertHealthDays } from './activity';
 import { buildExport, csvCell, EXPORT_VERSION, exportCsvZip, type ExportData } from './export';
 
 const userIds: string[] = [];
@@ -48,6 +48,25 @@ async function filledUser(tag: string) {
     u.userId,
     { '2026-01-01': { steps: 4200, activeMinutes: null, caloriesKcal: 900, distanceM: 3100 } },
     new Date(),
+  );
+  await upsertHealthDays(
+    u.userId,
+    {
+      '2026-01-01': {
+        sleepMin: 412,
+        inBedMin: 462,
+        deepMin: 78,
+        lightMin: 231,
+        remMin: 103,
+        awakeMin: 41,
+        sleepStart: '2025-12-31T23:10:00Z',
+        sleepEnd: '2026-01-01T07:12:00Z',
+        restingHr: 58,
+        hrvMs: 42,
+      },
+      '2026-01-02': { restingHr: 60 },
+    },
+    new Date('2026-01-02T03:00:00Z'),
   );
   await db.insert(googleConnection).values({
     userId: u.userId,
@@ -95,6 +114,7 @@ const EXPORTED_AS: Record<string, string> = {
   habit: 'habits',
   habit_tick: 'habits[].ticks',
   activity_day: 'activityDays',
+  health_day: 'healthDays',
   google_connection: 'googleConnection (status and dates only)',
   account: 'account.methods (never tokens or the password hash)',
   session: 'never exported',
@@ -125,6 +145,7 @@ describe('buildExport', () => {
         'sets',
         'habits',
         'activityDays',
+        'healthDays',
         'googleConnection',
       ].sort(),
     );
@@ -156,6 +177,31 @@ describe('buildExport', () => {
     ]);
     expect(data.activityDays).toEqual([
       expect.objectContaining({ date: '2026-01-01', steps: 4200, activeMinutes: null }),
+    ]);
+  });
+
+  it('gives every health day with every value, instants as ISO strings', () => {
+    const want = Object.keys(getTableColumns(schema.healthDay)).filter((k) => k !== 'userId');
+    expect(data.healthDays.map((d) => Object.keys(d).sort())).toEqual([
+      [...want].sort(),
+      [...want].sort(),
+    ]);
+    expect(data.healthDays).toEqual([
+      {
+        date: '2026-01-01',
+        sleepMin: 412,
+        inBedMin: 462,
+        deepMin: 78,
+        lightMin: 231,
+        remMin: 103,
+        awakeMin: 41,
+        sleepStart: '2025-12-31T23:10:00.000Z',
+        sleepEnd: '2026-01-01T07:12:00.000Z',
+        restingHr: 58,
+        hrvMs: 42,
+        syncedAt: '2026-01-02T03:00:00.000Z',
+      },
+      expect.objectContaining({ date: '2026-01-02', sleepMin: null, restingHr: 60, hrvMs: null }),
     ]);
   });
 
@@ -250,6 +296,7 @@ describe('buildExport', () => {
       sets: [],
       habits: [],
       activityDays: [],
+      healthDays: [],
       googleConnection: null,
     });
     const sets = unzipSync(exportCsvZip(empty))['sets.csv']!;
@@ -273,6 +320,7 @@ describe('exportCsvZip', () => {
     'habits.csv',
     'habit_ticks.csv',
     'activity_days.csv',
+    'health_days.csv',
     'google_connection.csv',
   ];
 
@@ -319,6 +367,37 @@ describe('exportCsvZip', () => {
     const col = (h: string) => sets[0]!.indexOf(h);
     expect(sets[1]![col('weight_g')]).toBe('102500');
     expect(sets[1]![col('weight_kg')]).toBe('102.5');
+    expect(files['health_days.csv']).toEqual([
+      [
+        'date',
+        'sleep_min',
+        'in_bed_min',
+        'deep_min',
+        'light_min',
+        'rem_min',
+        'awake_min',
+        'sleep_start',
+        'sleep_end',
+        'resting_hr',
+        'hrv_ms',
+        'synced_at',
+      ],
+      [
+        '2026-01-01',
+        '412',
+        '462',
+        '78',
+        '231',
+        '103',
+        '41',
+        '2025-12-31T23:10:00.000Z',
+        '2026-01-01T07:12:00.000Z',
+        '58',
+        '42',
+        '2026-01-02T03:00:00.000Z',
+      ],
+      ['2026-01-02', '', '', '', '', '', '', '', '', '60', '', '2026-01-02T03:00:00.000Z'],
+    ]);
     for (const [name, rows] of Object.entries(files)) {
       for (const h of rows[0]!) expect(h, name).toMatch(/^[a-z0-9_]+$/);
       expect(rows[0], name).not.toContain('user_id');
