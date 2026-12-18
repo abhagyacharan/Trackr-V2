@@ -20,6 +20,9 @@ test('M0: sign up, verify, sign out and sign in again, all from the screens', as
   await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
 
+  await expect(page).toHaveURL(/\/onboarding\/hi$/);
+  await expect(page.getByRole('heading', { name: 'Hi there' })).toBeVisible();
+  await page.getByRole('link', { name: 'Set up my training' }).click();
   await expect(page).toHaveURL(/\/onboarding\/about$/);
   await completeOnboarding(page);
   await expect(page.getByText('Confirm your email')).toBeVisible();

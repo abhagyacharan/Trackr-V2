@@ -4,7 +4,7 @@ import { ActivityDotProvider } from '@/components/shell/tabs';
 import { Toaster } from '@/components/ui/sonner';
 import { requireUser } from '@/server/auth/session';
 import { getGoogleStatus } from '@/server/data/activity';
-import { getOnboardingState } from '@/server/data/onboarding';
+import { getOnboardingState, onboardingPath } from '@/server/data/onboarding';
 
 /**
  * The four tabs share this layout, so the shell (the island and its sliding pill, the desktop
@@ -15,11 +15,12 @@ import { getOnboardingState } from '@/server/data/onboarding';
  */
 export default async function TabsLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const [{ step }, googleStatus] = await Promise.all([
+  const [onboarding, googleStatus] = await Promise.all([
     getOnboardingState(user.id),
     getGoogleStatus(user.id),
   ]);
-  if (step) redirect(`/onboarding/${step}`);
+  const resume = onboardingPath(onboarding);
+  if (resume) redirect(resume);
   return (
     <ActivityDotProvider expired={googleStatus === 'expired'}>
       <AppShell>

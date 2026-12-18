@@ -26,6 +26,9 @@ test('sign up, four steps choosing PPL, then Start training lands on Today', asy
 
   // Any app page sends a not-onboarded user to their step.
   await page.goto('/today');
+  await expect(page).toHaveURL(/\/onboarding\/hi$/);
+  await expect(page.getByRole('heading', { name: 'Hi there' })).toBeVisible();
+  await page.getByRole('link', { name: 'Set up my training' }).click();
   await expect(page).toHaveURL(/\/onboarding\/about$/);
   await expect(page.getByRole('heading', { name: 'About you' })).toBeVisible();
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
@@ -65,6 +68,31 @@ test('sign up, four steps choosing PPL, then Start training lands on Today', asy
   await expect(page).toHaveURL(/\/today$/);
   await page.goto('/onboarding/week');
   await expect(page).toHaveURL(/\/today$/);
+});
+
+test('0w Hi: a fresh account lands on it once; after saving 0h it is gone', async ({
+  page,
+  baseURL,
+}) => {
+  await signUpViaApi(page, baseURL!);
+  await page.goto('/today');
+  await expect(page).toHaveURL(/\/onboarding\/hi$/);
+  await expect(page).toHaveTitle(/^Welcome .+ Trackr$/);
+  await expect(page.getByRole('heading', { name: 'Hi there' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  // 0h itself stays reachable directly.
+  await page.goto('/onboarding/about');
+  await expect(page).toHaveURL(/\/onboarding\/about$/);
+  await pickAbout(page);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/week$/);
+
+  // Saved: /onboarding and /onboarding/hi resume at 0i instead of saying hi again.
+  await page.goto('/onboarding');
+  await expect(page).toHaveURL(/\/onboarding\/week$/);
+  await page.goto('/onboarding/hi');
+  await expect(page).toHaveURL(/\/onboarding\/week$/);
 });
 
 test('resume: leaving at 0i and coming back lands on 0i with the earlier answers kept', async ({
