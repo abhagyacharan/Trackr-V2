@@ -398,10 +398,10 @@ describe('2b Lift', () => {
       view();
       const box = screen.getByRole('region', { name: 'Sleep and this lift' });
       expect(box.textContent).toContain(
-        'After your longer nights (7 h 30+) your top sets were 4 % above trend; after shorter ones, 1 % below.',
+        'After your longer nights (7 h 30+) your top sets were 4.2 % above trend; after shorter ones, 1.1 % below.',
       );
-      expect(within(box).getByText('+4 %')).toBeTruthy();
-      expect(within(box).getByText('\u22121 %')).toBeTruthy();
+      expect(within(box).getByText('+4.2 %')).toBeTruthy();
+      expect(within(box).getByText('\u22121.1 %')).toBeTruthy();
       expect(within(box).getByText('Based on 14 training days.', { exact: false })).toBeTruthy();
       expect(box.textContent).not.toContain('No clear difference');
     });

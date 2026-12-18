@@ -4,17 +4,28 @@ import { Moon } from './icons';
 
 const MINUS = '\u2212';
 
-/** "+4 %", "−1 %", "0 %" (whole numbers; the sign is part of the text, not only the bar). */
-export function pctText(v: number): string {
-  const r = Math.round(v);
-  return r > 0 ? `+${r} %` : r < 0 ? `${MINUS}${-r} %` : '0 %';
+/** |v| to one decimal, the decimal only when it is not whole: "4", "1.6", "0.3". */
+function magnitude(v: number): { r: number; text: string } {
+  const r = Math.round(v * 10) / 10;
+  const a = Math.abs(r);
+  return { r, text: Number.isInteger(a) ? String(a) : a.toFixed(1) };
 }
 
-/** "4 % above trend", "1 % below trend", "on trend"; `short` leaves out the second "trend". */
+/**
+ * "+4 %", "+1.6 %", "−0.3 %", "0 %": one decimal when it is not whole, as `clear` is decided on
+ * one-decimal values (so the text, the bars and "a gap under 2 %" agree). The sign is part of
+ * the text, not only the bar.
+ */
+export function pctText(v: number): string {
+  const { r, text } = magnitude(v);
+  return r > 0 ? `+${text} %` : r < 0 ? `${MINUS}${text} %` : '0 %';
+}
+
+/** "4 % above trend", "0.3 % below trend", "on trend"; `short` leaves out the second "trend". */
 export function againstTrend(v: number, short = false): string {
-  const r = Math.round(v);
+  const { r, text } = magnitude(v);
   const tail = short ? '' : ' trend';
-  return r > 0 ? `${r} % above${tail}` : r < 0 ? `${-r} % below${tail}` : 'on trend';
+  return r > 0 ? `${text} % above${tail}` : r < 0 ? `${text} % below${tail}` : 'on trend';
 }
 
 function Ticks({ n, total }: { n: number; total: number }) {
@@ -42,7 +53,7 @@ function Ticks({ n, total }: { n: number; total: number }) {
 function Bar({ label, sub, pct }: { label: string; sub: string; pct: number }) {
   const width = Math.min(Math.abs(pct) / 5, 1) * 50;
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_112px_44px] items-center gap-3 text-sm">
+    <li className="grid grid-cols-[minmax(0,1fr)_112px_56px] items-center gap-3 text-sm">
       <span>
         <b className="block font-bold">{label}</b>
         <span className="text-xs text-muted">{sub}</span>
@@ -157,7 +168,7 @@ export function SleepLift({
       </ul>
       <div
         aria-hidden="true"
-        className="mt-2 grid grid-cols-[minmax(0,1fr)_112px_44px] gap-3 text-xs font-semibold text-muted"
+        className="mt-2 grid grid-cols-[minmax(0,1fr)_112px_56px] gap-3 text-xs font-semibold text-muted"
       >
         <span />
         <span className="flex justify-between">
