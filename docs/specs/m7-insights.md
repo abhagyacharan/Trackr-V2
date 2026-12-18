@@ -1,6 +1,6 @@
 # Spec: M7 insights (your lifts next to your sleep, heart and activity)
 
-> **Status:** draft 2026-12-18. M7 comes before Launch (the maker, 2026-12-18). Questions open (below). Screens not drawn yet.
+> **Status:** draft 2026-12-18. M7 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18 (all as recommended). Screens being drawn (1a, 2a, 2b).
 
 ## Goal
 
@@ -68,7 +68,9 @@ A card on Today under Next up, only for someone with sleep or heart data:
 - Notifications or a morning push.
 - Any AI-written text.
 
-## Open questions (recommended answer first)
+## Decided (the maker, 2026-12-18: every recommended answer)
+
+The first answer of each is the decision.
 
 1. **Which insights in M7?** Recommended: the three above (Ready, Stalled, Sleep and this lift); weekly summary and recovery per muscle stay in the backlog. Else: add the weekly summary (about one more day).
 2. **"Your normal" for Ready:** recommended the median of the previous 30 days, at least 14 nights. Else: 14-day median, at least 7 (sooner, jumpier).
