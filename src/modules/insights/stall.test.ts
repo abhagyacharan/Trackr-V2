@@ -66,9 +66,21 @@ describe('computeStall: is the lift stalled', () => {
     expect(computeStall({ ...base, sets })).toBeNull();
   });
 
-  it('ignores a PR kind that does not match the metric', () => {
+  it('is not stalled with a PR of any kind in the window (a reps PR on an e1RM lift)', () => {
     const sets = [...stalledSets(), set(ago(1), 100_000, 3, 'reps')];
-    expect(computeStall({ ...base, sets })).not.toBeNull();
+    expect(computeStall({ ...base, sets })).toBeNull();
+  });
+
+  it('takes the latest PR of any kind as lastPr, valued by the metric', () => {
+    // a reps PR 25 days ago (on top of the e1RM PR 30 days ago)
+    const sets = [...stalledSets(), set(ago(25), 80_000, 8, 'reps')];
+    expect(computeStall({ ...base, sets })!.lastPr).toEqual({ date: ago(25), value: 101_333 });
+  });
+
+  it('falls back to the best so far when the PR day has no value by the metric', () => {
+    // a reps PR with 15 reps (no e1RM over 12 reps) 25 days ago
+    const sets = [...stalledSets(), set(ago(25), 60_000, 15, 'reps')];
+    expect(computeStall({ ...base, sets })!.lastPr).toEqual({ date: ago(25), value: 116_667 });
   });
 
   it('counts the window from today back 21 days, sets after today ignored', () => {
@@ -86,13 +98,23 @@ describe('computeStall: is the lift stalled', () => {
       set(ago(40), 0, 12, 'reps'),
       ...days([25], 10, 0),
       ...days([2, 6, 10, 14], 11, 0),
-      set(ago(3), 0, 10, 'e1rm'), // an e1rm kind does not count for a reps lift
+      set(ago(3), 0, 10),
     ];
     const dto = computeStall({ ...base, metric: 'reps', sets })!;
     expect(dto.lastPr).toEqual({ date: ago(40), value: 12 });
     expect(dto.changed).toEqual([{ key: 'sessions', before: 0.7, now: 1.7 }]);
     expect(dto.same).toEqual(['reps']);
     // the reps row averages the top set of each day: prev 12 and 10 → 11; window 11 ×4 (and 10)
+  });
+
+  it('a reps lift with an e1rm-kind PR in the window is not stalled either', () => {
+    const sets = [
+      set(ago(40), 0, 12, 'reps'),
+      ...days([25], 10, 0),
+      ...days([2, 6, 10, 14], 11, 0),
+      set(ago(3), 0, 10, 'e1rm'),
+    ];
+    expect(computeStall({ ...base, metric: 'reps', sets })).toBeNull();
   });
 
   it('a reps lift with a reps PR in the window is not stalled', () => {

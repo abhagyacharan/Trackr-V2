@@ -1,6 +1,5 @@
 import { bestSetOf, dayBests, type StatSet } from '@/modules/progress/lift-stats';
 import type { Metric } from '@/modules/progress/types';
-import type { PrKind } from '@/modules/lifts/pr';
 import { addDays } from '@/modules/today/dates';
 import { countPresent, mean, round } from './median';
 import type { HealthPoint, StallDto, StallKey, StallRow } from './types';
@@ -8,12 +7,15 @@ import type { HealthPoint, StallDto, StallKey, StallRow } from './types';
 // "Why it stalled" (spec m7-insights §2, Q4, Q5). Pure: `today` is passed in.
 //
 // - Window: the 21 dates ending today; prev: the 21 before. Sets dated after today are ignored.
-// - A training day is a date with at least one set of the lift. A PR counts when its kind
-//   matches the metric: 'e1rm' or 'both' for e1RM lifts, 'reps' or 'both' for reps lifts.
-// - Stalled (non-null) when the window has at least 4 training days, no matching PR, and the
+// - A training day is a date with at least one set of the lift. A PR of any kind ('e1rm',
+//   'reps' or 'both') counts, whatever the metric (decision 2026-12-18): the history shows every
+//   PR badge, so a lift with any badge in the window is not called stalled.
+// - Stalled (non-null) when the window has at least 4 training days, no PR of any kind, and the
 //   lift has at least one training day before the window (any time before, not only in prev).
-// - lastPr: the latest date with a matching PR set whose day value (dayBests) is not null; its
-//   value is that day's best by the metric. Null when there is none.
+// - lastPr: the latest date with a PR set of any kind; its value is that day's best by the
+//   metric (dayBests), or, when that is null (say a reps PR on a day of only high-rep sets of
+//   an e1RM lift), the best value by the metric up to that date. Null when there is no PR, or
+//   no value by the metric up to it.
 // - Rows, each "now" (window) against "before" (prev):
 //   sessions: training days / 3, a week, one decimal;
 //   reps: mean of each training day's top set reps (bestSetOf by the metric), one decimal; left
@@ -32,8 +34,6 @@ export const STALL_MIN_DAYS = 4;
 export const STALL_MIN_FITBIT_VALUES = 7;
 
 const ORDER: StallKey[] = ['sleep', 'sessions', 'reps', 'rhr', 'hrv', 'steps'];
-
-const PR_KINDS: Record<Metric, PrKind[]> = { e1rm: ['e1rm', 'both'], reps: ['reps', 'both'] };
 
 /** Is |now − before| past the row's threshold. */
 function isChanged(key: StallKey, before: number, now: number): boolean {
@@ -70,8 +70,7 @@ export function computeStall(input: {
   const inPrev = (d: string) => d >= prevFrom && d <= prevTo;
 
   const sets = input.sets.filter((s) => s.date <= today);
-  const kinds = PR_KINDS[metric];
-  const isPr = (s: StatSet) => s.prKind != null && kinds.includes(s.prKind);
+  const isPr = (s: StatSet) => s.prKind != null;
 
   const dates = [...new Set(sets.map((s) => s.date))].sort();
   const windowDays = dates.filter(inWindow);
@@ -84,8 +83,12 @@ export function computeStall(input: {
   const days = dayBests(sets, metric);
   const prDates = new Set(sets.filter(isPr).map((s) => s.date));
   let lastPr: StallDto['lastPr'] = null;
+  let bestSoFar: number | null = null;
   for (const d of days) {
-    if (prDates.has(d.date) && d.value !== null) lastPr = { date: d.date, value: d.value };
+    if (d.value !== null && (bestSoFar === null || d.value > bestSoFar)) bestSoFar = d.value;
+    if (!prDates.has(d.date)) continue;
+    const value = d.value ?? bestSoFar;
+    lastPr = value === null ? null : { date: d.date, value };
   }
 
   const rows: { key: StallKey; before: number; now: number; exact: [number, number] }[] = [];

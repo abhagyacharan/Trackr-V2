@@ -33,7 +33,7 @@ A card on Today under Next up, only for someone with sleep or heart data:
 
 ### 2. Why it stalled (lift page 2b, and a dot on its 2a row)
 
-- A lift **has stalled** when it has at least 4 training days in the last 21 days and no e1RM PR in them (reps-only lifts: no reps PR) (Q4).
+- A lift **has stalled** when it has at least 4 training days in the last 21 days and no PR of any kind in them (e1RM, reps or both, whatever the lift's metric, so the note never contradicts a PR badge in the history; decided 2026-12-18) (Q4).
 - Then 2b shows "No PR in 3 weeks" and what changed between those 21 days and the 21 before, keeping only real differences:
   - training: sessions of this lift per week (±0.5), average reps of the top set (±2);
   - with Fitbit: average sleep (±20 min), resting heart rate (±3 bpm), HRV (±10 %), steps (±15 %).
@@ -102,8 +102,9 @@ export type ReadyMetric = {
 };
 export type ReadyDto =
   | { state: 'history'; nights: number; need: 14 }   // fewer than 14 nights with any value in the previous 30
-  | { state: 'waiting' }                             // no sleep, hrv or rhr for today yet
+  | { state: 'waiting'; keys?: ReadyKey[] }          // no granted metric for today yet; keys: what it waits for (added 2026-12-18)
   | { state: 'ready'; word: 'well' | 'normal' | 'below'; metrics: ReadyMetric[]; basedOn: number };
+// metrics: one per granted metric (sleep grant: sleep; heart grant: hrv, rhr), so 1 to 3 (2026-12-18).
 // word: worse > better → 'below'; better > 0 and worse = 0 → 'well'; else 'normal'.
 
 export type StallKey = 'sleep' | 'sessions' | 'reps' | 'rhr' | 'hrv' | 'steps';
@@ -124,7 +125,7 @@ export type SleepLiftDto =
 export type LiftInsightsDto = { stall: StallDto | null; sleep: SleepLiftDto | null };
 
 // src/modules/insights/ready.ts
-export function computeReady(days: HealthPoint[], today: string): ReadyDto;
+export function computeReady(days: HealthPoint[], today: string, grants?: HealthGrants): ReadyDto; // grants default to both
 // src/modules/insights/stall.ts
 export function computeStall(input: { today: string; metric: Metric; sets: StatSet[]; health: HealthPoint[] | null; steps: { date: string; steps: number | null }[] | null }): StallDto | null;
 // src/modules/insights/sleep-lift.ts
@@ -132,7 +133,7 @@ export function computeSleepLift(input: { sets: StatSet[]; health: HealthPoint[]
 // HealthPoint = { date: string; sleepMin: number | null; hrvMs: number | null; restingHr: number | null }
 ```
 
-A lift **is stalled** (`computeStall` returns non-null) when it has at least 4 training days in the window, no PR of its metric in the window (`e1rm`/`both` for e1RM lifts, `reps`/`both` for reps lifts), and at least one training day before the window.
+A lift **is stalled** (`computeStall` returns non-null) when it has at least 4 training days in the window, no PR of any kind in the window (`e1rm`, `reps` or `both`, for every lift; decided 2026-12-18), and at least one training day before the window. `lastPr` is the latest day with a PR of any kind, valued by the lift's metric.
 
 DTO additions (fields are added, never renamed):
 
