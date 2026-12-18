@@ -13,17 +13,16 @@
 | 3 | System design | done 2026-12-13 | `docs/architecture.md` |
 | 4 | Design system | done 2026-12-14 (B1 · Calibrated) | `docs/design/DESIGN.md` |
 | 5 | Screens | done 2026-12-14 (approved) | `docs/design/screens/` |
-| 6 | Build | M0 done 2026-12-15; M1 merged 2026-12-15 (PR #14), gym check next; M2 merged 2026-12-16 (PR #15), phone check next; M3 merged 2026-12-17 (PR #23); M4 merged 2026-12-17 (PR #27); M5 merged 2026-12-17 (PR #32); M6 merged 2026-12-18 (PR #36), live and checked with the Fitbit Air; next: Launch (`/ship`) | milestones in CLAUDE.md (now: Launch) |
+| 6 | Build | M0 done 2026-12-15; M1 merged 2026-12-15 (PR #14), gym check next; M2 merged 2026-12-16 (PR #15), phone check next; M3 merged 2026-12-17 (PR #23); M4 merged 2026-12-17 (PR #27); M5 merged 2026-12-17 (PR #32); M6 merged 2026-12-18 (PR #36), live and checked with the Fitbit Air; M7 Insights built 2026-12-18 on `feat/m7-insights`; next: M7 PR, then Launch (`/ship`) | milestones in CLAUDE.md (now: M7) |
 | 7 | Ship | started 2026-12-18 (checklist written; outside steps with the maker) | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
-## Handoff (2026-12-18, M6 build session)
+## Handoff (2026-12-18, M7 build session)
 
-- **Done:** muscle icons as body maps, text-only chips (main). Light/Dark switch, then 4a regrouped into Training and Preferences (main, pushed). M6 Sleep and heart built with `/build` on `feat/m6-sleep-heart` (spec `docs/specs/m6-sleep-heart.md`, prototypes 3a, 4f–4i): wp1 `health_day` (migration 0005), parsers, read and export (Opus); wp2 three scopes at consent, sync, disconnect, fake Google (Opus); wp3 3a section, chips, Night line, pre-M6 offline cache (Opus); wp4 4f/4g/4h/4i copy, `fitbitDays` union, privacy (Sonnet). e2e `tests/e2e/m6-sleep-heart.spec.ts`. Review "fix first": a 403 now means "withdrawn" only for `ACCESS_TOKEN_SCOPE_INSUFFICIENT` / `insufficient_scope` (or a refresh without the scope); a failed sleep or heart read no longer holds back the sync; skipped points are logged as counts; nights Google drops are cleared; helpers deduped; chips keep their radiogroup. Browser-checked 3a (phone dark, desktop light, Sleep chart, Night line) and 4f against the prototypes.
-- **Next:** Launch (`/ship`), in a new session. M6 is merged (PR #36) and deployed; the scopes are on Google Cloud; the maker confirmed sleep syncs and the numbers match Google's app (2026-12-18). #33 closed.
+- **Done:** M6 merged and checked by the maker. M7 Insights built with `/build` on `feat/m7-insights` (worktree `C:/dev/trackr-m7`; spec `docs/specs/m7-insights.md`; screens 1a, 1g, 2a, 2b approved, review page `docs/design/m7-review.html`): wp1 pure logic `src/modules/insights/` (Opus); wp2 data and offline, `src/server/data/insights.ts`, `ready` on Today, `insights` on the lift, `stalledSince` on 2a, `fetchedAt` (Sonnet); wp3 Ready card and 1g sheet (Opus); wp4 2b notes and the 2a chip (Sonnet). Review "fix first": Today now syncs once when Ready is waiting; any PR kind stops a stall; Ready follows the grants; no extra serial queries; history pages skip insights; one-decimal sleep percents. e2e `tests/e2e/m7-insights.spec.ts`. Browser-checked 1a, 1g, 2a, 2b against the prototypes at phone and desktop, both themes.
+- **Next:** the maker approves pushing; open the M7 PR; CI; the maker merges. Then Launch (`/ship`).
 - **Open:**
-  - Not checked: Google's real 403 body for a withdrawn scope; whether a refresh response lists the narrowed scope; TalkBack on the chips; the expired state's sleep tile shows only a night that ended today (prototype showed the last synced night, the spec says no fall back).
-  - After "Add sleep and heart rate" 3a shows the first-sync view until the 30-day sync ends.
-  - Compare Fitbit numbers with the Fitbit app after a full day; close #26 and #24 except the 7-day reconnect.
-  - Earlier: haptics, sheet slide and fade felt on the S24; M3/M4 VM steps; a not-owned `/settings/split/<id>` answers 9a with status 200.
-- **Tools:** `trackr-dev-fitbit` on 3002 (dev DB at 0005); prototypes via `python -m http.server 3301` in `docs/design`; worktree `C:/dev/trackr-main` (main) can be removed.
+  - Not checked: #39 (Ready with the real Fitbit Air in the morning), #40 (the S24 Ultra and TalkBack).
+  - M6: Google's real 403 body for a withdrawn scope (#34); TalkBack on the chips (#35).
+  - Earlier: haptics, sheet slide and fade felt on the S24; M3/M4 VM steps.
+- **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299) from the main checkout; to run another worktree, `pnpm --dir <worktree> exec node scripts/dev-fitbit.mjs`. Test databases `trackr_m7_test`, `trackr_m7wp2_test` can be dropped after the merge.
