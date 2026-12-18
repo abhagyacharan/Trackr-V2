@@ -11,7 +11,14 @@ import {
 import { computeSleepLift } from '@/modules/insights/sleep-lift';
 import { computeStall } from '@/modules/insights/stall';
 import { DEFAULT_TARGET, computeStreak } from '@/modules/progress/streak';
-import type { LiftDto, LiftRange, LiftSummaryDto, ProgressDto } from '@/modules/progress/types';
+import type { LiftInsightsDto } from '@/modules/insights/types';
+import type {
+  LiftDto,
+  LiftRange,
+  LiftSummaryDto,
+  Metric,
+  ProgressDto,
+} from '@/modules/progress/types';
 import { addDays, todayIn } from '@/modules/today/dates';
 import type { SetDto } from '@/modules/today/types';
 import { db } from '../db';
@@ -123,6 +130,35 @@ export async function getProgress(userId: string, now: Date = new Date()): Promi
   };
 }
 
+const NO_INSIGHTS: LiftInsightsDto = { stall: null, sleep: null };
+
+/** LiftDto.insights for the signed-in user's lift (`sets` are already the user's own). */
+async function liftInsights(
+  userId: string,
+  today: string,
+  metric: Metric,
+  sets: SetDto[],
+  days: { date: string }[],
+): Promise<LiftInsightsDto> {
+  const grants = await getGrants(userId);
+  const from42 = addDays(today, -41);
+  const [health, steps] = await Promise.all([
+    grants && (grants.sleep || grants.heart)
+      ? healthPoints(
+          userId,
+          grants,
+          from42,
+          today,
+          days.map((d) => d.date),
+        )
+      : null,
+    grants ? stepsBetween(userId, from42, today) : null,
+  ]);
+  const stall = computeStall({ today, metric, sets, health, steps });
+  const sleep = grants?.sleep && health ? computeSleepLift({ sets, health }) : null;
+  return { stall, sleep };
+}
+
 /**
  * 2b for one of the signed-in user's exercises (archived ones too), or null when the id is not
  * a UUID, missing or another user's (the same answer: 404). Points are cut to `range`; best and
@@ -159,21 +195,10 @@ export async function getLift(
   const days = dayBests(sets, metric);
 
   // Insights (M7) from all of the lift's sets; Fitbit inputs only with the matching grant.
-  const grants = await getGrants(userId);
-  const from42 = addDays(today, -41);
-  const health =
-    grants && (grants.sleep || grants.heart)
-      ? await healthPoints(
-          userId,
-          grants,
-          from42,
-          today,
-          days.map((d) => d.date),
-        )
-      : null;
-  const steps = grants ? await stepsBetween(userId, from42, today) : null;
-  const stall = computeStall({ today, metric, sets, health, steps });
-  const sleep = grants?.sleep && health ? computeSleepLift({ sets, health }) : null;
+  // Only on the first page: a history page (cursor set) answers none, and the client keeps the
+  // first page's (appendPage in progress-read.ts), so paging reads no Fitbit data.
+  const insights =
+    cursor === null ? await liftInsights(userId, today, metric, sets, days) : NO_INSIGHTS;
 
   const setsByDate = new Map<string, SetDto[]>();
   for (const s of sets) {
@@ -186,7 +211,7 @@ export async function getLift(
   const nextCursor = older.length > page.length ? page[page.length - 1]!.date : null;
 
   return {
-    insights: { stall, sleep },
+    insights,
     profile: { units: profile.units },
     exercise: {
       id: ex.id,

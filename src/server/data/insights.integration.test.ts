@@ -183,6 +183,11 @@ describe('getLift insights and getProgress stalledSince', () => {
 
     const p = await getProgress(u.userId, NOW);
     expect(p.lifts.find((l) => l.id === bench)!.stalledSince).toBe('2025-10-21');
+
+    // A history page (cursor set) computes no insights: the client keeps the first page's.
+    const page2 = await getLift(u.userId, bench, '3m', '2025-11-13', NOW);
+    expect(page2!.history.map((h) => h.date)).toEqual(['2025-11-10', '2025-10-21']);
+    expect(page2!.insights).toEqual({ stall: null, sleep: null });
   });
 
   it('without the Google connection the stall is training only; a lift with a PR has none', async () => {

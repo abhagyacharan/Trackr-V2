@@ -290,6 +290,33 @@ describe('LiftRead', () => {
     await deleteStores(h.userId);
   });
 
+  it("keeps the first page's insights when history pages (which carry none) are appended", async () => {
+    const h = harness();
+    const id = vid();
+    const insights: LiftDto['insights'] = {
+      stall: null,
+      sleep: { state: 'need', have: 5, need: 12 },
+    };
+    const pages: Record<string, LiftDto> = {
+      '': lift(['2026-12-14', '2026-12-10'], '2026-12-10', { insights }),
+      '2026-12-10': lift(['2026-12-07'], null), // a history page: insights empty
+    };
+    h.server.route = (url) => ok(pages[new URL(url, 'http://x').searchParams.get('cursor') ?? '']);
+    const e = h.make();
+    const r = new LiftRead(e, id, '3m');
+    r.start();
+    await until(() => r.snapshot.status === 'ready');
+    await r.loadMore();
+    expect(r.snapshot.data?.history).toHaveLength(3);
+    expect(r.snapshot.data?.insights).toEqual(insights);
+    // a revalidation that brings both pages back again keeps them too
+    await r.revalidate();
+    expect(r.snapshot.data?.history).toHaveLength(3);
+    expect(r.snapshot.data?.insights).toEqual(insights);
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
   it('loadMore failing for network keeps the list and can be tried again', async () => {
     const h = harness();
     const first = lift([DATE], '2026-12-10');
