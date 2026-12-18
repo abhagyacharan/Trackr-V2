@@ -458,3 +458,22 @@ html.bare *, html.bare *::before, html.bare *::after { animation-duration: 0s !i
 .chip-filter { color: var(--ink); cursor: pointer; min-width: var(--tap); justify-content: center; }
 .chip-filter[aria-pressed="true"] { background: var(--ink); color: var(--background); }
 .dialog.wide:has(> .chips) { width: 640px; } /* 1d: seven muscle chips on one row */
+
+/* ---------- M7 insights (added 2026-12-18) ---------- */
+/* 1a Ready to train card: the whole card is a link to 1g. Word + three-step mark carry the state; plate blue for all states */
+.ready { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--row); padding: var(--space-3) var(--space-2) var(--space-3) 14px; border: 0; text-align: left; color: var(--ink); text-decoration: none; }
+.ready > .ico { color: var(--muted); flex: none; }
+.ready .rmark-box { width: var(--tap); height: var(--tap); border-radius: var(--radius-md); background: var(--well); display: grid; place-items: center; flex: none; align-self: flex-start; }
+.ready .rtx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ready .rk { font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: 700; color: var(--muted); }
+.ready .rk span { font-weight: 600; }
+.ready .rw { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 800; }
+.ready .rw.sm { font-size: var(--text-base); line-height: var(--leading-base); }
+.ready .ry { font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--muted); }
+.ready .ry b { color: var(--ink); font-weight: 800; }
+.ready .ticks { margin: var(--space-1) 0 2px; }
+.rmark { display: block; }
+/* n of total as small plates (not colour alone: the count is said in text beside it) */
+.ticks { display: flex; gap: 3px; flex-wrap: wrap; }
+.ticks i { width: 10px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--hairline); }
+.ticks i.on { background: var(--act-fill); box-shadow: none; }

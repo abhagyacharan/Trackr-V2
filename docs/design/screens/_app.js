@@ -205,16 +205,43 @@ window.A = (() => {
   };
   const errorCard = (what, desktop) => `<div class="empty"><p class="t-base">Couldn't load ${what}</p><p class="t-sm muted">Check your connection, then try again. Anything you logged on this phone is safe.</p><button class="btn btn-secondary btn-sm">${I('refresh')}Try again</button></div>`;
 
+  /* ---------- M7 Ready to train (1a card, 1g sheet) ----------
+     The word carries the state, and a shape repeats it: three steps, 3 filled = Well rested, 2 = Normal, 1 = Below your normal.
+     All in plate blue (Fitbit numbers); the three states share the colour, so colour never carries the state. No number score. */
+  const READY = {
+    well: { level: 3, word: 'Well rested', why: 'Slept&nbsp;<b>7&nbsp;h&nbsp;55</b> (your normal 7&nbsp;h&nbsp;10) · HRV&nbsp;<b>49&nbsp;ms</b> (normal&nbsp;42)' },
+    normal: { level: 2, word: 'Normal', why: 'Slept&nbsp;<b>6&nbsp;h&nbsp;50</b> (your normal 7&nbsp;h&nbsp;10) · resting HR&nbsp;<b>57&nbsp;bpm</b> (normal&nbsp;57) · no HRV last night' },
+    below: { level: 1, word: 'Below your normal', why: 'Slept&nbsp;<b>5&nbsp;h&nbsp;40</b> (your normal 7&nbsp;h&nbsp;10) · HRV&nbsp;<b>31&nbsp;ms</b> (normal&nbsp;42)' },
+  };
+  const readyMark = (level, size = 28) => {
+    let s = '';
+    [0, 1, 2].forEach((i) => {
+      const h = 8 + i * 7, x = 2 + i * 9, y = 26 - h;
+      s += i < level ? `<rect x="${x}" y="${y}" width="6" height="${h}" rx="2" fill="var(--act)"/>` : `<rect x="${x + .75}" y="${y + .75}" width="4.5" height="${h - 1.5}" rx="1.5" fill="none" stroke="var(--hairline)" stroke-width="1.5"/>`;
+    });
+    return `<svg class="rmark" width="${size}" height="${size}" viewBox="0 0 28 28" aria-hidden="true">${s}</svg>`;
+  };
+  /* n of total, as a row of small plates (Ready history, Sleep and this lift's threshold) */
+  const ticks = (n, total, label) => `<span class="ticks" role="img" aria-label="${label || `${n} of ${total}`}">${Array.from({ length: total }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+  const readyCard = (r) => {
+    if (!r) return '';
+    if (r.k === 'loading') return `<div class="card ready" aria-busy="true" aria-label="Loading Ready to train"><div class="sk" style="width:var(--tap);height:var(--tap);border-radius:var(--radius-md);align-self:flex-start"></div><div class="rtx"><div class="sk-line" style="width:96px;height:12px"></div><div class="sk-line" style="width:170px;height:22px;margin-top:4px"></div><div class="sk-line" style="width:92%;height:12px;margin-top:8px"></div><div class="sk-line" style="width:40%;height:12px;margin-top:6px"></div></div></div>`;
+    if (r.k === 'history') return `<div class="card ready"><span class="rmark-box">${readyMark(0)}</span><div class="rtx"><span class="rk">Ready to train</span><span class="rw sm">Starts after 14 nights (9 so far)</span>${ticks(9, 14, '9 of 14 nights')}<span class="ry">Wear your Fitbit to bed. Each morning is then set against your own normal.</span></div></div>`;
+    if (r.k === 'waiting') return `<div class="card ready"><span class="rmark-box c-act">${I('clock')}</span><div class="rtx"><span class="rk">Ready to train</span><span class="rw sm">Waiting for last night's sleep</span><span class="ry">Your Fitbit hasn't synced to Google yet. Opening the Fitbit app usually does it.</span></div></div>`;
+    const v = READY[r.k];
+    return `<a class="card ready" href="1g-ready.html?state=${r.k === 'well' ? 'well' : r.k === 'normal' ? 'nohrv' : 'filled'}" aria-haspopup="dialog"><span class="rmark-box">${readyMark(v.level)}</span><span class="rtx"><span class="rk">Ready to train${r.asof ? ` <span>· as of ${r.asof}</span>` : ''}</span><span class="rw">${v.word}</span><span class="ry">${v.why}</span></span>${I('right')}</a>`;
+  };
+
   const todayPhone = (opts = {}) => {
     const o = { ...DEF, ...opts };
     if (o.loading) {
       const s = skelToday(false);
       return phoneTab({ active: 'Today', body: `<div aria-busy="true" aria-label="Loading Today"><div class="top"><div class="sk" style="width:170px;height:56px"></div><div class="sk" style="width:96px;height:44px;margin-left:auto;border-radius:var(--radius-md)"></div></div>
-        <div class="sk-block" style="height:110px;margin-top:16px"></div><div class="sec-h"><div class="sk" style="width:80px;height:20px"></div></div>${s.tiles}<div class="sec-h"><div class="sk" style="width:96px;height:20px"></div></div>${s.rows}</div>` });
+        <div class="sk-block" style="height:110px;margin-top:16px"></div>${o.ready ? `<div style="margin-top:var(--space-2)">${readyCard({ k: 'loading' })}</div>` : ''}<div class="sec-h"><div class="sk" style="width:80px;height:20px"></div></div>${s.tiles}<div class="sec-h"><div class="sk" style="width:96px;height:20px"></div></div>${s.rows}</div>` });
     }
     if (o.error) return phoneTab({ active: 'Today', body: `<div class="top"><h1>Today</h1><div class="meta"><br>${D.date.short}</div></div><div style="margin-top:var(--space-4)">${errorCard('Today')}</div>` });
     const wk = weekFor(o);
-    const body = `${todayHeader(o)}${o.banner ? `<div style="margin-top:14px">${banners[o.banner]}</div>` : ''}<div style="margin-top:14px">${o.nosplit ? loadedBar({ weeks: 0, done: 0, trained: [] }) : loadedBar(wk)}</div>${habits(o.habits, { offlineTick: o.off !== null })}${o.rest || o.nosplit ? `<div style="margin-top:var(--space-5)">${workout(o)}</div>` : workout(o)}`;
+    const body = `${todayHeader(o)}${o.banner ? `<div style="margin-top:14px">${banners[o.banner]}</div>` : ''}<div style="margin-top:14px">${o.nosplit ? loadedBar({ weeks: 0, done: 0, trained: [] }) : loadedBar(wk)}</div>${o.ready ? `<div style="margin-top:var(--space-2)">${readyCard(o.ready)}</div>` : ''}${habits(o.habits, { offlineTick: o.off !== null })}${o.rest || o.nosplit ? `<div style="margin-top:var(--space-5)">${workout(o)}</div>` : workout(o)}`;
     return phoneTab({ active: 'Today', body, dot: o.banner === 'fitbit', off: o.off, after: o.after || '' });
   };
   const nextUp = (o) => `<div class="card"><p class="t-sm muted">Next up after today</p><p class="t-xl">${D.nextAfter}</p><p class="t-xs muted">Skip a day and it waits for you.</p></div>`;
@@ -224,13 +251,13 @@ window.A = (() => {
     if (o.loading) {
       const s = skelToday(true);
       return desk({ active: 'Today', panel: `<div aria-hidden="true"><div class="sk-line" style="width:140px"></div><div class="sk" style="width:240px;height:96px;margin-top:12px"></div><div class="sk-block" style="height:118px;margin-top:22px"></div><div class="sk" style="width:80px;height:20px;margin:28px 0 10px"></div>${s.tiles}</div>`,
-        main: `<div class="main-head"><div class="sk" style="width:180px;height:40px"></div></div><div class="two"><div aria-busy="true">${s.rows}</div><div class="sk-block" style="height:104px"></div></div>` });
+        main: `<div class="main-head"><div class="sk" style="width:180px;height:40px"></div></div><div class="two"><div aria-busy="true">${s.rows}</div><div><div class="sk-block" style="height:104px"></div>${o.ready ? `<div style="margin-top:var(--space-2)">${readyCard({ k: 'loading' })}</div>` : ''}</div></div>` });
     }
     if (o.error) return desk({ active: 'Today', panel: `<p class="date">${D.date.long}</p><h1 class="day">Today</h1>`, main: `<div class="col" style="margin-top:88px">${errorCard('Today')}</div>` });
     const panel = `${todayHeader(o, true)}${o.nosplit ? '' : `<div style="margin-top:22px">${loadedBar(wk)}</div>`}${habits(o.habits, { offlineTick: o.off !== null })}`;
     const head = o.rest ? '<h2>Rest day</h2>' : `<h2>Workout</h2>`;
     const main = `${o.banner ? `<div class="col" style="margin-bottom:var(--space-5)">${banners[o.banner]}</div>` : ''}<div class="main-head">${head}<a class="btn btn-primary" href="1d-add-exercise.html?view=desktop">${I('plus')}Log an exercise</a></div>
-      <div class="two"><div>${workout(o, true)}</div><div>${o.nosplit || o.rest ? '' : nextUp(o)}</div></div>`;
+      <div class="two"><div>${workout(o, true)}</div><div>${o.nosplit || o.rest ? '' : nextUp(o)}${o.ready ? `<div style="margin-top:var(--space-2)">${readyCard(o.ready)}</div>` : ''}</div></div>`;
     return desk({ active: 'Today', panel, main, dot: o.banner === 'fitbit', off: o.off, after: o.after || '' });
   };
 
@@ -286,5 +313,5 @@ window.A = (() => {
     const k = `m-${muscle.toLowerCase()}`;
     return `<svg class="${cls}" style="color:var(--ink)" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${BODY}" opacity=".3"/><path d="${HIT[k]}"/>${k === 'm-back' ? '<path d="M12 5.6v8.2" fill="none" stroke="var(--well)" stroke-width=".8"/>' : ''}</svg>`;
   };
-  return { muscleOf, MI, settingsPage, back, I, G, P, D, fmt, setTxt, dots, loadedBar, habitTile, habits, exRow, exList, status, tabs, dock, offline, toast, phoneTab, phoneSub, desk, banners, todayPhone, todayDesk, errorCard, weeksStrip, WEEKS, PLATES };
+  return { READY, readyMark, readyCard, ticks, muscleOf, MI, settingsPage, back, I, G, P, D, fmt, setTxt, dots, loadedBar, habitTile, habits, exRow, exList, status, tabs, dock, offline, toast, phoneTab, phoneSub, desk, banners, todayPhone, todayDesk, errorCard, weeksStrip, WEEKS, PLATES };
 })();

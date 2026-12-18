@@ -60,5 +60,25 @@ window.CH = (() => {
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline class="ln" points="${pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ')}"/><circle class="end" cx="${e[0]}" cy="${e[1]}" r="3"/></svg>`;
   };
 
-  return { line, bars, spark, fmtN };
+  /* strip (M7, 1g): 14 days as dots on a zoomed scale, your normal as a dashed line inside a shaded band (the range that
+     still counts as normal), today the last dot, larger and ringed, and labelled "Today" in text. A missing day (null)
+     is a short dashed stub on the baseline. Plate blue: these are Fitbit numbers. */
+  const strip = ({ vals, normal, band, w = 326, h = 64, first = '30 Nov', label = 'strip', bandFill = 'var(--well)' }) => {
+    const pl = 6, pr = 6, pt = 8, pb = 20;
+    const known = vals.filter((v) => v !== null);
+    const lo = Math.min(...known, normal - band) - band * 0.3, hi = Math.max(...known, normal + band) + band * 0.3;
+    const Y = (v) => pt + (h - pt - pb) * (1 - (v - lo) / (hi - lo));
+    const X = (i) => sx(i, vals.length, pl + 6, w - pr - 6);
+    let s = `<rect x="${pl}" y="${Y(normal + band)}" width="${w - pl - pr}" height="${Y(normal - band) - Y(normal + band)}" rx="4" fill="${bandFill}" stroke="var(--hairline)" stroke-width="1"/>`;
+    s += `<line class="avg" x1="${pl}" x2="${w - pr}" y1="${Y(normal)}" y2="${Y(normal)}"/>`;
+    const last = vals.length - 1;
+    vals.forEach((v, i) => {
+      if (v === null) { s += `<line x1="${X(i)}" x2="${X(i)}" y1="${h - pb - 10}" y2="${h - pb}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 2"/>`; return; }
+      s += i === last ? `<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="var(--act)" stroke="var(--surface)" stroke-width="2"/>` : `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="var(--act-fill)"/>`;
+    });
+    s += `<text x="${pl}" y="${h - 4}" text-anchor="start">${first}</text><text x="${w - pr}" y="${h - 4}" text-anchor="end" style="fill:var(--ink);font-weight:800">Today</text>`;
+    return `<svg class="chart strip" viewBox="0 0 ${w} ${h}" width="${w}" role="img" aria-label="${label}">${s}</svg>`;
+  };
+
+  return { line, bars, spark, strip, fmtN };
 })();

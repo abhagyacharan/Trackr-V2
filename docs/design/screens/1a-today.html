@@ -14,6 +14,16 @@ Notes:
 - "Trained today" locks the day: Change is replaced by a chip, since Today keeps the day you trained.
 - Rows are buttons (open 1b). Habits are checkboxes. The + opens 1d.
 - Worst case: long day name wraps; long exercise names wrap; big numbers stay on one line.
+
+M7 Ready to train (added 2026-12-18, spec docs/specs/m7-insights.md §1):
+- A card under the streak on phone (there is no Next up card on the phone), under Next up on desktop. Only with
+  Fitbit sleep or heart data: every state above has no Fitbit sleep, so none shows the card.
+- One word (Well rested / Normal / Below your normal) and a three-step mark (3, 2 or 1 filled) say the state;
+  all three are plate blue, so colour never carries it. One reasons line, every number with its unit and your normal.
+  No number score. The whole card is a link that opens 1g (sheet on phone, dialog on desktop).
+- Not enough history and Waiting are not links (nothing to open yet). Offline: the cached card says "as of 07:40".
+- Motion: the card's content fades in over its skeleton (fast 120 ms ease-out), as the rest of Today. Opening 1g:
+  sheet slides up, base 200 ms ease-out. Reduced motion: none, content appears in place.
 -->
 <html lang="en-GB">
 <head>
@@ -53,6 +63,13 @@ K.mount({
     both('fitbit', 'Fitbit reconnect', { banner: 'fitbit' }),
     both('install', 'Install hint', { banner: 'install' }),
     both('worst', 'Worst case', worst),
+    both('ready-well', 'Ready: well rested', { ready: { k: 'well' } }),
+    both('ready-normal', 'Ready: normal', { ready: { k: 'normal' } }),
+    both('ready-below', 'Ready: below', { ready: { k: 'below' } }),
+    both('ready-history', 'Ready: not enough nights', { ready: { k: 'history' } }),
+    both('ready-waiting', 'Ready: waiting for sleep', { ready: { k: 'waiting' } }),
+    both('ready-offline', 'Ready: offline', { off: 0, ready: { k: 'below', asof: '07:40' } }),
+    both('ready-loading', 'Ready: loading', { loading: true, ready: { k: 'loading' } }),
   ],
 });
 </script>

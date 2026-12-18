@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: the sheet slides up over 1a with the scrim (base 200 ms ease-out). Close, swipe down, Esc or Back: slides down (base 200 ms).
+- Desktop: the dialog fades in (fast 120 ms), as 2c.
+- Nothing inside moves: the strips are drawn in place (no draw-on), values do not count up.
+- Reduced motion: none; the sheet appears and goes in place.
+
+Notes (M7, spec docs/specs/m7-insights.md §1, added 2026-12-18):
+- Opened from the Ready to train card on 1a. Read only: no primary action (the 1a + stays the one yellow action).
+- Three rows: Sleep last night, HRV, Resting heart rate. Each: today's value with its unit, your normal (the median of the
+  previous 30 days, today excluded), and Above / Normal / Below your normal in words with an arrow (direction of the number,
+  not good or bad). Bands: sleep ±45 min, HRV ±10 %, resting HR ±3 bpm.
+- Strip: the last 14 days as dots, today last, larger and labelled "Today"; the shaded band is the normal range and the
+  dashed line your normal. A night with no value is a short dashed stub. Each strip has a text label for screen readers.
+- The word at the top is the same as the card's. A missing value (HRV not recorded) says so and is left out; the other two still count.
+- Wording: say what was seen, never why; no recovery score, strain or readiness number.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1g Ready to train</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .rd-head { display: flex; align-items: flex-start; gap: var(--space-3); }
+  .rd-head .rmark-box { width: var(--tap); height: var(--tap); border-radius: var(--radius-md); background: var(--well); display: grid; place-items: center; flex: none; }
+  .rd-head .grow { flex: 1; min-width: 0; }
+  .rd-head h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 800; }
+  .rd-head p { font-size: var(--text-sm); color: var(--muted); margin-top: 2px; }
+  .rd-head .btn { margin-top: -6px; }
+  .rrows { margin-top: var(--space-4); }
+  .rrow { padding: var(--space-3) 14px var(--space-2); }
+  .sheet .rrows.list > *, .dialog .rrows.list > * { background: var(--well); }
+  .sheet .rrows.list, .dialog .rrows.list { background: var(--surface); }
+  .rrow .top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .rrow .k { font-size: var(--text-sm); font-weight: 700; }
+  .rrow .st { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 700; color: var(--ink); padding: 2px 8px 2px 6px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1.5px var(--hairline); white-space: nowrap; }
+  .rrow .st .ico { width: 14px; height: 14px; }
+  .rrow .vline { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-top: 2px; }
+  .rrow .num { font-size: var(--text-xl); line-height: var(--leading-xl); color: var(--act); white-space: nowrap; }
+  .rrow .num small { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 700; color: var(--muted); margin: 0 3px 0 2px; }
+  .rrow .nrm { font-size: var(--text-sm); color: var(--muted); }
+  .rrow .nrm b { color: var(--ink); font-weight: 800; }
+  .rrow .none { font-size: var(--text-base); font-weight: 800; color: var(--muted); margin-top: 4px; }
+  .rrow .why { font-size: var(--text-sm); color: var(--muted); margin-top: 2px; }
+  .rrow .strip { margin-top: var(--space-2); }
+  .foot { margin-top: var(--space-3); font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--muted); display: grid; gap: var(--space-1); }
+  .foot .key { display: flex; flex-wrap: wrap; gap: 2px var(--space-4); }
+  .foot .key i { display: inline-block; width: 16px; height: 10px; border-radius: 3px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); margin-right: 6px; vertical-align: -1px; }
+  .foot .key s { display: inline-block; width: 16px; border-top: 1.5px dashed var(--muted); margin-right: 6px; vertical-align: 3px; }
+  .sheet .scroll { flex: 1; }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_charts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I, READY, readyMark } = A;
+const ST = { below: ['down1', 'Below your normal'], normal: ['flat', 'Normal'], above: ['up1', 'Above your normal'] };
+const NIGHTS = {
+  below: [7.1, 6.8, 7.5, 7.2, 6.9, 7.4, 7.0, 7.8, 6.5, 7.3, 7.1, 6.6, 6.9, 5.67],
+  well: [7.1, 6.8, 7.5, 7.2, 6.9, 7.4, 7.0, 7.8, 6.5, 7.3, 7.1, 6.6, 7.2, 7.92],
+  nohrv: [7.1, 6.8, 7.5, 7.2, 6.9, 7.4, 7.0, 7.8, 6.5, 7.3, 7.1, 6.6, 7.2, 6.83],
+};
+const HRV = {
+  below: [44, 40, 45, 43, 39, 46, 42, 47, 38, 41, 43, 40, 37, 31],
+  well: [44, 40, 45, 43, 39, 46, 42, 47, 38, 41, 43, 40, 44, 49],
+  nohrv: [44, 40, 45, 43, 39, 46, 42, 47, 38, 41, null, 40, 44, null],
+};
+const RHR = {
+  below: [56, 57, 57, 55, 58, 56, 57, 56, 58, 57, 56, 57, 58, 58],
+  well: [56, 57, 57, 55, 58, 56, 57, 56, 58, 57, 56, 57, 56, 55],
+  nohrv: [56, 57, 57, 55, 58, 56, 57, 56, 58, 57, 56, 57, 56, 57],
+};
+const ROWS = {
+  below: [
+    { k: 'Sleep last night', v: '5<small>h</small>40<small>m</small>', n: '7 h 10', st: 'below', sr: '5 hours 40 minutes' },
+    { k: 'HRV', v: '31<small>ms</small>', n: '42 ms', st: 'below', sr: '31 milliseconds' },
+    { k: 'Resting heart rate', v: '58<small>bpm</small>', n: '57 bpm', st: 'normal', sr: '58 beats per minute' },
+  ],
+  well: [
+    { k: 'Sleep last night', v: '7<small>h</small>55<small>m</small>', n: '7 h 10', st: 'above', sr: '7 hours 55 minutes' },
+    { k: 'HRV', v: '49<small>ms</small>', n: '42 ms', st: 'above', sr: '49 milliseconds' },
+    { k: 'Resting heart rate', v: '55<small>bpm</small>', n: '57 bpm', st: 'normal', sr: '55 beats per minute' },
+  ],
+  nohrv: [
+    { k: 'Sleep last night', v: '6<small>h</small>50<small>m</small>', n: '7 h 10', st: 'normal', sr: '6 hours 50 minutes' },
+    { k: 'HRV', none: true, n: '42 ms' },
+    { k: 'Resting heart rate', v: '57<small>bpm</small>', n: '57 bpm', st: 'normal', sr: '57 beats per minute' },
+  ],
+};
+const WORD = { below: 'below', well: 'well', nohrv: 'normal' };
+const stripFor = (key, i, w) => {
+  const [vals, normal, band, unit] = [[NIGHTS[key], 7.17, 0.75, 'hours asleep'], [HRV[key], 42, 4.2, 'HRV in ms'], [RHR[key], 57, 3, 'resting heart rate in bpm']][i];
+  const known = vals.filter((v) => v !== null).length;
+  return CH.strip({ vals, normal, band, w, bandFill: 'var(--surface)', label: `${['Sleep', 'HRV', 'Resting heart rate'][i]}, last 14 days (${known} recorded), ${unit}, against your normal band` });
+};
+const row = (r, i, key, w) => {
+  if (r.none) return `<div class="rrow"><div class="top"><span class="k">${r.k}</span><span class="st">${I('minus')}Not counted today</span></div>
+    <p class="none">Not recorded last night</p><p class="why">Your normal is <b style="color:var(--ink)">${r.n}</b>. Sleep and resting heart rate still count.</p>${stripFor(key, i, w)}</div>`;
+  const [ico, word] = ST[r.st];
+  return `<div class="rrow"><div class="top"><span class="k">${r.k}</span><span class="st">${I(ico)}${word}</span></div>
+    <div class="vline"><span class="num" aria-label="${r.sr}">${r.v}</span><span class="nrm">your normal <b>${r.n}</b></span></div>${stripFor(key, i, w)}</div>`;
+};
+const content = (key) => (v) => {
+  const r = READY[WORD[key]], w = v === 'desktop' ? 404 : 326;
+  return `<div class="rd-head"><span class="rmark-box">${readyMark(r.level)}</span><div class="grow"><h2>${r.word}</h2><p>Ready to train · Sun 13 Dec</p></div><button class="btn btn-ghost">Close</button></div>
+  <div class="scroll"><div class="list rrows">${ROWS[key].map((x, i) => row(x, i, key, w)).join('')}</div>
+  <div class="foot"><p>${key === 'nohrv' ? 'Based on 30 nights (HRV on 28). ' : 'Based on 30 nights. '}Your normal is your middle value over the last 30 days.</p>
+  <p class="key"><span><i></i>Normal range</span><span><s></s>Your normal</span></p></div>
+  <a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="3a-activity.html?state=sleepchart">${I('activity')}Sleep and heart in Activity</a></div>`;
+};
+const back = (state) => ({ phone: () => A.back('1a-today.html', state, 'phone'), desktop: () => A.back('1a-today.html', state, 'desktop') });
+K.mount({
+  id: '1g', name: 'Ready to train', kind: 'sheet', label: 'Ready to train',
+  backdrop: back('ready-below'),
+  states: [
+    { key: 'filled', label: 'Filled (below your normal)', content: content('below') },
+    { key: 'well', label: 'Well rested', content: content('well'), backdrop: back('ready-well') },
+    { key: 'nohrv', label: 'Missing HRV', content: content('nohrv'), backdrop: back('ready-normal') },
+  ],
+});
+</script>
+</body>
+</html>

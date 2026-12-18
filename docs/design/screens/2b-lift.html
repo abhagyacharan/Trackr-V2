@@ -14,6 +14,21 @@ Notes:
 - History is by day, newest first, 20 at a time; the day's best set is marked, PR sets carry the PR chip.
 - Header: Log opens 1b for this lift; the pencil opens 1e (edit exercise).
 - Desktop: chart and best by reps side by side, history below.
+
+M7 insights (added 2026-12-18, spec docs/specs/m7-insights.md §2, §3, §5):
+- Two blocks between the chart and Best by reps (desktop: under the chart, left column). Read only, no new action.
+- "No PR in 3 weeks": only for a stalled lift (4+ days of it in the last 21, no PR). Rows of what changed between the
+  21 days before and the last 21 (before → now, each with its unit), only real differences; the measures that did not move
+  are named in one line, so "nothing else changed" is said, not implied. Then the one line of advice. Without Fitbit:
+  training rows only, and a link to 4f. Wording: what was seen, never "because".
+- "Sleep and this lift": each training day's best e1RM against its own trend (median of the 5 days before), split by
+  the night before into your longer and shorter half. Two bars from a centre line marked "trend", each with its
+  value in text (+4 %, −1 %), so the comparison reads without colour. Gap under 2 %: "No clear difference", said first.
+  Fewer than 6 days in either half: "Needs 12 training days with sleep data (5 so far)" with 12 small plates.
+- Every block says how many days it is based on. Offline: the cached blocks say "as of 07:40".
+- Motion: the blocks come with the page (no entrance of their own; over the page skeleton they fade in, fast 120 ms
+  ease-out, as the rest of 2b). Reduced motion: none.
+- Bodyweight (most reps) and One day only: no insight blocks drawn here (one day is below every threshold anyway).
 -->
 <html lang="en-GB">
 <head>
@@ -41,6 +56,42 @@ Notes:
   .day .set.best { box-shadow: inset 0 0 0 2px var(--ink); }
   .day .set.pr { box-shadow: none; }
   .desk .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-6); align-items: start; }
+  /* M7 insight blocks */
+  .ins { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-4); margin-top: var(--space-3); }
+  .ins .ih { display: flex; align-items: flex-start; gap: var(--space-3); }
+  .ins .ih > .ico { flex: none; margin-top: 2px; color: var(--muted); }
+  .ins .ih h3 { font-size: var(--text-base); line-height: var(--leading-base); font-weight: 800; }
+  .ins .ih p { font-size: var(--text-sm); color: var(--muted); }
+  .ins .ih .asof { font-weight: 600; }
+  .ins .lede { font-size: var(--text-base); line-height: var(--leading-base); margin-top: var(--space-3); }
+  .ins .lede b { font-weight: 800; }
+  .chg { margin-top: var(--space-3); border-radius: var(--radius-md); overflow: hidden; display: grid; gap: 2px; background: var(--surface); }
+  .chg .cr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-2) var(--space-3); background: var(--well); font-size: var(--text-sm); }
+  .chg .cr .l { font-weight: 700; }
+  .chg .cr .v { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .chg .cr .v .was { color: var(--muted); font-weight: 600; }
+  .chg .cr .v .ico { width: 14px; height: 14px; color: var(--muted); align-self: center; }
+  .chg .cr .v .now { font-weight: 800; }
+  .chg .ch { display: flex; justify-content: space-between; padding: var(--space-1) var(--space-3); background: var(--surface); font-size: var(--text-xs); color: var(--muted); font-weight: 700; }
+  .ins .same { font-size: var(--text-sm); color: var(--muted); margin-top: var(--space-2); }
+  .ins .tip { font-size: var(--text-base); line-height: var(--leading-base); font-weight: 700; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 2px solid var(--background); }
+  .ins .based { font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--muted); margin-top: var(--space-2); }
+  .ins .connect { margin-top: var(--space-2); margin-left: calc(var(--space-3) * -1); white-space: normal; text-align: left; justify-content: flex-start; padding-block: var(--space-2); line-height: var(--leading-sm); }
+  .ins .connect .ico { color: var(--act); }
+  /* two bars from a centre line (trend); the value is always written beside the bar */
+  .cmp { margin-top: var(--space-3); display: grid; gap: var(--space-2); }
+  .cmp .cr { display: grid; grid-template-columns: minmax(0, 1fr) 112px 44px; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+  .cmp .cr .l b { display: block; font-weight: 700; }
+  .cmp .cr .l span { font-size: var(--text-xs); color: var(--muted); }
+  .cmp .track { position: relative; height: 22px; border-radius: var(--radius-sm); background: var(--well); }
+  .cmp .track::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--muted); }
+  .cmp .track i { position: absolute; top: 4px; bottom: 4px; background: var(--ink); }
+  .cmp .track i.up { left: 50%; border-radius: 0 3px 3px 0; }
+  .cmp .track i.dn { right: 50%; border-radius: 3px 0 0 3px; }
+  .cmp .pct { font-family: var(--font-display); font-weight: 800; font-size: var(--text-lg); line-height: 1; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cmp .axis { display: grid; grid-template-columns: minmax(0, 1fr) 112px 44px; gap: var(--space-3); font-size: var(--text-xs); color: var(--muted); font-weight: 600; }
+  .cmp .axis span { display: flex; justify-content: space-between; }
+  .ins .need { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
 </style>
 </head>
 <body>
@@ -51,43 +102,91 @@ Notes:
 const { I } = A;
 const BENCH = [['14 Sep', 57.5], ['17 Sep', 58.3], ['21 Sep', 58.3], ['24 Sep', 60, 1], ['28 Sep', 59.2], ['1 Oct', 61.3, 1], ['5 Oct', 60], ['8 Oct', 62.5, 1], ['12 Oct', 62.5], ['15 Oct', 63.3, 1], ['19 Oct', 62.5], ['26 Oct', 64.2, 1], ['2 Nov', 63.3], ['5 Nov', 65, 1], ['9 Nov', 65], ['16 Nov', 66.7, 1], ['19 Nov', 65.8], ['23 Nov', 67.5, 1], ['30 Nov', 70, 1, '60 × 5'], ['7 Dec', 72.9, 1, '62.5 × 5']].map(([l, y, pr, set]) => ({ l, y, pr: !!pr, set }));
 const PULL = [['16 Oct', 8], ['19 Oct', 8], ['23 Oct', 9, 1], ['30 Oct', 9], ['2 Nov', 10, 1], ['9 Nov', 10], ['13 Nov', 10], ['16 Nov', 11, 1], ['23 Nov', 11], ['27 Nov', 11], ['30 Nov', 12, 1], ['7 Dec', 12]].map(([l, y, pr]) => ({ l, y, pr: !!pr, set: `${y} reps` }));
-const REPS = { bench: [['1 rep', '70', '16 Nov'], ['3 reps', '65', '23 Nov'], ['5 reps', '62.5', 'PR 7 Dec', 1], ['6 reps', '60', '2 Nov'], ['8 reps', '57.5', '9 Nov'], ['10 reps', '50', '26 Oct'], ['12 reps', '40', '14 Sep'], ['13+', '30 × 15', '14 Sep']],
+const OHP = [['14 Sep', 36.2], ['21 Sep', 37], ['28 Sep', 37.5, 1], ['5 Oct', 38.3, 1], ['12 Oct', 38.8, 1], ['19 Oct', 39.6, 1], ['26 Oct', 40, 1], ['2 Nov', 40.8, 1], ['6 Nov', 41.3, 1], ['9 Nov', 42.5, 1], ['13 Nov', 42], ['16 Nov', 43.8, 1, '37.5 × 5'], ['20 Nov', 42.5], ['23 Nov', 42.5], ['30 Nov', 42], ['4 Dec', 42.5], ['7 Dec', 43.2, 0, '35 × 7']].map(([l, y, pr, set]) => ({ l, y, pr: !!pr, set }));
+const REPS = { ohp: [['5 reps', '37.5', 'PR 16 Nov', 1], ['7 reps', '35', '7 Dec'], ['8 reps', '32.5', '30 Nov'], ['10 reps', '30', '2 Nov']],
+  bench: [['1 rep', '70', '16 Nov'], ['3 reps', '65', '23 Nov'], ['5 reps', '62.5', 'PR 7 Dec', 1], ['6 reps', '60', '2 Nov'], ['8 reps', '57.5', '9 Nov'], ['10 reps', '50', '26 Oct'], ['12 reps', '40', '14 Sep'], ['13+', '30 × 15', '14 Sep']],
   pull: [['Most reps', '12', 'PR 30 Nov', 1], ['+5 kg', '8', '23 Nov'], ['+10 kg', '5', '9 Nov'], ['+15 kg', '3', '7 Dec']] };
 const HIST = {
+  ohp: [['Mon 7 Dec', ['25 × 10', '30 × 8', ['35 × 7', 'best']]], ['Fri 4 Dec', ['30 × 8', ['37.5 × 4', 'best'], '32.5 × 6']], ['Mon 30 Nov', ['25 × 10', ['35 × 6', 'best']]], ['Mon 23 Nov', ['30 × 8', ['37.5 × 4', 'best']]], ['Fri 20 Nov', ['30 × 8', ['37.5 × 4', 'best']]]],
   bench: [['Mon 7 Dec', ['40 × 10', '50 × 8', '57.5 × 5', ['62.5 × 5', 'pr']]], ['Mon 30 Nov', ['40 × 10', '50 × 8', ['60 × 5', 'pr']]], ['Mon 23 Nov', ['50 × 8', '60 × 3', ['65 × 3', 'pr']]], ['Thu 19 Nov', ['40 × 10', '50 × 8', ['57.5 × 6', 'best']]], ['Mon 16 Nov', ['50 × 5', '60 × 3', ['70 × 1', 'pr']]]],
   pull: [['Mon 7 Dec', ['10 reps', ['+15 × 3', 'best'], '11 reps']], ['Mon 30 Nov', ['8 reps', ['12 reps', 'pr'], '10 reps']], ['Fri 27 Nov', ['10 reps', ['11 reps', 'best']]]],
 };
-const best = (o) => `<div class="best"><div><span class="num">${o.bw ? '12' : o.one ? '67.1' : '72.9'}<small>${o.bw ? 'reps' : 'kg'}</small></span><p>${o.bw ? 'Most reps · PR Mon 30 Nov' : o.one ? 'Best estimated 1RM · 57.5 × 5 · today, first log' : 'Best estimated 1RM · 62.5 × 5 · PR Mon 7 Dec'}</p></div></div>`;
+const best = (o) => `<div class="best"><div><span class="num">${o.bw ? '12' : o.one ? '67.1' : o.ohp ? '43.8' : '72.9'}<small>${o.bw ? 'reps' : 'kg'}</small></span><p>${o.bw ? 'Most reps · PR Mon 30 Nov' : o.one ? 'Best estimated 1RM · 57.5 × 5 · today, first log' : o.ohp ? 'Best estimated 1RM · 37.5 × 5 · PR Mon 16 Nov' : 'Best estimated 1RM · 62.5 × 5 · PR Mon 7 Dec'}</p></div></div>`;
 const range = () => `<div class="seg" role="radiogroup" aria-label="Range"><button role="radio" aria-checked="true">3M</button><button role="radio" aria-checked="false">1Y</button><button role="radio" aria-checked="false">All</button></div>`;
 const chart = (o, w) => {
   if (o.one) return `<div class="chart-card" style="padding:var(--space-5) var(--space-4)"><p class="t-base b">The chart needs two days</p><p class="t-sm muted" style="margin-top:4px">Log Bench press on another day and the line starts here. Your first day is below.</p></div>`;
-  const pts = o.bw ? PULL : BENCH;
-  return `<div class="chart-card">${CH.line({ pts, w, h: w > 500 ? 280 : 210, unit: o.bw ? 'reps' : 'kg', sel: o.bw ? 10 : pts.length - 1, xl: o.bw ? null : [[0, 'Sep'], [5, 'Oct'], [12, 'Nov'], [pts.length - 1, 'Dec']], ticks: o.bw ? [8, 10, 12] : null, label: o.bw ? 'Most reps per day, 3 months, rising from 8 to 12' : 'Best estimated 1RM per day, 3 months, rising from 57.5 to 72.9 kg' })}
+  const pts = o.bw ? PULL : o.ohp ? OHP : BENCH;
+  return `<div class="chart-card">${CH.line({ pts, w, h: w > 500 ? 280 : 210, unit: o.bw ? 'reps' : 'kg', sel: o.bw ? 10 : pts.length - 1, xl: o.bw ? null : o.ohp ? [[0, 'Sep'], [3, 'Oct'], [7, 'Nov'], [pts.length - 1, 'Dec']] : [[0, 'Sep'], [5, 'Oct'], [12, 'Nov'], [pts.length - 1, 'Dec']], ticks: o.bw ? [8, 10, 12] : null, label: o.bw ? 'Most reps per day, 3 months, rising from 8 to 12' : o.ohp ? 'Best estimated 1RM per day, 3 months, rising from 36.2 to 43.8 kg by 16 Nov, then flat around 42.5 kg' : 'Best estimated 1RM per day, 3 months, rising from 57.5 to 72.9 kg' })}
     <p class="t-xs muted" style="display:flex;gap:6px;align-items:center;margin:4px 4px 0"><span style="width:10px;height:10px;border-radius:50%;background:var(--pr-fill);display:inline-block"></span>PR day</p></div>`;
 };
-const reps = (o) => `<div class="sec-h"><h2>Best by reps</h2></div><div class="reps">${(o.one ? [['5 reps', '57.5', 'Sun 13 Dec']] : REPS[o.bw ? 'pull' : 'bench']).map(([r, w, d, pr]) => `<div class="${pr ? 'is-pr' : ''}"><span class="r">${r}</span><span class="num">${w}</span><span class="d">${d}</span></div>`).join('')}</div>`;
+const reps = (o) => `<div class="sec-h"><h2>Best by reps</h2></div><div class="reps">${(o.one ? [['5 reps', '57.5', 'Sun 13 Dec']] : REPS[o.bw ? 'pull' : o.ohp ? 'ohp' : 'bench']).map(([r, w, d, pr]) => `<div class="${pr ? 'is-pr' : ''}"><span class="r">${r}</span><span class="num">${w}</span><span class="d">${d}</span></div>`).join('')}</div>`;
 const hist = (o) => {
-  const days = o.one ? [['Sun 13 Dec', ['40 × 10', ['57.5 × 5', 'best']]]] : HIST[o.bw ? 'pull' : 'bench'];
-  return `<div class="sec-h"><h2>History</h2><span class="cnt">${o.one ? '1 day' : o.bw ? '12 days' : '20 days'}</span></div><div class="list">${days.map(([d, sets]) => `<a class="day" href="2c-day-entry.html"><div class="dh">${d}<span>${sets.length} sets ${I('right')}</span></div><div class="setrow">${sets.map((s) => { const [t, f] = Array.isArray(s) ? s : [s]; return `<span class="set ${f || ''}"${f === 'pr' ? ` aria-label="${t}, PR"` : f === 'best' ? ` aria-label="${t}, best set"` : ''}>${t}</span>`; }).join('')}</div></a>`).join('')}</div>`;
+  const days = o.one ? [['Sun 13 Dec', ['40 × 10', ['57.5 × 5', 'best']]]] : HIST[o.bw ? 'pull' : o.ohp ? 'ohp' : 'bench'];
+  return `<div class="sec-h"><h2>History</h2><span class="cnt">${o.one ? '1 day' : o.bw ? '12 days' : o.ohp ? '17 days' : '20 days'}</span></div><div class="list">${days.map(([d, sets]) => `<a class="day" href="2c-day-entry.html"><div class="dh">${d}<span>${sets.length} sets ${I('right')}</span></div><div class="setrow">${sets.map((s) => { const [t, f] = Array.isArray(s) ? s : [s]; return `<span class="set ${f || ''}"${f === 'pr' ? ` aria-label="${t}, PR"` : f === 'best' ? ` aria-label="${t}, best set"` : ''}>${t}</span>`; }).join('')}</div></a>`).join('')}</div>`;
 };
-const name = (o) => (o.bw ? 'Pull-ups' : 'Bench press');
+const name = (o) => (o.bw ? 'Pull-ups' : o.ohp ? 'Overhead press' : 'Bench press');
+
+/* ---------- M7 insight blocks ---------- */
+const asof = (o) => (o.off !== undefined ? ' <span class="asof">· as of 07:40</span>' : '');
+const chgRow = (l, was, now) => `<div class="cr"><span class="l">${l}</span><span class="v"><span class="was">${was}</span>${I('right')}<span class="now">${now}</span><span class="sr">, was ${was}, now ${now}</span></span></div>`;
+const TIP = '<p class="tip">A change of rep range or a lighter week often helps.</p>';
+const stalled = (o) => {
+  const head = `<div class="ih">${I('flat')}<div><h3>No PR in 3 weeks</h3><p>Last PR Mon 16 Nov · 43.8 kg${asof(o)}</p></div></div>`;
+  if (o.stall === 'same') return `<section class="ins" aria-label="No PR in 3 weeks">${head}<p class="lede">Nothing in your sleep or training changed much.</p>${TIP}
+    <p class="based">Checked: sleep, resting heart rate, HRV, steps, sessions a week and reps of your top set, last 3 weeks against the 3 before. Based on 42 days: 10 Overhead press days and 41 nights.</p></section>`;
+  const fit = o.stall !== 'nofit';
+  const rows = fit
+    ? chgRow('Sleep, a night', '7 h 05', '6 h 20') + chgRow('Overhead press sessions a week', '2', '1.3') + chgRow('Resting heart rate', '56 bpm', '60 bpm')
+    : chgRow('Overhead press sessions a week', '2', '1.3');
+  return `<section class="ins" aria-label="No PR in 3 weeks">${head}<p class="lede">What changed in the last 3 weeks, against the 3 before:</p>
+    <div class="chg"><div class="ch" aria-hidden="true"><span>2–22 Nov</span><span>23 Nov–13 Dec</span></div>${rows}</div>
+    <p class="same">About the same: ${fit ? 'HRV, steps and reps of your top set' : 'reps of your top set'}.</p>${TIP}
+    ${fit ? '' : `<a class="btn btn-ghost connect" href="4f-google-fitbit.html">${I('activity')}Connect Fitbit to see sleep and heart next to this</a>`}
+    <p class="based">Based on 42 days: 10 Overhead press days${fit ? ' and 41 nights' : ''}.</p></section>`;
+};
+const bar = (v) => `<span class="track" aria-hidden="true"><i class="${v >= 0 ? 'up' : 'dn'}" style="width:${Math.min(Math.abs(v) / 5, 1) * 50}%"></i></span>`;
+const pct = (v) => (v > 0 ? `+${v} %` : v < 0 ? `−${-v} %` : '0 %');
+const cmpRow = (l, sub, v) => `<div class="cr"><span class="l"><b>${l}</b><span>${sub}</span></span>${bar(v)}<span class="pct">${pct(v)}</span></div>`;
+const sleepLift = (o) => {
+  const head = `<div class="ih">${I('moon')}<div><h3>Sleep and this lift</h3><p>Top sets against your own trend, by the night before${asof(o)}</p></div></div>`;
+  if (o.sleep === 'need' || o.sleep === 'need10') {
+    const n = o.sleep === 'need' ? 5 : 10;
+    return `<section class="ins" aria-label="Sleep and this lift">${head}<div class="need"><p class="lede" style="margin:0">Needs 12 training days with sleep data (${n} so far).</p>${A.ticks(n, 12, `${n} of 12 training days`)}
+      <p class="same" style="margin:0">At least 6 after your longer nights and 6 after your shorter ones. Wear your Fitbit to bed on the nights before ${name(o)}.</p></div></section>`;
+  }
+  const flat = o.sleep === 'flat';
+  const [a, b, days] = flat ? [1, 0, 16] : [4, -1, 14];
+  const lede = flat
+    ? '<b>No clear difference.</b> After your longer nights (7 h 30+) your top sets were 1 % above trend; after shorter ones, on trend.'
+    : 'After your longer nights (7 h 30+) your top sets were <b>4 % above</b> trend; after shorter ones, <b>1 % below</b>.';
+  return `<section class="ins" aria-label="Sleep and this lift">${head}<p class="lede">${lede}</p>
+    <div class="cmp">${cmpRow('Longer nights', `7 h 30+ · ${days / 2} days`, a)}${cmpRow('Shorter nights', `under 7 h 30 · ${days / 2} days`, b)}
+      <div class="axis" aria-hidden="true"><span></span><span><span>below</span><span>trend</span><span>above</span></span><span></span></div></div>
+    <p class="based">Based on ${days} training days. Trend: your previous 5 ${name(o)} days.${flat ? ' A gap under 2 % counts as no clear difference.' : ''}</p></section>`;
+};
+const insights = (o) => `${o.stall ? stalled(o) : ''}${o.sleep ? sleepLift(o) : ''}`;
 const actions = (o) => `<button class="icon-btn" aria-label="Edit exercise">${I('pencil')}</button><a class="btn btn-secondary btn-sm" href="1b-log-sheet.html">${I('plus')}Log</a>`;
 const skel = () => `<div aria-busy="true" aria-label="Loading"><div class="sk" style="width:150px;height:56px;margin:4px"></div><div class="sk-line" style="width:220px;margin:10px 4px 0"></div><div class="sk-block" style="height:230px;margin-top:20px"></div><div class="sk-block" style="height:120px;margin-top:20px"></div></div>`;
 const phone = (o) => {
   if (o.loading) return A.phoneSub({ title: name(o), nameTitle: true, actions: actions(o), active: 'Progress', body: skel() });
   if (o.error) return A.phoneSub({ title: name(o), nameTitle: true, active: 'Progress', body: A.errorCard('Bench press') });
-  return A.phoneSub({ title: name(o), nameTitle: true, actions: actions(o), active: 'Progress', off: o.off, body: `${best(o)}<div style="display:flex;justify-content:flex-end;margin:14px 0 10px">${range()}</div>${chart(o, 358)}${reps(o)}${hist(o)}` });
+  return A.phoneSub({ title: name(o), nameTitle: true, actions: actions(o), active: 'Progress', off: o.off, body: `${best(o)}<div style="display:flex;justify-content:flex-end;margin:14px 0 10px">${range()}</div>${chart(o, 358)}${insights(o)}${reps(o)}${hist(o)}` });
 };
 const desk = (o) => {
-  const panel = `<a class="btn btn-ghost" style="margin:-8px 0 12px -12px;align-self:flex-start" href="2a-progress.html">${I('back')}Progress</a><p class="date">${o.bw ? 'Bodyweight' : 'Barbell · kg'}</p><h1 class="pt" style="font-size:var(--text-xl);line-height:var(--leading-xl);text-transform:none;font-family:var(--font-body)">${name(o)}</h1>${o.loading || o.error ? '' : `<div style="margin-top:24px">${best(o)}</div><div style="display:flex;gap:var(--space-2);margin-top:24px"><a class="btn btn-secondary" href="1b-log-sheet.html?view=desktop">${I('plus')}Log ${name(o)}</a><button class="btn btn-ghost">${I('pencil')}Edit</button></div>`}`;
+  const panel = `<a class="btn btn-ghost" style="margin:-8px 0 12px -12px;align-self:flex-start" href="2a-progress.html${o.ohp ? '?state=stalled&view=desktop' : ''}">${I('back')}Progress</a><p class="date">${o.bw ? 'Bodyweight' : 'Barbell · kg'}</p><h1 class="pt" style="font-size:var(--text-xl);line-height:var(--leading-xl);text-transform:none;font-family:var(--font-body)">${name(o)}</h1>${o.loading || o.error ? '' : `<div style="margin-top:24px">${best(o)}</div><div style="display:flex;gap:var(--space-2);margin-top:24px"><a class="btn btn-secondary" href="1b-log-sheet.html?view=desktop">${I('plus')}Log ${name(o)}</a><button class="btn btn-ghost">${I('pencil')}Edit</button></div>`}`;
   if (o.loading) return A.desk({ active: 'Progress', panel, main: `<div class="sk-block" style="height:320px"></div>` });
   if (o.error) return A.desk({ active: 'Progress', panel, main: `<div class="col" style="margin-top:88px">${A.errorCard(name(o))}</div>` });
-  return A.desk({ active: 'Progress', panel, off: o.off, main: `<div class="main-head"><h2>Trend</h2>${range()}</div><div class="grid2"><div>${chart(o, 540)}</div><div style="margin-top:-20px">${reps(o)}</div></div><div class="col" style="max-width:none">${hist(o)}</div>` });
+  return A.desk({ active: 'Progress', panel, off: o.off, main: `<div class="main-head"><h2>Trend</h2>${range()}</div><div class="grid2"><div>${chart(o, 540)}${insights(o)}</div><div style="margin-top:-20px">${reps(o)}</div></div><div class="col" style="max-width:none">${hist(o)}</div>` });
 };
 const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
 K.mount({
   id: '2b', name: 'Lift', kind: 'page',
-  states: [both('filled', 'Filled', {}), both('loading', 'Loading', { loading: true }), both('one', 'One day only', { one: true }), both('bw', 'Bodyweight', { bw: true }), both('offline', 'Offline', { off: 0 }), both('error', 'Error', { error: true })],
+  states: [both('filled', 'Filled (sleep insight)', { sleep: 'shown' }), both('loading', 'Loading', { loading: true }), both('one', 'One day only', { one: true }), both('bw', 'Bodyweight', { bw: true }), both('offline', 'Offline', { off: 0, sleep: 'shown' }), both('error', 'Error', { error: true }),
+    both('stalled', 'Stalled', { ohp: true, stall: 'fit', sleep: 'need10' }),
+    both('stalled-same', 'Stalled, nothing changed', { ohp: true, stall: 'same', sleep: 'need10' }),
+    both('stalled-nofit', 'Stalled, no Fitbit', { ohp: true, stall: 'nofit' }),
+    both('sleep-flat', 'Sleep: no clear difference', { sleep: 'flat' }),
+    both('sleep-need', 'Sleep: not enough data', { sleep: 'need' })],
 });
 </script>
 </body>
