@@ -10,7 +10,7 @@ import type { ReadyDto } from '@/modules/insights/types';
 import { Clock } from './ready-icons';
 import { MarkBox, ReadyMark } from './ready-mark';
 import { ReadySheet } from './ready-sheet';
-import { READY_LEVEL, READY_WORD, reasonParts } from './ready-text';
+import { READY_LEVEL, READY_WORD, WAITING_NOTE, reasonParts, waitingTitle } from './ready-text';
 
 // 1a Ready to train (spec m7-insights §1; screens 1a `ready-*`, _app.js readyCard): last night's
 // sleep, HRV and resting heart rate against your own normal, as one word and a three-step mark
@@ -128,10 +128,8 @@ export function ReadyCard({
         </MarkBox>
         <div className="grid min-w-0 flex-1 gap-[2px]">
           {kicker}
-          <span className={cn(WORD, 'text-base')}>Waiting for last night&apos;s sleep</span>
-          <span className={WHY}>
-            Your Fitbit hasn&apos;t synced to Google yet. Opening the Fitbit app usually does it.
-          </span>
+          <span className={cn(WORD, 'text-base')}>{waitingTitle(ready.keys)}</span>
+          <span className={WHY}>{WAITING_NOTE}</span>
         </div>
       </div>
     );

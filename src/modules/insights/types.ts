@@ -29,8 +29,15 @@ export type ReadyMetric = {
 export type ReadyDto =
   /** Fewer than 14 nights with any value in the previous 30. */
   | { state: 'history'; nights: number; need: 14 }
-  /** No sleep, hrv or rhr for today yet. */
-  | { state: 'waiting' }
+  /**
+   * None of the granted metrics has a value for today yet. `keys`: the granted metrics it waits
+   * for (added after the frozen contract; absent in copies cached before it: read as sleep).
+   */
+  | { state: 'waiting'; keys?: ReadyKey[] }
+  /**
+   * `metrics`: one per granted metric, in the order sleep, hrv, rhr: three with both grants,
+   * one (sleep) with the sleep grant only, two (hrv, rhr) with the heart grant only.
+   */
   | { state: 'ready'; word: 'well' | 'normal' | 'below'; metrics: ReadyMetric[]; basedOn: number };
 // word: worse > better → 'below'; better > 0 and worse = 0 → 'well'; else 'normal'.
 

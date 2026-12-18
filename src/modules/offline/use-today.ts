@@ -89,3 +89,26 @@ export function useToday(date: string): UseToday {
 
   return { ...view, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
 }
+
+/**
+ * Today's Ready card waits for last night (spec m7-insights §1): once per mount (one Today
+ * visit), when the server's own answer for `date` says `waiting` and the network is up, ask
+ * Google for the latest days (engine.catchUpHealth: POST /api/activity/sync, rate limited on
+ * the server) and load Today again when it synced. Never more than one call per visit, so a
+ * night that is still not there does not loop. A cached copy alone does not trigger it.
+ */
+export function useHealthCatchUp(
+  date: string,
+  today: Pick<UseToday, 'data' | 'status' | 'fetchedAt'>,
+) {
+  const engine = useOfflineEngine();
+  const tried = React.useRef(false);
+  const waiting = today.status === 'ready' && today.data?.ready?.state === 'waiting';
+  const { fetchedAt } = today;
+  React.useEffect(() => {
+    if (!engine || !waiting || tried.current) return;
+    if (!engine.isOnline() || !engine.loadedFresh(date)) return;
+    tried.current = true;
+    void engine.catchUpHealth(date);
+  }, [engine, date, waiting, fetchedAt]);
+}

@@ -80,6 +80,36 @@ describe('ReadyCard', () => {
     card({ ready: { state: 'waiting' } });
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText("Waiting for last night's sleep")).toBeTruthy();
+    expect(
+      screen.getByText('Not synced yet. Trackr checks again when you open Today.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Fitbit app/)).toBeNull();
+  });
+
+  it('waiting with only the heart grant: waits for the heart readings', () => {
+    card({ ready: { state: 'waiting', keys: ['hrv', 'rhr'] } });
+    expect(screen.getByText("Waiting for last night's heart readings")).toBeTruthy();
+  });
+
+  it('one metric (sleep grant only): the word and its one reason', () => {
+    card({ ready: { ...BELOW, metrics: [BELOW.metrics[0]] } });
+    const btn = screen.getByRole('button', { name: /Below your normal/ });
+    expect(text(btn)).toContain('Slept 5 h 40 (your normal 7 h 10)');
+    expect(text(btn)).not.toContain('HRV');
+    fireEvent.click(btn);
+    const dialog = screen.getByRole('dialog', { name: 'Ready to train' });
+    expect(dialog.querySelectorAll('[data-metric]')).toHaveLength(1);
+  });
+
+  it('two metrics (heart grant only): no sleep row in 1g', () => {
+    card({ ready: { ...BELOW, metrics: BELOW.metrics.slice(1) } });
+    const btn = screen.getByRole('button', { name: /Below your normal/ });
+    expect(text(btn)).toContain('HRV 31 ms (your normal 42)');
+    fireEvent.click(btn);
+    const dialog = screen.getByRole('dialog', { name: 'Ready to train' });
+    expect(
+      [...dialog.querySelectorAll('[data-metric]')].map((e) => e.getAttribute('data-metric')),
+    ).toEqual(['hrv', 'rhr']);
   });
 
   it('offline: "as of" the time it was fetched, in the profile time zone', () => {

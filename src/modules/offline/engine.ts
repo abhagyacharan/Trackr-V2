@@ -98,6 +98,8 @@ export class OfflineEngine {
   private bootFetched = new Map<string, string>();
   private fetchStatus = new Map<string, FetchStatus>();
   private loads = new Map<string, Promise<void>>();
+  /** A catchUpHealth() on its way. */
+  private healthRun: Promise<void> | null = null;
   private inFlight = new Set<string>();
   /** Sets deleted this session, for Undo. */
   private deleted = new Map<string, SetDto>();
@@ -648,6 +650,44 @@ export class OfflineEngine {
     this.persist((s) => s.putBootstrap(record));
     this.bump();
     if (wasSignedOut) void this.sync();
+  }
+
+  /** Whether `date` was fetched from the server on this page (not only read from the cache). */
+  loadedFresh(date: string): boolean {
+    return this.fetchStatus.get(date) === 'ready';
+  }
+
+  /**
+   * Ready waits for last night (spec m7-insights §1): ask the server to pull the latest Fitbit
+   * days now (POST /api/activity/sync, the route 3a uses on open; it answers the last result
+   * instead of syncing again when a run started under 5 minutes ago), then load `date` again
+   * when it answered with an active connection. One run at a time; a call while one runs
+   * shares it. Offline, or on any failure, it does nothing more (no retry, no loop). Never
+   * throws.
+   */
+  catchUpHealth(date: string): Promise<void> {
+    if (this.healthRun) return this.healthRun;
+    if (this.closed || !this.online()) return Promise.resolve();
+    this.healthRun = (async () => {
+      let active = false;
+      try {
+        const res = await this.fetchFn('/api/activity/sync', {
+          method: 'POST',
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (res.ok) {
+          const body = (await res.json()) as { ok?: boolean; data?: { status?: string } } | null;
+          active = body?.ok === true && body.data?.status === 'active';
+        }
+      } catch {
+        // No network or an unreadable answer: leave the card as it is.
+      }
+      if (active && !this.closed) await this.load(date);
+    })().finally(() => {
+      this.healthRun = null;
+    });
+    return this.healthRun;
   }
 
   // ---- sync ------------------------------------------------------------------------------

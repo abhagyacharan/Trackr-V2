@@ -49,10 +49,47 @@ describe('computeReady: not enough history', () => {
 
 describe('computeReady: waiting', () => {
   it('waits while today has no sleep, HRV or resting HR', () => {
-    expect(computeReady(history(20), TODAY)).toEqual({ state: 'waiting' });
+    const all = ['sleep', 'hrv', 'rhr'];
+    expect(computeReady(history(20), TODAY)).toEqual({ state: 'waiting', keys: all });
     expect(computeReady([...history(20), point(TODAY, null, null, null)], TODAY)).toEqual({
       state: 'waiting',
+      keys: all,
     });
+  });
+});
+
+describe('computeReady: grants', () => {
+  const HEART = { sleep: false, heart: true };
+  const SLEEP = { sleep: true, heart: false };
+
+  it('heart only: no sleep row, and it waits for the heart readings alone', () => {
+    // sleep today but no heart yet: still waiting, for HRV and resting HR
+    expect(computeReady([...history(20), point(TODAY, 400, null, null)], TODAY, HEART)).toEqual({
+      state: 'waiting',
+      keys: ['hrv', 'rhr'],
+    });
+    const dto = computeReady([...history(20), point(TODAY, 300, 40, 55)], TODAY, HEART);
+    if (dto.state !== 'ready') throw new Error(dto.state);
+    expect(dto.metrics.map((m) => m.key)).toEqual(['hrv', 'rhr']);
+    // the short night does not count against an ungranted metric
+    expect(dto.word).toBe('normal');
+  });
+
+  it('sleep only: one metric, waits for sleep alone', () => {
+    expect(computeReady([...history(20), point(TODAY, null, 40, 55)], TODAY, SLEEP)).toEqual({
+      state: 'waiting',
+      keys: ['sleep'],
+    });
+    const dto = computeReady([...history(20), point(TODAY, 330, 40, 55)], TODAY, SLEEP);
+    if (dto.state !== 'ready') throw new Error(dto.state);
+    expect(dto.metrics.map((m) => m.key)).toEqual(['sleep']);
+    expect(dto.word).toBe('below');
+  });
+
+  it('counts only nights with a granted value', () => {
+    const days = history(20, { sleepMin: null }); // heart values only
+    expect(computeReady(days, TODAY, SLEEP)).toEqual({ state: 'history', nights: 0, need: 14 });
+    expect(computeReady(days, TODAY, HEART)).toEqual({ state: 'waiting', keys: ['hrv', 'rhr'] });
   });
 });
 

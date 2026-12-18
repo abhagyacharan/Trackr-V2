@@ -23,7 +23,7 @@ import {
   type ExerciseFormValues,
 } from '@/modules/exercises/components/exercise-form-sheet';
 import { LogSheet, type LogTarget } from '@/modules/lifts/components/log-sheet';
-import { useToday } from '@/modules/offline/use-today';
+import { useHealthCatchUp, useToday } from '@/modules/offline/use-today';
 import { StreakCard } from '@/modules/progress/components/streak-card';
 import { streakFromWeek } from '@/modules/progress/streak';
 import { DaySwitcher, SPLIT_HREF } from './components/day-switcher';
@@ -89,6 +89,8 @@ export function TodayView({
   const date = useTodayDate(initialDate, timeZone);
   const today = useToday(date);
   const { data, status, pending, pendingIds, signedOut, fetchedAt } = today;
+  // Ready waiting for last night: ask Google once on this visit (spec m7-insights §1).
+  useHealthCatchUp(date, today);
   const searchParams = useSearchParams();
 
   // The open sheet; each opening of 1b and 1e gets a new key, so it starts fresh (mounted closed,

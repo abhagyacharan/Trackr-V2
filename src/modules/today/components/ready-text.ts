@@ -16,6 +16,19 @@ export const READY_WORD: Record<ReadyWord, string> = {
 /** How many of the mark's three steps are filled: the shape repeats the word. */
 export const READY_LEVEL: Record<ReadyWord, 1 | 2 | 3> = { well: 3, normal: 2, below: 1 };
 
+/**
+ * The waiting card's title from what it waits for (`keys`, the granted metrics; absent in older
+ * cached copies, read as sleep): sleep when granted, else the heart readings.
+ */
+export function waitingTitle(keys: readonly ReadyKey[] | undefined): string {
+  return !keys || keys.includes('sleep')
+    ? "Waiting for last night's sleep"
+    : "Waiting for last night's heart readings";
+}
+
+/** The waiting card's second line: what Trackr does about it (it asks again on each open). */
+export const WAITING_NOTE = 'Not synced yet. Trackr checks again when you open Today.';
+
 /** The sheet's row titles. */
 export const METRIC_NAME: Record<ReadyKey, string> = {
   sleep: 'Sleep last night',

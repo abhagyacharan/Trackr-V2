@@ -1,23 +1,28 @@
 import { addDays } from '@/modules/today/dates';
 import { countPresent, median, round } from './median';
+import type { HealthGrants } from '@/modules/activity/types';
 import type { HealthPoint, ReadyDto, ReadyKey, ReadyMetric, Side } from './types';
 
 // "Ready to train" (spec m7-insights §1, Q2, Q3). Pure: `today` is passed in.
 //
+// - Only the metrics of the granted groups count (sleep grant: sleep; heart grant: HRV and
+//   resting HR; both by default). An ungranted metric is left out entirely: not counted in
+//   `nights`, not waited for, no entry in `metrics`.
 // - The history window is the 30 dates before `today` (today excluded). `nights` counts the dates
-//   in it with any of sleep, HRV or resting HR present. Under 14 nights: 'history' (this wins
+//   in it with any granted metric present. Under 14 nights: 'history' (this wins
 //   over 'waiting').
-// - 'waiting' when today has none of the three.
+// - 'waiting' when today has none of the granted metrics; `keys` lists them (what it waits for).
 // - Each metric's normal is the median of its own present values in the window, rounded to a
 //   whole number (minutes, ms, bpm); null under 14 values, and then its band and side are null.
-// - Bands: sleep normal ± 45 min; HRV normal ± 10 % (band shown rounded to whole ms); resting HR
-//   normal ± 3 bpm. Today strictly outside the band is a side: lower sleep or HRV is 'worse',
-//   higher resting HR is 'worse'; the other way is 'better'; on or inside the band 'normal'.
-//   The side is decided on the unrounded band, the shown band is rounded.
+// - Bands are built around the rounded normal: sleep ± 45 min, HRV ± 10 % of it, resting HR
+//   ± 3 bpm. Today strictly outside the band is a side: lower sleep or HRV is 'worse', higher
+//   resting HR is 'worse'; the other way is 'better'; on or inside the band 'normal'. The side is
+//   decided on the band as computed (HRV's can have decimals); `band` in the DTO is that band
+//   rounded to whole numbers for display.
 // - `today` and the strip are the values as stored (not rounded). Strip: the 14 dates ending
 //   today, oldest first, null where there is no value.
-// - Metrics always come in the order sleep, HRV, resting HR, all three present (null fields
-//   where there is nothing).
+// - Metrics come in the order sleep, HRV, resting HR: one per granted metric (so one to three),
+//   each present even with nothing in it (null fields).
 // - Word: worse > better → 'below'; better > 0 and worse = 0 → 'well'; else 'normal'.
 // - `basedOn` is `nights`. A date given twice: the later entry wins.
 
@@ -29,6 +34,11 @@ export const HRV_BAND_PCT = 10;
 export const RHR_BAND_BPM = 3;
 
 const KEYS: ReadyKey[] = ['sleep', 'hrv', 'rhr'];
+const BOTH: HealthGrants = { sleep: true, heart: true };
+
+/** The metrics of the granted groups, in display order. */
+export const grantedKeys = (grants: HealthGrants): ReadyKey[] =>
+  KEYS.filter((k) => (k === 'sleep' ? grants.sleep : grants.heart));
 
 const valueOf = (p: HealthPoint | undefined, key: ReadyKey): number | null =>
   p == null ? null : key === 'sleep' ? p.sleepMin : key === 'hrv' ? p.hrvMs : p.restingHr;
@@ -49,24 +59,29 @@ const sideOf = (key: ReadyKey, today: number, [lo, hi]: [number, number]): Side 
   return (key === 'rhr' ? !low : low) ? 'worse' : 'better';
 };
 
-export function computeReady(days: HealthPoint[], today: string): ReadyDto {
+export function computeReady(
+  days: HealthPoint[],
+  today: string,
+  grants: HealthGrants = BOTH,
+): ReadyDto {
+  const keys = grantedKeys(grants);
   const byDate = new Map<string, HealthPoint>();
   for (const d of days) byDate.set(d.date, d);
 
   const window = Array.from({ length: READY_WINDOW_DAYS }, (_, i) =>
     byDate.get(addDays(today, -READY_WINDOW_DAYS + i)),
   );
-  const nights = window.filter((p) => p != null && KEYS.some((k) => valueOf(p, k) != null)).length;
+  const nights = window.filter((p) => p != null && keys.some((k) => valueOf(p, k) != null)).length;
   if (nights < READY_MIN_NIGHTS) return { state: 'history', nights, need: READY_MIN_NIGHTS };
 
   const now = byDate.get(today);
-  if (KEYS.every((k) => valueOf(now, k) == null)) return { state: 'waiting' };
+  if (keys.every((k) => valueOf(now, k) == null)) return { state: 'waiting', keys };
 
   const stripDates = Array.from({ length: READY_STRIP_DAYS }, (_, i) =>
     addDays(today, -(READY_STRIP_DAYS - 1) + i),
   );
 
-  const metrics: ReadyMetric[] = KEYS.map((key) => {
+  const metrics: ReadyMetric[] = keys.map((key) => {
     const values = window.map((p) => valueOf(p, key));
     const m = countPresent(values) >= READY_MIN_NIGHTS ? median(values) : null;
     const normal = m === null ? null : round(m);

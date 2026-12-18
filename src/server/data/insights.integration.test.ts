@@ -83,7 +83,10 @@ describe('getTodayBootstrap ready', () => {
     const wait = await user();
     await connect(wait.userId, [ACTIVITY, SLEEP, HEART]);
     await seedHealth(wait.userId, nights(TODAY, 20, { sleepMin: 420, hrvMs: 40, restingHr: 60 }));
-    expect((await getTodayBootstrap(wait.userId, TODAY, NOW)).ready).toEqual({ state: 'waiting' });
+    expect((await getTodayBootstrap(wait.userId, TODAY, NOW)).ready).toEqual({
+      state: 'waiting',
+      keys: ['sleep', 'hrv', 'rhr'],
+    });
 
     const rdy = await user();
     await connect(rdy.userId, [ACTIVITY, SLEEP, HEART]);
@@ -100,7 +103,7 @@ describe('getTodayBootstrap ready', () => {
     expect(ready.metrics.find((x) => x.key === 'hrv')).toMatchObject({ today: 40, side: 'normal' });
   });
 
-  it('with only the sleep grant, heart values stay null even when rows have them', async () => {
+  it('with only the sleep grant, heart is left out even when rows have it', async () => {
     const u = await user();
     await connect(u.userId, [ACTIVITY, SLEEP]);
     await seedHealth(u.userId, {
@@ -110,8 +113,28 @@ describe('getTodayBootstrap ready', () => {
     const ready = (await getTodayBootstrap(u.userId, TODAY, NOW)).ready;
     if (ready?.state !== 'ready') throw new Error('not ready');
     expect(ready.word).toBe('well');
-    expect(ready.metrics.find((x) => x.key === 'hrv')).toMatchObject({ today: null, side: null });
-    expect(ready.metrics.find((x) => x.key === 'rhr')).toMatchObject({ today: null, side: null });
+    expect(ready.metrics.map((x) => x.key)).toEqual(['sleep']);
+  });
+
+  it('with only the heart grant: no sleep row, and it waits for the heart readings', async () => {
+    const u = await user();
+    await connect(u.userId, [ACTIVITY, HEART]);
+    await seedHealth(u.userId, {
+      ...nights(TODAY, 20, { sleepMin: 420, hrvMs: 40, restingHr: 60 }),
+      [TODAY]: { sleepMin: 300 }, // sleep synced, heart not yet
+    });
+    expect((await getTodayBootstrap(u.userId, TODAY, NOW)).ready).toEqual({
+      state: 'waiting',
+      keys: ['hrv', 'rhr'],
+    });
+    await db
+      .update(healthDay)
+      .set({ hrvMs: 40, restingHr: 60 })
+      .where(eq(healthDay.userId, u.userId));
+    const ready = (await getTodayBootstrap(u.userId, TODAY, NOW)).ready;
+    if (ready?.state !== 'ready') throw new Error('not ready');
+    expect(ready.metrics.map((x) => x.key)).toEqual(['hrv', 'rhr']);
+    expect(ready.word).toBe('normal'); // the short night is not counted
   });
 });
 
