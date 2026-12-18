@@ -14,7 +14,7 @@
 
 | # | Step | Who | Waits | How we verify | Status |
 |---|---|---|---|---|---|
-| 1.1 | Verify `abhagyacharan.xyz` in Google Search Console (DNS TXT at Cloudflare) | maker | minutes to a day | Search Console shows "Ownership verified" | [ ] |
+| 1.1 | Verify `abhagyacharan.xyz` in Google Search Console (DNS TXT at Cloudflare) | maker | minutes to a day | Search Console shows "Ownership verified" | [x] done for an earlier project (TXT record already at Cloudflare); it must be the Google account that owns the Cloud projects |
 | 1.2 | New Google Cloud project `Trackr Sign-in`: Branding (home page, `/privacy`, `/terms`, authorised domain), scopes `openid email profile` only, web client with the live redirect URI, **Publish app** to Production; submit branding verification | maker | branding review a few days **(check)** | a Google account that is not a test user signs in on the live site; Branding page shows "verified" | [ ] |
 | 1.3 | Put the new client's ID and secret in the VM's `.env` as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `docker compose up -d` | maker | none | same as 1.2; existing Google users still sign in (Better Auth matches on email) | [ ] |
 | 1.4 | `Trackr` (Health) project: privacy and terms URLs on Branding, Testing kept; keep the test-user list as the access list | maker | none | 3a Request access → maker adds the address → that person connects | [ ] |
@@ -45,8 +45,8 @@
 
 | # | Step | Who | How we verify | Status |
 |---|---|---|---|---|
-| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype; live page next to it at phone and desktop | [ ] |
-| 4.2 | Portfolio entry for Trackr (on the portfolio site, its own repo) linking to 4.1 | maker / its own session | live on the portfolio | [ ] |
+| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype (Chalk & Iron, 0a Home + 0w Hi); built in PR #37; phone check #38 | [ ] merge #37, then #38 |
+| 4.2 | Portfolio entry for Trackr (on the portfolio site, its own repo) linking to 4.1 | maker / its own session | live on the portfolio | [ ] pushed to Portfolio27 `main` (9cc0c6b); `./deploy/deploy.sh` on the VM left |
 
 ## 5. Real-phone checks before strangers (the maker, S24 Ultra)
 
