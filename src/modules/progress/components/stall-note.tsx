@@ -74,6 +74,32 @@ export function sameText(keys: StallKey[]): string {
 
 export const STALL_ADVICE = 'A change of rep range or a lighter week often helps.';
 
+/** The order of the "Checked:" line (screen 2b): Fitbit values first, then training. */
+const CHECKED_ORDER: StallKey[] = ['sleep', 'rhr', 'hrv', 'steps', 'sessions', 'reps'];
+
+/**
+ * "Checked: sleep, resting heart rate, HRV, steps, sessions a week and reps of your top set, last
+ * 3 weeks against the 3 before." from the rows that were checked (`same` when nothing changed);
+ * empty when none were.
+ */
+export function checkedText(keys: readonly StallKey[]): string {
+  const words = CHECKED_ORDER.filter((k) => keys.includes(k)).map((k) => SAME_WORDS[k]);
+  if (!words.length) return '';
+  const list =
+    words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  return `Checked: ${list}, last 3 weeks against the 3 before.`;
+}
+
+/**
+ * The nothing-changed lede, naming only what was checked: sleep only when its row was compared
+ * (with Fitbit but under 7 nights in either window it was not).
+ */
+export function nothingText(same: readonly StallKey[]): string {
+  return same.includes('sleep')
+    ? 'Nothing in your sleep or training changed much.'
+    : 'Nothing in your training changed much.';
+}
+
 function Row({ row, liftName }: { row: StallRow; liftName: string }) {
   const was = stallValue(row.key, row.before);
   const now = stallValue(row.key, row.now);
@@ -140,11 +166,7 @@ export function StallNote({
       </div>
 
       {nothing ? (
-        <p className="mt-3 text-base leading-[var(--leading-base)]">
-          {fitbit
-            ? 'Nothing in your sleep or training changed much.'
-            : 'Nothing in your training changed much.'}
-        </p>
+        <p className="mt-3 text-base leading-[var(--leading-base)]">{nothingText(same)}</p>
       ) : (
         <>
           <p className="mt-3 text-base leading-[var(--leading-base)]">
@@ -188,6 +210,7 @@ export function StallNote({
       )}
 
       <p className="mt-2 text-xs leading-[var(--leading-xs)] text-muted">
+        {nothing && same.length ? `${checkedText(same)} ` : null}
         Based on {basedOn.days} days: {basedOn.liftDays} {liftName} days
         {fitbit ? ` and ${basedOn.nights} nights` : ''}.
       </p>

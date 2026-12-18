@@ -334,14 +334,44 @@ describe('2b Lift', () => {
       expect(within(note).queryByRole('link')).toBeNull();
     });
 
-    it('stalled, nothing changed', () => {
-      const stall = { ...STALL, changed: [], same: [] };
+    it('stalled, nothing changed, everything checked: the lede and the Checked line', () => {
+      const same = ['sleep', 'sessions', 'reps', 'rhr', 'hrv', 'steps'] as const;
+      const stall = { ...STALL, changed: [], same: [...same] };
       state({ data: withInsights({ stall, sleep: null }), status: 'ready' });
       view();
       const note = screen.getByTestId('stall-note');
       expect(note.textContent).toContain('Nothing in your sleep or training changed much.');
       expect(note.textContent).toContain('A change of rep range or a lighter week often helps.');
       expect(within(note).queryByText(/About the same/)).toBeNull();
+      expect(
+        within(note).getByText(
+          'Checked: sleep, resting heart rate, HRV, steps, sessions a week and reps of your top set, last 3 weeks against the 3 before. Based on 42 days: 10 Bench press days and 41 nights.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('stalled, nothing changed, Fitbit but sleep not checked: no claim about sleep', () => {
+      // fewer than 7 nights in a window: the sleep row was not compared
+      const stall = {
+        ...STALL,
+        changed: [],
+        same: ['sessions' as const, 'reps' as const, 'steps' as const],
+      };
+      state({ data: withInsights({ stall, sleep: null }), status: 'ready' });
+      view();
+      const note = screen.getByTestId('stall-note');
+      expect(note.textContent).toContain('Nothing in your training changed much.');
+      expect(note.textContent).not.toMatch(/your sleep/);
+      expect(note.textContent).toContain(
+        'Checked: steps, sessions a week and reps of your top set, last 3 weeks against the 3 before.',
+      );
+      expect(note.textContent).not.toMatch(/Checked:[^.]*sleep/);
+    });
+
+    it('stalled with changes: no Checked line (the rows and About the same say it)', () => {
+      state({ data: withInsights({ stall: STALL, sleep: null }), status: 'ready' });
+      view();
+      expect(screen.getByTestId('stall-note').textContent).not.toContain('Checked:');
     });
 
     it('stalled without Fitbit: training rows only and a link to the Google settings', () => {
