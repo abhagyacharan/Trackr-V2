@@ -380,3 +380,57 @@ describe('warmLifts', () => {
     await deleteStores(h.userId);
   });
 });
+
+describe('M7 cached copies and fetchedAt', () => {
+  it('old cached progress and lift copies normalise (stalledSince null, insights empty)', async () => {
+    const h = harness();
+    const id = vid();
+    const oldLift = lift([DATE], null) as Partial<LiftDto>;
+    delete oldLift.insights;
+    const oldProgress = progress({
+      lifts: [{ id, name: 'Bench' } as unknown as ProgressDto['lifts'][number]],
+    });
+    const store = await openStore(h.userId);
+    await store.putCache({
+      key: liftKey(id, '3m'),
+      data: oldLift,
+      fetchedAt: '2026-12-01T07:40:00.000Z',
+    });
+    await store.putCache({
+      key: 'progress',
+      data: oldProgress,
+      fetchedAt: '2026-12-01T07:41:00.000Z',
+    });
+    store.close();
+    h.state.online = false;
+    const e = h.make();
+    const l = new LiftRead(e, id, '3m');
+    l.start();
+    await until(() => l.snapshot.data !== null);
+    expect(l.snapshot.data?.insights).toEqual({ stall: null, sleep: null });
+    expect(l.snapshot.fetchedAt).toBe('2026-12-01T07:40:00.000Z');
+    const p = new ProgressRead(e);
+    p.start();
+    await until(() => p.snapshot.data !== null);
+    expect(p.snapshot.data?.lifts[0]!.stalledSince).toBeNull();
+    expect(p.snapshot.fetchedAt).toBe('2026-12-01T07:41:00.000Z');
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
+  it('fetchedAt is null while loading and the fetch time of the new copy once fetched', async () => {
+    const h = harness();
+    h.server.route = () => ok(progress());
+    const e = h.make();
+    const r = new ProgressRead(e);
+    expect(r.snapshot.fetchedAt).toBeNull();
+    const stop = r.start();
+    await until(() => r.snapshot.status === 'ready');
+    const rec = await e.readCacheRecord('progress');
+    expect(r.snapshot.fetchedAt).toBe(rec?.fetchedAt);
+    expect(r.snapshot.fetchedAt).not.toBeNull();
+    stop();
+    await e.close();
+    await deleteStores(h.userId);
+  });
+});

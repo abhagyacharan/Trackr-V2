@@ -115,6 +115,7 @@ describe('getProgress', () => {
       lastPrDate: '2025-12-02',
       lastLogged: '2025-12-02',
       prCount: 2,
+      stalledSince: null,
     });
     expect(bp).toMatchObject({
       metric: 'e1rm',
@@ -170,6 +171,7 @@ describe('getLift', () => {
     const u = await user();
     const old = await addExercise(u.userId, 'Old lift', { archived: true });
     expect(await getLift(u.userId, old, 'all', null, NOW)).toEqual({
+      insights: { stall: null, sleep: null },
       profile: { units: 'kg' },
       exercise: {
         id: old,

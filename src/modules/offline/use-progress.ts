@@ -31,7 +31,12 @@ export type UseLift = {
   retry(): void;
 };
 
-const LOADING: ReadSnapshot<never> = { data: null, status: 'loading', loadingMore: false };
+const LOADING: ReadSnapshot<never> = {
+  data: null,
+  status: 'loading',
+  loadingMore: false,
+  fetchedAt: null,
+};
 const noSubscribe = () => () => {};
 
 function useRead<T, R extends ProgressRead | LiftRead>(read: R | null): ReadSnapshot<T> {
@@ -74,10 +79,10 @@ export function useLift(exerciseId: string, range: LiftRange): UseLift {
     data: snap.data,
     status: snap.status,
     loadingMore: snap.loadingMore,
-    fetchedAt: null,
+    fetchedAt: snap.fetchedAt,
     loadMore,
     retry,
-  }; // M7 wp2 fills fetchedAt
+  };
 }
 
 /**

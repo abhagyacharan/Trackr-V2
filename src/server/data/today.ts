@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DEFAULT_TARGET, weekOf, weekStart } from '@/modules/progress/streak';
 import type { WeekDto } from '@/modules/progress/types';
 import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
+import { computeReady } from '@/modules/insights/ready';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
@@ -14,6 +15,7 @@ import {
   workoutDay,
 } from '../db/schema';
 import { getHabitsOn } from './habits';
+import { getGrants, healthPoints } from './insights';
 import { getProfile } from './profile';
 import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
 
@@ -140,6 +142,13 @@ export async function getTodayBootstrap(
     currentWeek(userId, todayIn(profile.timeZone, now), profile.daysPerWeek ?? DEFAULT_TARGET),
   ]);
 
+  // Ready (M7): only with a sleep or heart grant; the 31 dates ending `date`.
+  const grants = await getGrants(userId);
+  const ready =
+    grants && (grants.sleep || grants.heart)
+      ? computeReady(await healthPoints(userId, grants, addDays(date, -30), date), date)
+      : null;
+
   const todaySets = todayRows.map(toSetDto);
   const loggedToday = [...new Set(todaySets.map((s) => s.exerciseId))];
 
@@ -211,7 +220,7 @@ export async function getTodayBootstrap(
 
   return {
     date,
-    ready: null, // M7 wp2 computes it
+    ready,
     profile: { units: profile.units, timeZone: profile.timeZone, daysPerWeek },
     splitDays: days.map((d) => ({
       id: d.id,
