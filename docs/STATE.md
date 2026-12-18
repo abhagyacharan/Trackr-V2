@@ -14,7 +14,7 @@
 | 4 | Design system | done 2026-12-14 (B1 · Calibrated) | `docs/design/DESIGN.md` |
 | 5 | Screens | done 2026-12-14 (approved) | `docs/design/screens/` |
 | 6 | Build | M0 done 2026-12-15; M1 merged 2026-12-15 (PR #14), gym check next; M2 merged 2026-12-16 (PR #15), phone check next; M3 merged 2026-12-17 (PR #23); M4 merged 2026-12-17 (PR #27); M5 merged 2026-12-17 (PR #32); M6 merged 2026-12-18 (PR #36), live and checked with the Fitbit Air; next: Launch (`/ship`) | milestones in CLAUDE.md (now: Launch) |
-| 7 | Ship | not started | `docs/launch-checklist.md` |
+| 7 | Ship | started 2026-12-18 (checklist written; outside steps with the maker) | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
 ## Handoff (2026-12-18, M6 build session)

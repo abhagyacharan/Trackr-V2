@@ -16,3 +16,4 @@ Ideas parked out of the current milestone. Date, idea, one line on why it waits.
 - 2026-12-14 · Muscle icons: look again at emoji or other icons once the app is deployed and seen on real phones (now: six line icons drawn in Lucide's style).
 - 2026-12-17 · **Change settings offline** (add or rename a habit, edit an exercise or the split) by queueing them through sync like sets; today they need a connection.
 - 2026-12-17 · **PDF report of your training** (a printable summary next to the JSON/CSV export): asked for during M4; needs a PDF library and a layout; export for moving data is JSON and CSV.
+- 2026-12-18 · **Google Health verification and CASA**, to lift the 100-person Testing cap and the weekly Fitbit reconnect: Restricted-scope review plus a yearly assessment at an approved lab (about $500–$4,500 a year). When Trackr outgrows 100 Fitbit users.
