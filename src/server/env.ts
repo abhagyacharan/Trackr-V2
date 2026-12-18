@@ -37,6 +37,9 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
+/** Every variable the app reads (deploy-env.test.ts checks the VM's compose passes them). */
+export const ENV_KEYS = Object.keys(schema.shape) as (keyof Env)[];
+
 const GOOGLE_URL_VARS = ['GOOGLE_OAUTH_URL', 'GOOGLE_TOKEN_URL', 'GOOGLE_HEALTH_API_URL'] as const;
 
 export class EnvError extends Error {
