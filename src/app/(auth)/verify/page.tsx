@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
+import { FADE_COLUMN } from '@/components/ui/fade-column';
+import { FadeIn } from '@/components/ui/fade-in';
 import Link from 'next/link';
 import { Check } from '@/components/icons';
 import { Button } from '@/components/ui/button';

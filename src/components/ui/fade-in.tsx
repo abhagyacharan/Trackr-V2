@@ -60,9 +60,6 @@ function cssValue(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-/** For a FadeIn that stands in a full-height column (auth and onboarding pages). */
-export { FADE_COLUMN } from './fade-column';
-
 const PANEL = '[data-shell-panel]';
 
 /**

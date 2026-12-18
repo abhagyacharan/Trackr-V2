@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
+import { FADE_COLUMN } from '@/components/ui/fade-column';
+import { FadeIn } from '@/components/ui/fade-in';
 import { safeNext } from '@/lib/safe-next';
 import { isGoogleEnabled } from '@/server/auth/auth';
 import { AuthHeading, AuthTop, Lede } from '@/modules/auth/components/chrome';

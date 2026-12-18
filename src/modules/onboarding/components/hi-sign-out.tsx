@@ -4,10 +4,11 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/lib/auth-client';
+import { clearOfflineData } from '@/modules/offline/clear';
 
 /**
- * The small Sign out at the top right of 0w, for the wrong account. Nothing is queued on the
- * device this early, so it signs out on the server and goes home.
+ * The small Sign out at the top right of 0w, for the wrong account: signs out on the server,
+ * clears this device's offline store and goes home.
  */
 export function HiSignOut() {
   const router = useRouter();
@@ -21,6 +22,8 @@ export function HiSignOut() {
     try {
       const res = await signOut();
       if (res.error) throw new Error('sign out failed');
+      // As 4a's Sign out: the device's offline store goes too (kept only if something still waits).
+      await clearOfflineData();
       router.replace('/');
       router.refresh();
     } catch {
