@@ -154,6 +154,40 @@ test.describe('auth screens 0a-0g', () => {
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
   });
 
+  test('0a Home keeps ?next=, drops an unsafe one, and says a cancelled Google sign-in once', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/?next=%2Fsettings&error=access_denied');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Google sign-in was cancelled' }),
+    ).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Sign up with email' })).toHaveAttribute(
+      'href',
+      '/signup?next=%2Fsettings',
+    );
+    await expect(page.locator('.iron').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/signin?next=%2Fsettings',
+    );
+    // The time zone goes with a sign-up started here (Google's new-account hook reads it).
+    await expect
+      .poll(async () => (await context.cookies()).find((c) => c.name === 'trackr_tz')?.value)
+      .toBeTruthy();
+
+    await page.goto('/?next=%2F%2Fevil.example');
+    await expect(page.getByRole('link', { name: 'Sign up with email' })).not.toHaveAttribute(
+      'href',
+      /evil/,
+    );
+  });
+
+  test('0a Home: the first how-it-works step is lit and its screen shown', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.step').first()).toHaveClass(/\bcur\b/);
+    await expect(page.locator('.stage .screen').first()).toHaveClass(/\bon\b/);
+  });
+
   test('the time zone cookie is set by the auth pages', async ({ page, context }) => {
     await page.goto('/signup');
     await expect

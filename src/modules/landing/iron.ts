@@ -36,6 +36,18 @@ const colour = (n: string) => {
   const v = cssVar(n);
   return /^#[0-9a-f]{6}$/i.test(v) ? hex(v) : ([171, 165, 155] as [number, number, number]);
 };
+/** The plate and bar colours, read once per theme (a style read every frame costs a recalculation). */
+let palette: {
+  theme: string;
+  plates: [number, number, number][];
+  ink: [number, number, number];
+} | null = null;
+const colours = () => {
+  const theme = document.documentElement.dataset.theme ?? '';
+  if (!palette || palette.theme !== theme)
+    palette = { theme, plates: PLATE_VARS.map(colour), ink: colour('--muted') };
+  return palette;
+};
 
 // The scene in world space, bar along x (same numbers in the shader below).
 const R = 0.92,
@@ -79,7 +91,8 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uHpx-gl_FragCoord.y)/uDpr;vec2 ci=floor(p
  float cov=clamp((rad-length(p-(ci+.5)*uCell))*uDpr+.5,0.,1.);if(cov<=0.)discard;
  vec3 c=id>8.5?uInk:id<.5?uK0:id<1.5?uK1:id<2.5?uK2:id<3.5?uK3:uK4;gl_FragColor=vec4(c,1.)*t.b*cov;}`;
 
-export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
+export function createIron(first: HTMLCanvasElement, o: IronOptions): Iron {
+  let canvas = first;
   let W = 0,
     H = 0,
     dpr = 1,
@@ -141,8 +154,7 @@ export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
     }
     ctx.clearRect(0, 0, W, H);
     computeSlide();
-    const plates = PLATE_VARS.map(colour),
-      ink = colour('--muted');
+    const { plates, ink } = colours();
     const yw = yaw + sway;
     const cyw = Math.cos(yw),
       syw = Math.sin(yw),
@@ -257,8 +269,21 @@ export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
       fbo = gl.createFramebuffer();
     }
   } catch {
-    gl = null; // a canvas that has tried WebGL cannot do 2D: the caller swaps in a fresh canvas
+    gl = null;
   }
+  // A canvas that has had a WebGL context cannot give a 2D one: carry on in 2D on a fresh copy.
+  const toTwoD = () => {
+    gl = null;
+    canvas.removeEventListener('webglcontextlost', toTwoD);
+    const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+    ctx = null;
+    size();
+    draw2D();
+  };
+  if (gl) canvas.addEventListener('webglcontextlost', toTwoD);
+  else if (!o.noGL && canvas.getContext('2d') == null) queueMicrotask(toTwoD);
   const rgb = (c: [number, number, number]) => c.map((v) => v / 255);
 
   const drawGL = (g: WebGLRenderingContext) => {
@@ -303,10 +328,9 @@ export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
     g.uniform1f(U2.uCell, cell);
     g.uniform1f(U2.uDpr, dpr);
     g.uniform1f(U2.uHpx, canvas.height);
-    ['uK0', 'uK1', 'uK2', 'uK3', 'uK4'].forEach((k, i) =>
-      g.uniform3fv(U2[k], rgb(colour(PLATE_VARS[i]))),
-    );
-    g.uniform3fv(U2.uInk, rgb(colour('--muted')));
+    const pal = colours();
+    ['uK0', 'uK1', 'uK2', 'uK3', 'uK4'].forEach((k, i) => g.uniform3fv(U2[k], rgb(pal.plates[i])));
+    g.uniform3fv(U2.uInk, rgb(pal.ink));
     g.drawArrays(g.TRIANGLES, 0, 3);
   };
 
@@ -327,7 +351,11 @@ export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
     if (f.yaw != null) yaw = f.yaw;
     if (f.pitch != null) pitch = f.pitch;
   };
-  const draw = () => (gl ? drawGL(gl) : draw2D());
+  const draw = () => {
+    if (gl?.isContextLost()) return toTwoD();
+    if (gl) drawGL(gl);
+    else draw2D();
+  };
   size();
 
   return {
@@ -339,9 +367,15 @@ export function createIron(canvas: HTMLCanvasElement, o: IronOptions): Iron {
     set sway(v: number) {
       sway = v;
     },
-    mode: gl ? 'webgl' : '2d',
-    // The context stays with the canvas (React may run the effect twice in development, and a lost
-    // context cannot draw again); the page going away frees it.
-    dispose: () => {},
+    get mode() {
+      return gl ? 'webgl' : '2d';
+    },
+    // Free the context when the page goes (Chrome keeps about 16). Not in development, where React
+    // runs the effect twice on the same canvas and a lost context could not draw again.
+    dispose: () => {
+      canvas.removeEventListener('webglcontextlost', toTwoD);
+      if (process.env.NODE_ENV !== 'development')
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    },
   };
 }

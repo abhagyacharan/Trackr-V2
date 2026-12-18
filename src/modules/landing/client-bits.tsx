@@ -1,10 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { CircleAlert, CircleCheck, TriangleAlert } from '@/components/icons';
+import { CircleAlert, CircleCheck } from '@/components/icons';
 import { useIsDesktop } from '@/components/use-media-query';
-import { authErrorCopy } from '@/lib/auth-errors';
-import { useOnline } from '@/lib/use-online';
 import { installPlatform } from '@/modules/today/components/install-platform';
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
@@ -97,8 +95,8 @@ export function LandingInstall({ host }: { host: string }) {
 }
 
 /**
- * A note above the hero's words: no connection, a failed Google sign-in (`?error=`), or a
- * deleted account (`?deleted=1`).
+ * A note above the hero's words: a failed Google sign-in (`?error=`) or a deleted account
+ * (`?deleted=1`). No connection shows in the join card, beside the buttons it disables.
  */
 export function HeroNote({
   error,
@@ -107,25 +105,17 @@ export function HeroNote({
   error: { title: string; detail?: string } | null;
   deleted: boolean;
 }) {
-  const online = useOnline();
-  const note = !online
-    ? {
-        tone: 'warn',
-        title: authErrorCopy.NETWORK.message,
-        detail: authErrorCopy.NETWORK.detail,
-      }
-    : error
-      ? { tone: 'bad', title: error.title, detail: error.detail }
-      : deleted
-        ? {
-            tone: 'good',
-            title: 'Your account and data are deleted',
-            detail: 'A confirmation email is on its way. Backups age out within 30 days.',
-          }
-        : null;
+  const note = error
+    ? { tone: 'bad', title: error.title, detail: error.detail }
+    : deleted
+      ? {
+          tone: 'good',
+          title: 'Your account and data are deleted',
+          detail: 'A confirmation email is on its way. Backups age out within 30 days.',
+        }
+      : null;
   if (!note) return null;
-  const Icon =
-    note.tone === 'good' ? CircleCheck : note.tone === 'bad' ? CircleAlert : TriangleAlert;
+  const Icon = note.tone === 'good' ? CircleCheck : CircleAlert;
   return (
     <div className={`note ${note.tone}`} role={note.tone === 'good' ? 'status' : 'alert'}>
       <Icon aria-hidden="true" />

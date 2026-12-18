@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { TimeZoneCookie } from '@/modules/auth/components/time-zone-cookie';
 import { WelcomeActions } from '@/modules/auth/components/welcome-actions';
 import { HeroNote, LandingInstall } from './client-bits';
 import { LandingMotion } from './motion';
@@ -160,7 +161,6 @@ export function LandingPage({
                 width={128}
                 height={32}
                 unoptimized
-                priority
               />
             ))}
           </a>
@@ -273,9 +273,8 @@ export function LandingPage({
             </h2>
             <div className="cols">
               <ol className="grid">
-                <span className="beam" aria-hidden="true" />
                 {STEPS.map((s, i) => (
-                  <li key={s.screen} className={`step${i === 0 ? 'cur' : ''}`}>
+                  <li key={s.screen} className={i === 0 ? 'step cur' : 'step'}>
                     <div>
                       <span className="n" aria-hidden="true">
                         {String(i + 1).padStart(2, '0')}
@@ -292,7 +291,7 @@ export function LandingPage({
               <div className="stage" aria-hidden="true">
                 <div className="phone">
                   {STEPS.map((s, i) => (
-                    <div key={s.screen} className={`screen${i === 0 ? 'on' : ''}`}>
+                    <div key={s.screen} className={i === 0 ? 'screen on' : 'screen'}>
                       <Shot screen={s.screen} />
                     </div>
                   ))}
@@ -434,7 +433,8 @@ export function LandingPage({
                   />
                 ))}
                 <p className="jt disp">Create your free account</p>
-                <WelcomeActions google={google} next={next} error={error} />
+                {/* a Google error shows once, in the hero, where the page opens */}
+                <WelcomeActions google={google} next={next} error={null} />
                 <LandingInstall host={host} />
               </div>
             </div>
@@ -484,6 +484,7 @@ export function LandingPage({
           <canvas id="floorbar" />
         </div>
       </footer>
+      <TimeZoneCookie />
       <LandingMotion />
     </div>
   );

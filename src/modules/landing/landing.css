@@ -630,7 +630,7 @@ body:has(.lp) {
     padding-left: var(--space-8);
   }
   .lp .book .grid::before,
-  .lp .book .grid .beam {
+  .lp .book .grid::after {
     content: '';
     position: absolute;
     left: 0;
@@ -642,7 +642,7 @@ body:has(.lp) {
     bottom: 10vh;
     background: var(--hairline);
   }
-  .lp .book .grid .beam {
+  .lp .book .grid::after {
     height: calc((100% - 20vh) * var(--beam, 0));
     background: var(--accent-ink);
   }
