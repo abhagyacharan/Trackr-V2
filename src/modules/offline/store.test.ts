@@ -54,6 +54,21 @@ describe('normalizeBootstrap', () => {
   });
 });
 
+describe('normalizeBootstrap (M7)', () => {
+  it('fills ready: null in a bootstrap cached before M7, and keeps a given one', () => {
+    const old = { ...bootstrap() } as Partial<TodayBootstrap>;
+    delete old.ready;
+    const out = normalizeBootstrap(old as TodayBootstrap);
+    expect(out.ready).toBeNull();
+    expect(out.week).toBe(old.week);
+    const waiting = bootstrap({ ready: { state: 'waiting' } });
+    expect(normalizeBootstrap(waiting)).toBe(waiting);
+    const m1 = { ...m1Bootstrap() } as Partial<TodayBootstrap>;
+    delete m1.ready;
+    expect(normalizeBootstrap(m1 as TodayBootstrap).ready).toBeNull();
+  });
+});
+
 describe('openStore upgrade from version 1 (M1)', () => {
   it('keeps the queue and the M1 bootstraps (read normalized), and adds the progress store', async () => {
     const userId = vid();

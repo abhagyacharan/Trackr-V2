@@ -789,3 +789,22 @@ describe('syncBeforeSignOut', () => {
     await clearOfflineData(userId, { force: true });
   });
 });
+
+describe('OfflineEngine fetchedAt (M7)', () => {
+  it('view.fetchedAt is when the shown bootstrap was fetched, kept across a reload, null without data', async () => {
+    const h = harness({ boot: bootstrap() });
+    const e1 = h.make();
+    expect(e1.view(DATE).fetchedAt).toBeNull();
+    await settle(e1);
+    const at = e1.view(DATE).fetchedAt;
+    expect(at).toBe(new Date(h.state.clock).toISOString());
+    await e1.close();
+
+    h.state.online = false;
+    h.state.clock += 3_600_000;
+    const e2 = h.make();
+    await e2.ready;
+    expect(e2.view(DATE).fetchedAt).toBe(at);
+    await e2.close();
+  });
+});

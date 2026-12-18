@@ -59,8 +59,12 @@ export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
     ...data.banners,
     fitbitReconnect: (data.banners as Partial<TodayBootstrap['banners']>)?.fitbitReconnect ?? false,
   };
+  // M7: older copies have no `ready` (no card until the next /api/today).
+  const ready = old.ready ?? null;
   if (old.habits && old.week && typeof old.profile?.daysPerWeek === 'number') {
-    return data.banners?.fitbitReconnect === undefined ? { ...data, banners } : data;
+    return data.banners?.fitbitReconnect === undefined || old.ready === undefined
+      ? { ...data, banners, ready }
+      : data;
   }
   const start = weekStart(data.date);
   const gymDates = [...new Set((old.todaySets ?? []).map((s) => s.date))]
@@ -69,6 +73,7 @@ export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
   return {
     ...data,
     banners,
+    ready,
     profile: { ...data.profile, daysPerWeek: old.profile?.daysPerWeek ?? DEFAULT_TARGET },
     habits: old.habits ?? [],
     week: old.week ?? { start, gymDates, streakBefore: 0 },

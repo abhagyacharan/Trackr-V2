@@ -45,6 +45,7 @@ const LOADING: TodayView = {
   pending: 0,
   pendingIds: new Set(),
   failedIds: new Set(),
+  fetchedAt: null,
   signedOut: false,
 };
 
@@ -86,6 +87,5 @@ export function useToday(date: string): UseToday {
   );
   const retry = React.useCallback(() => void engine?.retry(), [engine]);
 
-  // M7 wp2 fills fetchedAt from the cached record.
-  return { ...view, fetchedAt: null, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
+  return { ...view, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
 }

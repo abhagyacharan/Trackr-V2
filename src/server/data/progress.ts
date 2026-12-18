@@ -8,6 +8,8 @@ import {
   liftSummary,
   type StatSet,
 } from '@/modules/progress/lift-stats';
+import { computeSleepLift } from '@/modules/insights/sleep-lift';
+import { computeStall } from '@/modules/insights/stall';
 import { DEFAULT_TARGET, computeStreak } from '@/modules/progress/streak';
 import type { LiftDto, LiftRange, LiftSummaryDto, ProgressDto } from '@/modules/progress/types';
 import { addDays, todayIn } from '@/modules/today/dates';
@@ -15,6 +17,7 @@ import type { SetDto } from '@/modules/today/types';
 import { db } from '../db';
 import { exercise, liftSet } from '../db/schema';
 import { getHabits } from './habits';
+import { getGrants, healthPoints, stepsBetween } from './insights';
 import { getProfile } from './profile';
 import { setColumns, toSetDto } from './lifts';
 
@@ -84,7 +87,21 @@ export async function getProgress(userId: string, now: Date = new Date()): Promi
 
   const lifts: LiftSummaryDto[] = exercises
     .filter((e) => e.archivedAt == null && byExercise.has(e.id))
-    .map((e) => liftSummary(e, byExercise.get(e.id)!, today))
+    .map((e) => {
+      const lift = byExercise.get(e.id)!;
+      const summary = liftSummary(e, lift, today);
+      // Stalled depends on training only here: no Fitbit inputs.
+      const stall = computeStall({
+        today,
+        metric: summary.metric,
+        sets: lift,
+        health: null,
+        steps: null,
+      });
+      return stall
+        ? { ...summary, stalledSince: stall.lastPr?.date ?? lift.map((s) => s.date).sort()[0]! }
+        : summary;
+    })
     .sort(
       (a, b) =>
         (a.lastLogged < b.lastLogged ? 1 : a.lastLogged > b.lastLogged ? -1 : 0) ||
@@ -141,6 +158,23 @@ export async function getLift(
   const metric = liftMetric(ex.kind, sets);
   const days = dayBests(sets, metric);
 
+  // Insights (M7) from all of the lift's sets; Fitbit inputs only with the matching grant.
+  const grants = await getGrants(userId);
+  const from42 = addDays(today, -41);
+  const health =
+    grants && (grants.sleep || grants.heart)
+      ? await healthPoints(
+          userId,
+          grants,
+          from42,
+          today,
+          days.map((d) => d.date),
+        )
+      : null;
+  const steps = grants ? await stepsBetween(userId, from42, today) : null;
+  const stall = computeStall({ today, metric, sets, health, steps });
+  const sleep = grants?.sleep && health ? computeSleepLift({ sets, health }) : null;
+
   const setsByDate = new Map<string, SetDto[]>();
   for (const s of sets) {
     const list = setsByDate.get(s.date);
@@ -152,7 +186,7 @@ export async function getLift(
   const nextCursor = older.length > page.length ? page[page.length - 1]!.date : null;
 
   return {
-    insights: { stall: null, sleep: null }, // M7 wp2 computes them
+    insights: { stall, sleep },
     profile: { units: profile.units },
     exercise: {
       id: ex.id,

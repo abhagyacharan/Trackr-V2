@@ -16,7 +16,13 @@ import type { OfflineEngine } from './engine';
 
 export type ReadStatus = 'loading' | 'ready' | 'offline' | 'error' | 'not_found';
 
-export type ReadSnapshot<T> = { data: T | null; status: ReadStatus; loadingMore: boolean };
+export type ReadSnapshot<T> = {
+  data: T | null;
+  status: ReadStatus;
+  loadingMore: boolean;
+  /** When the copy shown was fetched from the server (ISO); null with no data. */
+  fetchedAt: string | null;
+};
 
 type Outcome = 'pending' | 'ok' | 'network' | 'error' | 'not_found';
 
@@ -47,7 +53,12 @@ export const liftKey = (exerciseId: string, range: LiftRange) => `lift:${exercis
 export const PROGRESS_KEY = 'progress';
 
 export abstract class CachedRead<T> {
-  snapshot: ReadSnapshot<T> = { data: null, status: 'loading', loadingMore: false };
+  snapshot: ReadSnapshot<T> = {
+    data: null,
+    status: 'loading',
+    loadingMore: false,
+    fetchedAt: null,
+  };
   private listeners = new Set<() => void>();
   private outcome: Outcome = 'pending';
   /** A network answer arrived: the database's copy must not replace it. */
@@ -62,8 +73,20 @@ export abstract class CachedRead<T> {
     readonly key: string,
   ) {
     // Opened again in this session: show what the tab already has at once (then revalidate).
-    const held = engine.peekCache<T>(key);
-    if (held !== undefined) this.snapshot = { data: held, status: 'ready', loadingMore: false };
+    const held = engine.peekCacheRecord(key);
+    if (held !== undefined) {
+      this.snapshot = {
+        data: this.normalize(held.data as T),
+        status: 'ready',
+        loadingMore: false,
+        fetchedAt: held.fetchedAt,
+      };
+    }
+  }
+
+  /** A copy cached by an older version, in today's shape (M7 added fields). */
+  protected normalize(data: T): T {
+    return data;
   }
 
   /** A network read; `cache` is what to keep in the database (the first page for lifts). */
@@ -99,10 +122,10 @@ export abstract class CachedRead<T> {
   /** Show the cached copy, revalidate, and keep revalidating; returns the stop function. */
   start(): () => void {
     const gen = ++this.gen;
-    void this.engine.readCache<T>(this.key).then((cached) => {
+    void this.engine.readCacheRecord(this.key).then((cached) => {
       if (gen !== this.gen || this.fresh || cached === undefined) return;
       if (this.outcome === 'not_found') return;
-      this.set({ data: cached });
+      this.set({ data: this.normalize(cached.data as T), fetchedAt: cached.fetchedAt });
     });
     const onOnline = () => void this.revalidate();
     const onOffline = () => {
@@ -138,13 +161,15 @@ export abstract class CachedRead<T> {
     switch (r.kind) {
       case 'ok':
         this.fresh = true;
-        this.engine.writeCache(this.key, r.data.cache);
-        this.set({ data: r.data.data }, 'ok');
+        this.set(
+          { data: r.data.data, fetchedAt: this.engine.writeCache(this.key, r.data.cache) },
+          'ok',
+        );
         break;
       case 'not_found':
         this.fresh = true;
         this.engine.deleteCache(this.key);
-        this.set({ data: null, loadingMore: false }, 'not_found');
+        this.set({ data: null, loadingMore: false, fetchedAt: null }, 'not_found');
         break;
       case 'network':
         this.set({}, 'network');
@@ -160,6 +185,14 @@ export abstract class CachedRead<T> {
 export class ProgressRead extends CachedRead<ProgressDto> {
   constructor(engine: OfflineEngine) {
     super(engine, PROGRESS_KEY);
+  }
+
+  protected override normalize(data: ProgressDto): ProgressDto {
+    if (data.lifts.every((l) => l.stalledSince !== undefined)) return data;
+    return {
+      ...data,
+      lifts: data.lifts.map((l) => ({ ...l, stalledSince: l.stalledSince ?? null })),
+    };
   }
 
   protected async fetchFresh(): Promise<Fetched<{ data: ProgressDto; cache: ProgressDto }>> {
@@ -180,6 +213,11 @@ export class LiftRead extends CachedRead<LiftDto> {
     readonly range: LiftRange,
   ) {
     super(engine, liftKey(exerciseId, range));
+  }
+
+  protected override normalize(data: LiftDto): LiftDto {
+    if (data.insights) return data;
+    return { ...data, insights: { stall: null, sleep: null } };
   }
 
   private page(cursor?: string): Promise<Fetched<LiftDto>> {
@@ -221,7 +259,7 @@ export class LiftRead extends CachedRead<LiftDto> {
       this.set({ data: appendPage(shown, r.data), loadingMore: false });
     } else if (r.kind === 'not_found') {
       this.engine.deleteCache(this.key);
-      this.set({ data: null, loadingMore: false }, 'not_found');
+      this.set({ data: null, loadingMore: false, fetchedAt: null }, 'not_found');
     } else {
       // Nothing more shown; the list stays as it is and loadMore can be called again.
       this.set({ loadingMore: false });
