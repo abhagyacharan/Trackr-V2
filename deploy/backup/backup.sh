@@ -3,9 +3,14 @@
 # The dump is encrypted in the pipe and streamed to the remote: no plaintext (and no file) on local disk.
 # Env: DATABASE_URL, BACKUP_AGE_RECIPIENT, RCLONE_REMOTE (e.g. oci:trackr-backups, or a local path for tests),
 #      rclone remote config via RCLONE_CONFIG_<NAME>_* variables.
+#      BACKUP_PING_URL (optional): a Healthchecks.io-style URL, pinged on success and at <url>/fail on
+#      failure, so a backup that fails or stops running (the check's grace runs out) sends an alert.
 set -Eeuo pipefail
 
-fail() { echo "backup: FAILED: $*" >&2; exit 1; }
+# Best effort: a ping that cannot be sent never changes the backup's own result.
+ping() { [ -n "${BACKUP_PING_URL:-}" ] && wget -q -T 10 -O /dev/null "${BACKUP_PING_URL%/}$1" 2>/dev/null || true; }
+fail() { echo "backup: FAILED: $*" >&2; ping /fail; exit 1; }
+trap 'ping /fail' ERR
 
 : "${DATABASE_URL:?DATABASE_URL is not set}"
 : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT is not set}"
@@ -29,3 +34,4 @@ bytes=$(rclone size --json "$remote/$name" | sed -n 's/.*"bytes":\([0-9]*\).*/\1
 [ -n "$bytes" ] && [ "$bytes" -gt 0 ] || fail "$name is empty or missing on the remote"
 
 echo "backup: ok $name ${bytes} bytes in $(( $(date +%s) - started ))s"
+ping ""
