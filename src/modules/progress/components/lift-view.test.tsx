@@ -277,6 +277,176 @@ describe('2b Lift', () => {
     expect(notFound).toHaveBeenCalled();
   });
 
+  describe('M7 insights', () => {
+    const STALL = {
+      lastPr: { date: '2026-11-16', value: 43_750 },
+      window: { from: '2026-11-23', to: '2026-12-13' },
+      prev: { from: '2026-11-02', to: '2026-11-22' },
+      changed: [
+        { key: 'sleep' as const, before: 425, now: 380 },
+        { key: 'sessions' as const, before: 2, now: 1.3 },
+        { key: 'rhr' as const, before: 56, now: 60 },
+      ],
+      same: ['hrv' as const, 'steps' as const, 'reps' as const],
+      fitbit: true,
+      basedOn: { days: 42, liftDays: 10, nights: 41 },
+    };
+    const SHOWN = {
+      state: 'shown' as const,
+      splitMin: 450,
+      longer: { pct: 4.2, days: 7 },
+      shorter: { pct: -1.1, days: 7 },
+      clear: true,
+      basedOn: 14,
+    };
+    const withInsights = (insights: LiftDto['insights']) => ({ ...bench(), insights });
+
+    it('nothing is drawn for null insights', () => {
+      state({ data: bench(), status: 'ready' });
+      view();
+      expect(screen.queryByTestId('stall-note')).toBeNull();
+      expect(screen.queryByTestId('sleep-lift')).toBeNull();
+    });
+
+    it('stalled with Fitbit: heading, last PR, windows, rows with units, same line, advice', () => {
+      state({ data: withInsights({ stall: STALL, sleep: null }), status: 'ready' });
+      view();
+      const note = screen.getByRole('region', { name: 'No PR in 3 weeks' });
+      expect(within(note).getByRole('heading', { name: 'No PR in 3 weeks' })).toBeTruthy();
+      expect(within(note).getByText('Last PR Mon 16 Nov · 43.8 kg')).toBeTruthy();
+      expect(within(note).getByText('2–22 Nov')).toBeTruthy();
+      expect(within(note).getByText('23 Nov–13 Dec')).toBeTruthy();
+      expect(within(note).getByText('7 h 05')).toBeTruthy();
+      expect(within(note).getByText('6 h 20')).toBeTruthy();
+      expect(within(note).getByText('Bench press sessions a week')).toBeTruthy();
+      expect(within(note).getByText('1.3')).toBeTruthy();
+      expect(within(note).getByText('56 bpm')).toBeTruthy();
+      expect(within(note).getByText('60 bpm')).toBeTruthy();
+      expect(
+        within(note).getByText('About the same: HRV, steps and reps of your top set.'),
+      ).toBeTruthy();
+      expect(
+        within(note).getByText('A change of rep range or a lighter week often helps.'),
+      ).toBeTruthy();
+      expect(
+        within(note).getByText('Based on 42 days: 10 Bench press days and 41 nights.'),
+      ).toBeTruthy();
+      expect(within(note).queryByRole('link')).toBeNull();
+    });
+
+    it('stalled, nothing changed', () => {
+      const stall = { ...STALL, changed: [], same: [] };
+      state({ data: withInsights({ stall, sleep: null }), status: 'ready' });
+      view();
+      const note = screen.getByTestId('stall-note');
+      expect(note.textContent).toContain('Nothing in your sleep or training changed much.');
+      expect(note.textContent).toContain('A change of rep range or a lighter week often helps.');
+      expect(within(note).queryByText(/About the same/)).toBeNull();
+    });
+
+    it('stalled without Fitbit: training rows only and a link to the Google settings', () => {
+      const stall = {
+        ...STALL,
+        fitbit: false,
+        changed: [{ key: 'sessions' as const, before: 2, now: 1.3 }],
+        same: ['reps' as const],
+        basedOn: { days: 42, liftDays: 10, nights: 0 },
+      };
+      state({ data: withInsights({ stall, sleep: null }), status: 'ready' });
+      view();
+      const note = screen.getByTestId('stall-note');
+      expect(within(note).queryByText('Sleep, a night')).toBeNull();
+      const link = within(note).getByRole('link', {
+        name: 'Connect Fitbit to see sleep and heart next to this',
+      });
+      expect(link.getAttribute('href')).toBe('/settings/google');
+      expect(within(note).getByText('Based on 42 days: 10 Bench press days.')).toBeTruthy();
+    });
+
+    it('sleep shown: the sentence, both bars with values in text, the basis', () => {
+      state({ data: withInsights({ stall: null, sleep: SHOWN }), status: 'ready' });
+      view();
+      const box = screen.getByRole('region', { name: 'Sleep and this lift' });
+      expect(box.textContent).toContain(
+        'After your longer nights (7 h 30+) your top sets were 4 % above trend; after shorter ones, 1 % below.',
+      );
+      expect(within(box).getByText('+4 %')).toBeTruthy();
+      expect(within(box).getByText('\u22121 %')).toBeTruthy();
+      expect(within(box).getByText('Based on 14 training days.', { exact: false })).toBeTruthy();
+      expect(box.textContent).not.toContain('No clear difference');
+    });
+
+    it('sleep with no clear difference: said first', () => {
+      const sleep = {
+        ...SHOWN,
+        clear: false,
+        longer: { pct: 1, days: 8 },
+        shorter: { pct: 0, days: 8 },
+      };
+      state({ data: withInsights({ stall: null, sleep }), status: 'ready' });
+      view();
+      const box = screen.getByTestId('sleep-lift');
+      const lede = within(box).getByText('No clear difference.').parentElement!;
+      expect(lede.textContent!.startsWith('No clear difference.')).toBe(true);
+      expect(box.textContent).toContain('after shorter ones, on trend');
+    });
+
+    it('sleep need: under 12 days, and 12 or more with a lopsided split', () => {
+      state({
+        data: withInsights({ stall: null, sleep: { state: 'need', have: 5, need: 12 } }),
+        status: 'ready',
+      });
+      view();
+      expect(screen.getByText('Needs 12 training days with sleep data (5 so far)')).toBeTruthy();
+      expect(screen.getByRole('img', { name: '5 of 12 training days' })).toBeTruthy();
+      cleanup();
+      state({
+        data: withInsights({ stall: null, sleep: { state: 'need', have: 13, need: 12 } }),
+        status: 'ready',
+      });
+      view();
+      expect(
+        screen.getByText(
+          'Not enough longer and shorter nights yet to compare (13 training days so far)',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('sits between the chart and Best by reps', () => {
+      state({ data: withInsights({ stall: STALL, sleep: SHOWN }), status: 'ready' });
+      const { container } = view();
+      const chart = container.querySelector('svg[data-chart]')!;
+      const stall = screen.getByTestId('stall-note');
+      const sleep = screen.getByTestId('sleep-lift');
+      const reps = screen.getByRole('region', { name: 'Best by reps' });
+      const before = (a: Node, b: Node) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(chart, stall)).toBe(true);
+      expect(before(stall, sleep)).toBe(true);
+      expect(before(sleep, reps)).toBe(true);
+    });
+
+    it('offline: both blocks say as of the cached time', () => {
+      state({
+        data: withInsights({ stall: STALL, sleep: SHOWN }),
+        status: 'offline',
+        fetchedAt: '2026-12-13T07:40:00.000Z',
+      });
+      view();
+      expect(screen.getAllByText(/as of 07:40/)).toHaveLength(2);
+    });
+
+    it('online: no as of', () => {
+      state({
+        data: withInsights({ stall: STALL, sleep: SHOWN }),
+        status: 'ready',
+        fetchedAt: '2026-12-13T07:40:00.000Z',
+      });
+      view();
+      expect(screen.queryByText(/as of/)).toBeNull();
+    });
+  });
+
   it('gives each chart point its day and best set', () => {
     const pts = linePoints(bench(), TODAY);
     expect(pts).toEqual([

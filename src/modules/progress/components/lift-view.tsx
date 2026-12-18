@@ -21,6 +21,7 @@ import {
   ExerciseFormSheet,
   type ExerciseFormValues,
 } from '@/modules/exercises/components/exercise-form-sheet';
+import { clockTime } from '@/modules/activity/components/format';
 import { LogSheet, type LogTarget } from '@/modules/lifts/components/log-sheet';
 import type { Units } from '@/modules/lifts/units';
 import { useLift } from '@/modules/offline/use-progress';
@@ -41,6 +42,8 @@ import {
   setsCount,
   typeText,
 } from './format';
+import { SleepLift } from './sleep-lift';
+import { StallNote } from './stall-note';
 import { MAIN_LG, OfflineBar, ROW_FOCUS, SEC_H, SectionHead, useNoDataFailed } from './parts';
 
 /** What the server page knows before the lift loads: enough for the header. */
@@ -231,6 +234,11 @@ export function LiftView({
             range={range}
             onRange={setRange}
             stale={lift.status === 'error'}
+            asOf={
+              lift.status === 'offline' && lift.fetchedAt
+                ? clockTime(lift.fetchedAt, timeZone) || null
+                : null
+            }
             onRetry={lift.retry}
             loadMore={lift.loadMore}
             loadingMore={lift.loadingMore}
@@ -311,6 +319,7 @@ function Filled({
   range,
   onRange,
   stale,
+  asOf,
   onRetry,
   loadMore,
   loadingMore,
@@ -321,6 +330,7 @@ function Filled({
   range: LiftRange;
   onRange: (r: LiftRange) => void;
   stale: boolean;
+  asOf: string | null;
   onRetry: () => void;
   loadMore: () => void;
   loadingMore: boolean;
@@ -411,7 +421,20 @@ function Filled({
       </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6">
-        <div>{chart}</div>
+        <div>
+          {chart}
+          {lift.insights.stall ? (
+            <StallNote
+              stall={lift.insights.stall}
+              liftName={lift.exercise.name}
+              metric={lift.metric}
+              units={units}
+              today={today}
+              asOf={asOf}
+            />
+          ) : null}
+          <SleepLift sleep={lift.insights.sleep} liftName={lift.exercise.name} asOf={asOf} />
+        </div>
         {cells.length ? (
           <section aria-labelledby="reps-h" className="lg:-mt-5">
             <div className="mx-1 mt-5 mb-2 flex items-baseline justify-between gap-3">

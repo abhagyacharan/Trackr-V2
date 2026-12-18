@@ -47,7 +47,19 @@ export function LiftRow({
           {lift.name}
         </div>
         <div className="mt-[3px] flex flex-wrap items-center gap-1 text-sm text-muted">
-          {change ? (
+          {lift.stalledSince ? (
+            <>
+              <span
+                data-stalled=""
+                className="inline-flex min-h-[22px] items-center gap-[3px] rounded-full pr-2 pl-[6px] text-xs font-extrabold text-ink shadow-[inset_0_0_0_1.5px_var(--hairline)]"
+              >
+                <MoveRight size={14} />
+                Stalled
+              </span>
+              <span>no PR since {dayMonth(lift.stalledSince, today)}</span>
+            </>
+          ) : null}
+          {!lift.stalledSince && change ? (
             <span
               data-change={change.dir}
               className={cn(
@@ -60,13 +72,15 @@ export function LiftRow({
               <span className="sr-only">{change.sr}</span>
             </span>
           ) : null}
-          {pr ? (
+          {!lift.stalledSince && pr ? (
             <span>
               {change ? '· ' : ''}
               {pr}
             </span>
           ) : null}
-          {!change && !pr ? <span>Last {dayMonth(lift.lastLogged, today)}</span> : null}
+          {!lift.stalledSince && !change && !pr ? (
+            <span>Last {dayMonth(lift.lastLogged, today)}</span>
+          ) : null}
         </div>
       </div>
       <Sparkline values={lift.spark} />
