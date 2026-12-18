@@ -226,5 +226,6 @@ export function liftSummary(
     lastPrDate: lastPrDate(sets),
     lastLogged: days[days.length - 1]!.date,
     prCount: prCount(sets),
+    stalledSince: null, // M7 wp2 sets it in getProgress
   };
 }

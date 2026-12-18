@@ -122,11 +122,13 @@ function bench(): LiftDto {
       { date: '2026-12-12', sets: [a], bestSetId: a.id },
     ],
     nextCursor: null,
+    insights: { stall: null, sleep: null },
   };
 }
 
 const state = (p: Partial<UseLift>) => {
   lift = {
+    fetchedAt: null,
     data: null,
     status: 'loading',
     loadMore: vi.fn(),

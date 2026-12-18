@@ -55,6 +55,7 @@ afterEach(() => cleanup());
 
 const lift = (over: Partial<LiftSummaryDto>): LiftSummaryDto => ({
   id: over.name ?? 'x',
+  stalledSince: null,
   name: 'x',
   kind: 'weights',
   perDumbbell: false,

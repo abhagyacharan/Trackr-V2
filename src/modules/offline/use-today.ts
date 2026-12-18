@@ -16,6 +16,8 @@ export type UseToday = {
    * server answered with an error, or the session ended (see `signedOut`).
    */
   status: TodayStatus;
+  /** When the shown bootstrap was fetched (ISO), for "as of 07:40" offline; null: unknown. */
+  fetchedAt: string | null;
   /** Writes waiting to sync ("N waiting to sync"). */
   pending: number;
   /** Sets with a write waiting to sync (the per-set waiting icon). */
@@ -84,5 +86,6 @@ export function useToday(date: string): UseToday {
   );
   const retry = React.useCallback(() => void engine?.retry(), [engine]);
 
-  return { ...view, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
+  // M7 wp2 fills fetchedAt from the cached record.
+  return { ...view, fetchedAt: null, logSet, deleteSet, undoDelete, chooseDay, tickHabit, retry };
 }

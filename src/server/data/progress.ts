@@ -152,6 +152,7 @@ export async function getLift(
   const nextCursor = older.length > page.length ? page[page.length - 1]!.date : null;
 
   return {
+    insights: { stall: null, sleep: null }, // M7 wp2 computes them
     profile: { units: profile.units },
     exercise: {
       id: ex.id,

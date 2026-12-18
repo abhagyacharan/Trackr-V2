@@ -211,6 +211,7 @@ export async function getTodayBootstrap(
 
   return {
     date,
+    ready: null, // M7 wp2 computes it
     profile: { units: profile.units, timeZone: profile.timeZone, daysPerWeek },
     splitDays: days.map((d) => ({
       id: d.id,

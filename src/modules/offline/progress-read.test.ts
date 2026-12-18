@@ -30,6 +30,7 @@ function progress(over: Partial<ProgressDto> = {}): ProgressDto {
 function lift(history: string[], nextCursor: string | null, over: Partial<LiftDto> = {}): LiftDto {
   const ex = exercise();
   return {
+    insights: { stall: null, sleep: null },
     profile: { units: 'kg' },
     exercise: {
       id: ex.id,

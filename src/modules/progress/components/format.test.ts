@@ -24,6 +24,7 @@ const TODAY = '2026-12-13';
 
 const summary = (over: Partial<LiftSummaryDto>): LiftSummaryDto => ({
   id: 'id',
+  stalledSince: null,
   name: 'Bench press',
   kind: 'weights',
   perDumbbell: false,
@@ -54,6 +55,7 @@ function lift(over: Partial<LiftDto> = {}): LiftDto {
   const s1 = set('2026-11-30', 60, 5, true);
   const s2 = set('2026-12-07', 62.5, 5, true);
   return {
+    insights: { stall: null, sleep: null },
     profile: { units: 'kg' },
     exercise: {
       id: 'ex',

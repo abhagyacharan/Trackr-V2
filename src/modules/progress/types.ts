@@ -1,5 +1,6 @@
 // Progress, streak, habits and exercise-list DTOs (spec m2-progress-habits "Frozen contracts").
 // Fields may be added; never renamed or removed.
+import type { LiftInsightsDto } from '@/modules/insights/types';
 import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
 import type { Units } from '@/modules/lifts/units';
 import type { SetDto } from '@/modules/today/types';
@@ -52,6 +53,8 @@ export type LiftSummaryDto = {
   lastPrDate: string | null;
   lastLogged: string;
   prCount: number;
+  /** M7: the last PR date of a stalled lift (2a "no PR since 16 Nov"); null when not stalled. */
+  stalledSince: string | null;
 };
 
 export type ProgressDto = {
@@ -91,6 +94,8 @@ export type LiftDto = {
   /** Newest day first. */
   history: { date: string; sets: SetDto[]; bestSetId: string }[];
   nextCursor: string | null;
+  /** M7 notes on 2b (spec m7-insights §2–§3), from all of the lift's sets whatever the range. */
+  insights: LiftInsightsDto;
 };
 
 export type HabitDto = {

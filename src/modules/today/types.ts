@@ -1,3 +1,4 @@
+import type { ReadyDto } from '@/modules/insights/types';
 // GET /api/today → { ok: true, data: TodayBootstrap } (architecture.md "HTTP endpoints",
 // spec m1-core-loop "Frozen contracts"). Fields may be added; never renamed or removed.
 import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog';
@@ -84,4 +85,6 @@ export type TodayBootstrap = {
    * rebuild the StreakDto with streakFromWeek (src/modules/progress/streak.ts). Added in M2.
    */
   week: WeekDto;
+  /** M7 Ready to train (spec m7-insights §1); null when neither sleep nor heart is granted: no card. */
+  ready: ReadyDto | null;
 };
