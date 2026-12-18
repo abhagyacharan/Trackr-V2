@@ -84,6 +84,14 @@
 
   /* layers */
   --z-sticky: 10; --z-dock: 20; --z-sheet: 40; --z-toast: 50; --z-tooltip: 60;
+  /* the website only (0a Home, decisions 2026-12-18): the gym's LED clock, the same in both themes */
+  --led-housing: #0B0A09;  /* the clock's black case */
+  --led-edge: #26221F;     /* its 2 px inner edge */
+  --led-label: #8A8379;    /* small caps on the case (5.3:1 on the case) */
+  --led-off: #160F0E;      /* unlit segments */
+  --led-lamp: #2A1412;     /* the PR lamp, off */
+  --led-text: #F3F0E9;     /* the current lift under the digits */
+  --led-pr: #FF5A52;       /* the lit PR lamp label (5.9:1 on the case, both themes) */
 }
 
 [data-theme="light"] {

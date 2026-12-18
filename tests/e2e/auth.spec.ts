@@ -19,6 +19,9 @@ test.describe('auth screens 0a-0g', () => {
     await page.getByLabel('Email').fill(email);
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/onboarding\/hi/);
+    await expect(page.getByRole('heading', { name: 'Hi there' })).toBeVisible();
+    await page.getByRole('link', { name: 'Set up my training' }).click();
     await expect(page).toHaveURL(/\/onboarding\/about/);
     const mail = await latestEmail(page, email);
     expect(mail.links.some((l) => l.includes('/api/auth/verify-email'))).toBe(true);
@@ -144,7 +147,7 @@ test.describe('auth screens 0a-0g', () => {
     await ctx.close();
   });
 
-  test('0a without Google makes email the primary action', async ({ page }) => {
+  test('0a Home without Google makes email the primary action', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Log the number you beat' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeVisible();
@@ -161,7 +164,9 @@ test.describe('auth screens 0a-0g', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const path of ['/', '/signup', '/signin']) {
       test(`axe: ${path} in ${scheme}`, async ({ page }) => {
-        await page.emulateMedia({ colorScheme: scheme });
+        // Reduced motion: 0a Home's headings and rows rise in (from near-transparent) as they are
+        // scrolled to; axe would read them mid-rise. Reduced motion draws them in their end state.
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         const results = await new AxeBuilder({ page }).analyze();
