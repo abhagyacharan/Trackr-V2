@@ -30,6 +30,7 @@ function progress(over: Partial<ProgressDto> = {}): ProgressDto {
 function lift(history: string[], nextCursor: string | null, over: Partial<LiftDto> = {}): LiftDto {
   const ex = exercise();
   return {
+    insights: { stall: null, sleep: null },
     profile: { units: 'kg' },
     exercise: {
       id: ex.id,
@@ -289,6 +290,33 @@ describe('LiftRead', () => {
     await deleteStores(h.userId);
   });
 
+  it("keeps the first page's insights when history pages (which carry none) are appended", async () => {
+    const h = harness();
+    const id = vid();
+    const insights: LiftDto['insights'] = {
+      stall: null,
+      sleep: { state: 'need', have: 5, need: 12 },
+    };
+    const pages: Record<string, LiftDto> = {
+      '': lift(['2026-12-14', '2026-12-10'], '2026-12-10', { insights }),
+      '2026-12-10': lift(['2026-12-07'], null), // a history page: insights empty
+    };
+    h.server.route = (url) => ok(pages[new URL(url, 'http://x').searchParams.get('cursor') ?? '']);
+    const e = h.make();
+    const r = new LiftRead(e, id, '3m');
+    r.start();
+    await until(() => r.snapshot.status === 'ready');
+    await r.loadMore();
+    expect(r.snapshot.data?.history).toHaveLength(3);
+    expect(r.snapshot.data?.insights).toEqual(insights);
+    // a revalidation that brings both pages back again keeps them too
+    await r.revalidate();
+    expect(r.snapshot.data?.history).toHaveLength(3);
+    expect(r.snapshot.data?.insights).toEqual(insights);
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
   it('loadMore failing for network keeps the list and can be tried again', async () => {
     const h = harness();
     const first = lift([DATE], '2026-12-10');
@@ -376,6 +404,60 @@ describe('warmLifts', () => {
     expect(r.snapshot.status).toBe('offline');
     expect(r.snapshot.data?.history).toHaveLength(2);
     await e2.close();
+    await deleteStores(h.userId);
+  });
+});
+
+describe('M7 cached copies and fetchedAt', () => {
+  it('old cached progress and lift copies normalise (stalledSince null, insights empty)', async () => {
+    const h = harness();
+    const id = vid();
+    const oldLift = lift([DATE], null) as Partial<LiftDto>;
+    delete oldLift.insights;
+    const oldProgress = progress({
+      lifts: [{ id, name: 'Bench' } as unknown as ProgressDto['lifts'][number]],
+    });
+    const store = await openStore(h.userId);
+    await store.putCache({
+      key: liftKey(id, '3m'),
+      data: oldLift,
+      fetchedAt: '2026-12-01T07:40:00.000Z',
+    });
+    await store.putCache({
+      key: 'progress',
+      data: oldProgress,
+      fetchedAt: '2026-12-01T07:41:00.000Z',
+    });
+    store.close();
+    h.state.online = false;
+    const e = h.make();
+    const l = new LiftRead(e, id, '3m');
+    l.start();
+    await until(() => l.snapshot.data !== null);
+    expect(l.snapshot.data?.insights).toEqual({ stall: null, sleep: null });
+    expect(l.snapshot.fetchedAt).toBe('2026-12-01T07:40:00.000Z');
+    const p = new ProgressRead(e);
+    p.start();
+    await until(() => p.snapshot.data !== null);
+    expect(p.snapshot.data?.lifts[0]!.stalledSince).toBeNull();
+    expect(p.snapshot.fetchedAt).toBe('2026-12-01T07:41:00.000Z');
+    await e.close();
+    await deleteStores(h.userId);
+  });
+
+  it('fetchedAt is null while loading and the fetch time of the new copy once fetched', async () => {
+    const h = harness();
+    h.server.route = () => ok(progress());
+    const e = h.make();
+    const r = new ProgressRead(e);
+    expect(r.snapshot.fetchedAt).toBeNull();
+    const stop = r.start();
+    await until(() => r.snapshot.status === 'ready');
+    const rec = await e.readCacheRecord('progress');
+    expect(r.snapshot.fetchedAt).toBe(rec?.fetchedAt);
+    expect(r.snapshot.fetchedAt).not.toBeNull();
+    stop();
+    await e.close();
     await deleteStores(h.userId);
   });
 });

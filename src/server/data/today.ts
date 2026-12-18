@@ -2,6 +2,8 @@ import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { DEFAULT_TARGET, weekOf, weekStart } from '@/modules/progress/streak';
 import type { WeekDto } from '@/modules/progress/types';
 import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
+import { grantsOf } from '@/modules/activity/scopes';
+import { computeReady } from '@/modules/insights/ready';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
@@ -14,6 +16,7 @@ import {
   workoutDay,
 } from '../db/schema';
 import { getHabitsOn } from './habits';
+import { healthPoints } from './insights';
 import { getProfile } from './profile';
 import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
 
@@ -87,10 +90,11 @@ export async function getTodayBootstrap(
     lastSessionRows,
     habits,
     week,
+    health,
   ] = await Promise.all([
     db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
     db
-      .select({ status: googleConnection.status })
+      .select({ status: googleConnection.status, scopes: googleConnection.scopes })
       .from(googleConnection)
       .where(eq(googleConnection.userId, userId)),
     splitDaysOf(db, userId),
@@ -138,7 +142,15 @@ export async function getTodayBootstrap(
       .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
     getHabitsOn(userId, date),
     currentWeek(userId, todayIn(profile.timeZone, now), profile.daysPerWeek ?? DEFAULT_TARGET),
+    // Ready (M7): the 31 dates ending `date`, read alongside the rest (no extra round trip);
+    // the grants below decide which values count.
+    healthPoints(userId, { sleep: true, heart: true }, addDays(date, -30), date),
   ]);
+
+  // Ready only with a sleep or heart grant, from the granted metrics alone.
+  const grants = fitbit ? grantsOf(fitbit.scopes) : null;
+  const ready =
+    grants && (grants.sleep || grants.heart) ? computeReady(health, date, grants) : null;
 
   const todaySets = todayRows.map(toSetDto);
   const loggedToday = [...new Set(todaySets.map((s) => s.exerciseId))];
@@ -211,6 +223,7 @@ export async function getTodayBootstrap(
 
   return {
     date,
+    ready,
     profile: { units: profile.units, timeZone: profile.timeZone, daysPerWeek },
     splitDays: days.map((d) => ({
       id: d.id,

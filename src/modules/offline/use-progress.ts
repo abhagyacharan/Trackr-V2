@@ -26,10 +26,17 @@ export type UseLift = {
   /** Load the next 20 days of history (no-op without `data.nextCursor` or while loading). */
   loadMore(): void;
   loadingMore: boolean;
+  /** When the shown lift was fetched (ISO), for "as of 07:40" offline; null: unknown. */
+  fetchedAt: string | null;
   retry(): void;
 };
 
-const LOADING: ReadSnapshot<never> = { data: null, status: 'loading', loadingMore: false };
+const LOADING: ReadSnapshot<never> = {
+  data: null,
+  status: 'loading',
+  loadingMore: false,
+  fetchedAt: null,
+};
 const noSubscribe = () => () => {};
 
 function useRead<T, R extends ProgressRead | LiftRead>(read: R | null): ReadSnapshot<T> {
@@ -68,7 +75,14 @@ export function useLift(exerciseId: string, range: LiftRange): UseLift {
   const snap = useRead<LiftDto, LiftRead>(read);
   const loadMore = React.useCallback(() => void read?.loadMore(), [read]);
   const retry = React.useCallback(() => void read?.retry(), [read]);
-  return { data: snap.data, status: snap.status, loadingMore: snap.loadingMore, loadMore, retry };
+  return {
+    data: snap.data,
+    status: snap.status,
+    loadingMore: snap.loadingMore,
+    fetchedAt: snap.fetchedAt,
+    loadMore,
+    retry,
+  };
 }
 
 /**

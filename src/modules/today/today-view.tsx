@@ -23,7 +23,7 @@ import {
   type ExerciseFormValues,
 } from '@/modules/exercises/components/exercise-form-sheet';
 import { LogSheet, type LogTarget } from '@/modules/lifts/components/log-sheet';
-import { useToday } from '@/modules/offline/use-today';
+import { useHealthCatchUp, useToday } from '@/modules/offline/use-today';
 import { StreakCard } from '@/modules/progress/components/streak-card';
 import { streakFromWeek } from '@/modules/progress/streak';
 import { DaySwitcher, SPLIT_HREF } from './components/day-switcher';
@@ -31,6 +31,7 @@ import { ExerciseRow } from './components/exercise-row';
 import { ArrowRightLeft, Moon } from './components/icons';
 import { AccountBanner } from './components/fitbit-banner';
 import { InstallHint } from './components/install-hint';
+import { noteReady, readyExpected, ReadyCard } from './components/ready-card';
 import { formatDay } from './format-date';
 import { HabitsArea } from './habits-area';
 import {
@@ -87,7 +88,9 @@ export function TodayView({
 }) {
   const date = useTodayDate(initialDate, timeZone);
   const today = useToday(date);
-  const { data, status, pending, pendingIds, signedOut } = today;
+  const { data, status, pending, pendingIds, signedOut, fetchedAt } = today;
+  // Ready waiting for last night: ask Google once on this visit (spec m7-insights §1).
+  useHealthCatchUp(date, today);
   const searchParams = useSearchParams();
 
   // The open sheet; each opening of 1b and 1e gets a new key, so it starts fresh (mounted closed,
@@ -153,6 +156,12 @@ export function TodayView({
     return () => clearTimeout(t);
   }, [data, status]);
 
+  // The loading skeleton holds the Ready card's place only for someone known to have one.
+  const hasReady = data ? data.ready !== null : null;
+  React.useEffect(() => {
+    if (hasReady !== null) noteReady(hasReady);
+  }, [hasReady]);
+
   const close = () => setOverlay(null);
   const units = data?.profile.units ?? 'kg';
   const short = formatDay(date, 'short');
@@ -202,7 +211,7 @@ export function TodayView({
       return (
         <>
           {offlineBar}
-          <TodaySkeleton />
+          <TodaySkeleton ready={readyExpected()} />
         </>
       );
     }
@@ -245,6 +254,16 @@ export function TodayView({
     : null;
   const after = shown && !rest ? dayAfter(data) : null;
   const streak = streakFromWeek(data.week, data.profile.daysPerWeek, data.date);
+  const readyCard = (className: string) => (
+    <ReadyCard
+      ready={data.ready}
+      date={date}
+      offline={status === 'offline'}
+      fetchedAt={fetchedAt}
+      timeZone={data.profile.timeZone}
+      className={className}
+    />
+  );
   const habitsArea = <HabitsArea habits={data.habits} pending={pending} onTick={today.tickHabit} />;
 
   const changeAction = (desktop: boolean) =>
@@ -429,6 +448,7 @@ export function TodayView({
 
       <div className="lg:hidden">
         <StreakCard streak={streak} className="mt-[14px]" />
+        {readyCard('mt-2')}
         {habitsArea}
       </div>
 
@@ -441,13 +461,16 @@ export function TodayView({
       </div>
       <div className="lg:grid lg:grid-cols-[minmax(0,680px)_340px] lg:items-start lg:gap-[40px]">
         <div>{workout}</div>
-        {after ? (
-          <div className="hidden rounded-md bg-surface p-4 lg:block">
-            <p className="text-sm text-muted">Next up after today</p>
-            <p className="font-display text-xl font-extrabold">{after.name}</p>
-            <p className="text-xs text-muted">Skip a day and it waits for you.</p>
-          </div>
-        ) : null}
+        <div className="hidden lg:block">
+          {after ? (
+            <div className="rounded-md bg-surface p-4">
+              <p className="text-sm text-muted">Next up after today</p>
+              <p className="font-display text-xl font-extrabold">{after.name}</p>
+              <p className="text-xs text-muted">Skip a day and it waits for you.</p>
+            </div>
+          ) : null}
+          {readyCard(after ? 'mt-2' : '')}
+        </div>
       </div>
 
       <DaySwitcher

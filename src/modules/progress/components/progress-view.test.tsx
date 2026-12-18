@@ -55,6 +55,7 @@ afterEach(() => cleanup());
 
 const lift = (over: Partial<LiftSummaryDto>): LiftSummaryDto => ({
   id: over.name ?? 'x',
+  stalledSince: null,
   name: 'x',
   kind: 'weights',
   perDumbbell: false,
@@ -124,6 +125,21 @@ describe('2a Progress', () => {
     expect(screen.getByText("Couldn't load Progress")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalled();
+  });
+
+  it('a stalled lift carries a Stalled chip in words and since when; others do not', () => {
+    const lifts = LIFTS.map((l) => (l.id === 'b' ? { ...l, stalledSince: '2026-11-16' } : l));
+    set({ data: dto({ lifts }), status: 'ready' });
+    render(<ProgressView />);
+    const bench = screen.getByRole('link', { name: /Bench press/ });
+    const chip = bench.querySelector('[data-stalled]')!;
+    expect(chip.textContent).toBe('Stalled');
+    expect(chip.querySelector('svg')).toBeTruthy();
+    expect(bench.textContent).toContain('no PR since 16 Nov');
+    expect(bench.querySelector('[data-change]')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: /Deadlift/ }).querySelector('[data-stalled]'),
+    ).toBeNull();
   });
 
   it('filled: streak, month, the last 90 days of lifts newest first, habits', () => {

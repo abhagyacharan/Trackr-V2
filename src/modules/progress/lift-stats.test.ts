@@ -300,6 +300,7 @@ describe('liftSummary', () => {
       lastPrDate: ago(10),
       lastLogged: ago(2),
       prCount: 1,
+      stalledSince: null,
     });
   });
 

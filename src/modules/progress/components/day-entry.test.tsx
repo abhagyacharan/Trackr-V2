@@ -76,6 +76,7 @@ beforeEach(() => {
   toast.mockReset();
   haptic.mockReset();
   today = {
+    fetchedAt: null,
     data: {
       date: DAY,
       profile: { units: 'kg', timeZone: 'Europe/London', daysPerWeek: 3 },

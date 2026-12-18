@@ -1,6 +1,7 @@
 import { ShellPanel } from '@/components/shell/shell-panel';
 import { SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ReadyCardSkeleton } from './components/ready-card';
 
 const BLOCK = 'rounded-md bg-surface';
 
@@ -35,8 +36,9 @@ function Rows({ wide }: { wide: boolean }) {
 }
 
 /** 1a "Loading": static grey shapes in the layout of the filled screen (nothing loops), the
- * streak card and the habit tiles included. */
-export function TodaySkeleton() {
+ * streak card and the habit tiles included; the Ready card's shape when `ready` (M7: the user is
+ * known to have one). */
+export function TodaySkeleton({ ready = false }: { ready?: boolean }) {
   return (
     <>
       <SkeletonMark />
@@ -57,6 +59,7 @@ export function TodaySkeleton() {
             <Skeleton className="ml-auto h-[44px] w-[96px] rounded-md" />
           </div>
           <Skeleton className={`mt-4 h-[110px] ${BLOCK}`} />
+          {ready ? <ReadyCardSkeleton className="mt-2" /> : null}
           <div className="mx-1 mt-5 mb-2">
             <Skeleton className="h-[20px] w-[80px]" />
           </div>
@@ -73,7 +76,10 @@ export function TodaySkeleton() {
           </div>
           <div className="grid grid-cols-[minmax(0,680px)_340px] items-start gap-[40px]">
             <Rows wide />
-            <Skeleton className={`h-[104px] ${BLOCK}`} />
+            <div>
+              <Skeleton className={`h-[104px] ${BLOCK}`} />
+              {ready ? <ReadyCardSkeleton className="mt-2" /> : null}
+            </div>
           </div>
         </div>
       </div>

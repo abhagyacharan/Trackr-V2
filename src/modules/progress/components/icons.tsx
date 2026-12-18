@@ -1,6 +1,7 @@
 import {
   ArrowDown as LucideArrowDown,
   MoveRight as LucideMoveRight,
+  Moon as LucideMoon,
   type LucideIcon,
   type LucideProps,
 } from 'lucide-react';
@@ -18,3 +19,4 @@ function token(Icon: LucideIcon) {
 
 export const ArrowDown = token(LucideArrowDown); // down1: change over 4 weeks went down
 export const MoveRight = token(LucideMoveRight); // flat: change over 4 weeks is the same
+export const Moon = token(LucideMoon); // moon: Sleep and this lift

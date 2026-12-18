@@ -42,6 +42,8 @@ export type TodayView = {
   pendingIds: Set<string>;
   /** Ids of sets the server rejected: the "sync failed" mark. */
   failedIds: Set<string>;
+  /** When the cached bootstrap shown was fetched from the server (ISO); null with no data. */
+  fetchedAt: string | null;
   /** The session ended (401): syncing stopped, the queue is kept until signed in again. */
   signedOut: boolean;
 };
@@ -92,8 +94,12 @@ export class OfflineEngine {
   private queue: QueueItem[] = [];
   private failed: FailedItem[] = [];
   private boots = new Map<string, TodayBootstrap>();
+  /** When each bootstrap in `boots` was last fetched from the server (ISO). */
+  private bootFetched = new Map<string, string>();
   private fetchStatus = new Map<string, FetchStatus>();
   private loads = new Map<string, Promise<void>>();
+  /** A catchUpHealth() on its way. */
+  private healthRun: Promise<void> | null = null;
   private inFlight = new Set<string>();
   /** Sets deleted this session, for Undo. */
   private deleted = new Map<string, SetDto>();
@@ -151,7 +157,11 @@ export class OfflineEngine {
         );
         const failedKnown = new Set(this.failed.map((f) => f.mid));
         this.failed = [...failed.filter((f) => !failedKnown.has(f.mid)), ...this.failed];
-        for (const b of bootstraps) if (!this.boots.has(b.date)) this.boots.set(b.date, b.data);
+        for (const b of bootstraps) {
+          if (this.boots.has(b.date)) continue;
+          this.boots.set(b.date, b.data);
+          this.bootFetched.set(b.date, b.fetchedAt);
+        }
         this.storeOk = true;
         this.bump();
       })
@@ -201,6 +211,7 @@ export class OfflineEngine {
       pending,
       pendingIds,
       failedIds,
+      fetchedAt: data ? (this.bootFetched.get(date) ?? null) : null,
       signedOut: this.signedOut,
     };
     this.views.set(date, { version: this.version, view });
@@ -531,6 +542,11 @@ export class OfflineEngine {
     return (this.cache.get(key)?.data as T | undefined) ?? undefined;
   }
 
+  /** As peekCache, with when it was fetched. */
+  peekCacheRecord(key: string): CacheRecord | undefined {
+    return this.cache.get(key) ?? undefined;
+  }
+
   /** As readCache, with when it was fetched. */
   async readCacheRecord(key: string): Promise<CacheRecord | undefined> {
     if (this.cache.has(key)) return this.cache.get(key) ?? undefined;
@@ -555,11 +571,12 @@ export class OfflineEngine {
   }
 
   /** Keep `data` under `key` (memory now, IndexedDB in the background). */
-  writeCache(key: string, data: unknown): void {
-    if (this.closed) return;
+  writeCache(key: string, data: unknown): string | null {
+    if (this.closed) return null;
     const record: CacheRecord = { key, data, fetchedAt: this.now().toISOString() };
     this.cache.set(key, record);
     this.persist((s) => s.putCache(record));
+    return record.fetchedAt;
   }
 
   /** Forget the copy under `key` (the server says it no longer exists). */
@@ -623,14 +640,54 @@ export class OfflineEngine {
     // older than it, so ask again rather than show the batch's sets disappearing.
     if (this.appliedVersion !== v0 && round < 3) return this.doLoad(date, round + 1);
     if (this.closed) return;
+    const fetchedAt = this.now().toISOString();
     this.boots.set(date, body.data);
+    this.bootFetched.set(date, fetchedAt);
     this.fetchStatus.set(date, 'ready');
     const wasSignedOut = this.signedOut;
     this.signedOut = false;
-    const record = { date, data: body.data, fetchedAt: this.now().toISOString() };
+    const record = { date, data: body.data, fetchedAt };
     this.persist((s) => s.putBootstrap(record));
     this.bump();
     if (wasSignedOut) void this.sync();
+  }
+
+  /** Whether `date` was fetched from the server on this page (not only read from the cache). */
+  loadedFresh(date: string): boolean {
+    return this.fetchStatus.get(date) === 'ready';
+  }
+
+  /**
+   * Ready waits for last night (spec m7-insights §1): ask the server to pull the latest Fitbit
+   * days now (POST /api/activity/sync, the route 3a uses on open; it answers the last result
+   * instead of syncing again when a run started under 5 minutes ago), then load `date` again
+   * when it answered with an active connection. One run at a time; a call while one runs
+   * shares it. Offline, or on any failure, it does nothing more (no retry, no loop). Never
+   * throws.
+   */
+  catchUpHealth(date: string): Promise<void> {
+    if (this.healthRun) return this.healthRun;
+    if (this.closed || !this.online()) return Promise.resolve();
+    this.healthRun = (async () => {
+      let active = false;
+      try {
+        const res = await this.fetchFn('/api/activity/sync', {
+          method: 'POST',
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (res.ok) {
+          const body = (await res.json()) as { ok?: boolean; data?: { status?: string } } | null;
+          active = body?.ok === true && body.data?.status === 'active';
+        }
+      } catch {
+        // No network or an unreadable answer: leave the card as it is.
+      }
+      if (active && !this.closed) await this.load(date);
+    })().finally(() => {
+      this.healthRun = null;
+    });
+    return this.healthRun;
   }
 
   // ---- sync ------------------------------------------------------------------------------
@@ -863,7 +920,12 @@ export class OfflineEngine {
       const next = applyMutations(boot, appliedMuts, { serverFlags: flags });
       this.boots.set(date, next);
       if (next !== boot) {
-        const record = { date, data: next, fetchedAt: this.now().toISOString() };
+        // Applying our own sets does not make the server's numbers newer.
+        const record = {
+          date,
+          data: next,
+          fetchedAt: this.bootFetched.get(date) ?? this.now().toISOString(),
+        };
         this.persist((s) => s.putBootstrap(record));
       }
     }
