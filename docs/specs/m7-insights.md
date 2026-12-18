@@ -1,6 +1,6 @@
 # Spec: M7 insights (your lifts next to your sleep, heart and activity)
 
-> **Status:** draft 2026-12-18. M7 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18 (all as recommended). Screens being drawn (1a, 2a, 2b).
+> **Status:** draft 2026-12-18. M7 comes before Launch (the maker, 2026-12-18). Questions answered 2026-12-18 (all as recommended). Screens approved 2026-12-18 (1a Ready card, 1g Ready sheet, 2a stalled mark, 2b stalled and sleep notes; review page `docs/design/m7-review.html`).
 
 ## Goal
 
