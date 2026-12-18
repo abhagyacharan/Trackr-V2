@@ -230,6 +230,16 @@
     scale: 0.96;
   }
 }
+@keyframes trackr-plate-fill {
+  from {
+    transform: scaleY(0);
+  }
+}
+@utility animate-plate-fill {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: trackr-plate-fill var(--duration-slow) var(--ease-out);
+}
 @utility animate-fade-in {
   animation: trackr-fade-in var(--duration-base) var(--ease-out);
 }

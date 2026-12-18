@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<!--
+0a Home: the Trackr website at / for signed-out visitors (maker, 2026-12-18; launch checklist 4.1). Concept: CHALK & IRON.
+Persuade mode (DESIGN.md): the same tokens, more expression. A standalone responsive page, not a kit frame:
+open it at any width. ?theme=dark|light (dark is home), ?state=default|ios|cancelled|offline, ?motion=reduce.
+
+The idea: the page is a barbell you load. The streak is the brand's signature (a plate per week), so the hero IS the streak:
+a halftone barbell drawn in code from our own logo geometry, and scrolling slides a plate on for each week.
+Then the gym's interval clock shows a PR land, the logbook explains the loop beside real screens, the Fitbit night is
+a full-bleed plate-blue band, and the footer is the wordmark cut into the rubber floor with a live gym clock.
+
+Motion (all from DESIGN.md's tokens; reduced motion: everything drawn in its end state, nothing moves):
+- Hero: pinned for 3 screen heights. Plates slide on along the sleeve (base 200 ms feel, scroll-driven), the bar sways ±3°.
+  Caption under it counts the weeks. Nothing waits: headline and buttons are there at once.
+- Clock: digits step 15 × 10 → 17.5 × 8 → 20 × 6 (one step every 700 ms, once, when in view); the PR lamp lights on the last.
+- Logbook (desktop): the phone stays pinned and swaps to the screen of the step in view (fade, fast 120 ms).
+- Sleep: the hypnogram draws left to right once in view (slow 320 ms × 3).
+- Footer clock: the time, live, colon blinking at 1 Hz (stops with reduced motion).
+- Smoothness pass (maker, 2026-12-18; patterns from Aceternity, 21st.dev, Framer marketplace, rebuilt in plain code):
+  the barbell renders on the GPU (WebGL, two passes: one texel per halftone cell, then the dots; 2D canvas fallback, ?gl=0),
+  scroll sets a target and the plates ease toward it every frame (110 ms time constant); headline lines rise on load
+  (transform only, readable from frame one); nav turns into a floating pill after the hero; headings and rows rise once
+  as they arrive; how-it-works cross-fades three preloaded screens and a beam tracks the steps; sleep numbers count up;
+  the footer is revealed under the page and its bar loads plates as it is uncovered; buttons breathe a ring on hover.
+
+Notes:
+- One primary per view: Start free (yellow) in the nav and in the hero; Continue with Google in the final block.
+- Halftone barbell: our own canvas renderer (raymarched SDF, dots sized by light), colours read from the tokens, so both
+  themes work. It is decoration (aria-hidden) with the story in text beside it.
+- Screens are real app screens with made-up data (prototypes in frames here; static images in the build). No real person.
+- Every data claim is from the privacy policy. Fitbit is invite-only (Request access = mailto FITBIT_ACCESS_CONTACT).
+- Install: Chrome/Android shows Install Trackr; iPhone Safari shows the Add to Home Screen steps; desktop: open it on your phone.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackr · Log the number you beat</title>
+<link rel="icon" href="../logo/trackr/icons-src/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../logo/trackr/png/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../logo/trackr/png/apple-touch-icon.png">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html, body { margin: 0; }
+  body { font-family: var(--font-body); color: var(--ink); background: var(--background); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: inherit; }
+  p, h1, h2, h3, ul, ol { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .rubber { background-color: var(--background); background-image: radial-gradient(var(--fleck) 1px, transparent 1.4px), radial-gradient(var(--fleck) 1px, transparent 1.4px); background-size: 13px 13px, 19px 19px; background-position: 0 0, 7px 9px; }
+  .disp { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: -.005em; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 var(--space-5); }
+  @media (min-width: 1024px) { .wrap { padding: 0 var(--space-12); } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--tap); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-full); font-weight: 800; font-size: var(--text-base); text-decoration: none; white-space: nowrap; transition: transform var(--duration-fast) var(--ease-out); }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1px var(--accent-edge); }
+  .btn-secondary { background: var(--well); color: var(--ink); }
+  .btn-ghost { background: none; color: var(--ink); }
+  .btn-big { min-height: 58px; padding: 0 var(--space-8); font-size: var(--text-lg); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .g { width: 22px; height: 22px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }
+  .g svg { width: 15px; height: 15px; }
+
+  /* nav */
+  .nav { position: fixed; inset: 0 0 auto; z-index: var(--z-sticky); }
+  .nav .wrap { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; }
+  .wm { font-family: var(--font-display); font-weight: 900; font-size: 28px; line-height: 1; text-transform: uppercase; display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; }
+  .wm i { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 6px var(--bore); }
+  .nav .links { display: none; gap: var(--space-6); margin-left: var(--space-10, 40px); font-weight: 700; font-size: var(--text-sm); }
+  .nav .links a { text-decoration: none; color: var(--muted); }
+  .nav .links a:hover { color: var(--ink); }
+  .nav .sp { flex: 1; }
+  .nav .signin { display: none; }
+  @media (min-width: 768px) { .nav .links { display: flex; } .nav .signin { display: inline-flex; } }
+  .nav::before { content: ""; position: absolute; inset: 0; background: var(--background); pointer-events: none; z-index: -1; box-shadow: 0 2px 0 var(--hairline); opacity: 0; transition: opacity var(--duration-base) var(--ease-out); }
+  .nav.solid::before { opacity: 1; }
+
+  /* 1 · the iron (hero, pinned) */
+  .iron { position: relative; height: 340vh; }
+  .iron .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+  .iron canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .iron .over { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding-top: 88px; padding-bottom: var(--space-8); }
+  @media (min-width: 1024px) { .iron .over { grid-template-rows: 1fr auto auto 1fr; padding-bottom: 0; } .iron .over > h1 { grid-row: 2; } .iron .over > div:empty { display: none; } .iron .over > .low { grid-row: 3; margin-top: var(--space-12); } }
+  .iron h1 { font-size: clamp(64px, 17.5vw, 260px); line-height: .82; }
+  @media (min-width: 1024px) { .iron h1 { font-size: clamp(96px, 9.4vw, 156px); } .iron .lede { max-width: 26ch; } }
+  .iron h1 span { display: block; }
+  .iron h1 .beat { color: var(--pr); }
+  .iron .low { display: grid; gap: var(--space-6); align-items: end; }
+  .iron .lede { font-size: var(--text-lg); line-height: 28px; font-weight: 600; color: var(--muted); max-width: 30ch; }
+  .iron .lede b { color: var(--ink); }
+  .iron .cta { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .iron .cta .alt { font-size: var(--text-sm); color: var(--muted); }
+  .iron .cta .alt a { color: var(--ink); font-weight: 700; }
+  .tally { justify-self: start; display: grid; gap: var(--space-2); }
+  .tally .wk { font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; text-transform: uppercase; }
+  .tally .why { font-size: var(--text-sm); color: var(--muted); max-width: 32ch; }
+  .tally .days { display: flex; gap: 6px; }
+  .tally .days i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); }
+  .tally .days i { width: 22px; height: 12px; border-radius: 3px; }
+  .tally .days i.on { background: var(--c, var(--ink)); box-shadow: none; }
+  @media (max-width: 1023px) { .tally { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--space-3); } .tally .why { grid-column: 1 / -1; } .iron .lede { font-size: var(--text-base); line-height: var(--leading-base); } .iron .low { gap: var(--space-4); } }
+  @media (min-width: 1024px) {
+    .iron .low { grid-template-columns: 1fr auto; }
+    .tally { justify-self: end; text-align: right; }
+    .tally .days { justify-content: flex-end; }
+  }
+  .note { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--well); font-size: var(--text-sm); font-weight: 600; max-width: 460px; }
+  .note p + p { color: var(--muted); font-weight: 500; }
+  .note svg { width: 20px; height: 20px; flex: none; color: var(--warning); }
+
+  /* 2 · the clock */
+  .clock { padding: 18vh 0 14vh; }
+  .clock .wrap { display: grid; gap: var(--space-12); align-items: center; }
+  @media (min-width: 1024px) { .clock .wrap { grid-template-columns: 1.25fr 1fr; } }
+  .housing { background: #0B0A09; border-radius: var(--radius-lg); padding: clamp(16px, 3vw, 40px); box-shadow: inset 0 0 0 2px #26221F, var(--shadow-float); }
+  .housing .bar { display: flex; justify-content: space-between; align-items: center; color: #6E6860; font-weight: 800; font-size: var(--text-xs); letter-spacing: .14em; text-transform: uppercase; margin-bottom: var(--space-4); }
+  .lamp { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .lamp i { width: 14px; height: 14px; border-radius: 50%; background: #2A1412; transition: background var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out); }
+  .lamp.on { color: var(--pr); }
+  .lamp.on i { background: var(--pr-fill); box-shadow: 0 0 0 4px rgba(216, 50, 44, .25); }
+  .seg7 { display: block; width: 100%; height: auto; }
+  .seg7 .off { fill: #160F0E; }
+  .seg7 .lit { fill: var(--pr-fill); }
+  .housing .sub { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: var(--space-4); }
+  .housing .sub span { font-size: var(--text-xs); color: #6E6860; font-weight: 700; padding: var(--space-2) 0; text-transform: uppercase; letter-spacing: .1em; }
+  .housing .sub span.now { color: #F3F0E9; }
+  .big2 { font-size: clamp(48px, 8vw, 112px); line-height: .86; }
+  .big2 .r { color: var(--pr); }
+  .copy { margin-top: var(--space-6); font-size: var(--text-lg); line-height: 30px; color: var(--muted); font-weight: 500; max-width: 34ch; }
+  .copy b { color: var(--ink); font-weight: 700; }
+
+  /* 3 · the logbook */
+  .book { padding: 8vh 0 14vh; }
+  .book .head { font-size: clamp(48px, 9vw, 128px); line-height: .86; margin-bottom: var(--space-12); }
+  .book .head span { color: var(--accent-ink); }
+  .book .grid { display: grid; gap: var(--space-16); }
+  .step { display: grid; gap: var(--space-6); }
+  .step .n { font-family: var(--font-display); font-weight: 900; font-size: clamp(96px, 14vw, 200px); line-height: .8; color: transparent; -webkit-text-stroke: 2px var(--hairline); }
+  .step h3 { font-family: var(--font-display); font-weight: 900; font-size: var(--text-2xl); line-height: var(--leading-2xl); text-transform: uppercase; margin-top: var(--space-3); }
+  .step p { margin-top: var(--space-4); font-size: var(--text-lg); line-height: 30px; color: var(--muted); max-width: 32ch; }
+  .step p b { color: var(--ink); }
+  .phone { width: 300px; height: 649px; border-radius: 44px; overflow: hidden; background: var(--background); box-shadow: 0 0 0 8px var(--well), 0 0 0 9px var(--hairline), var(--shadow-float); position: relative; flex: none; }
+  .phone iframe { position: absolute; inset: 0; width: 390px; height: 844px; border: 0; transform: scale(.7692); transform-origin: 0 0; pointer-events: none; transition: opacity var(--duration-fast) var(--ease-out); }
+  .step .phone { justify-self: center; }
+  .stage { display: none; }
+  @media (min-width: 1024px) {
+    .book .cols { display: grid; grid-template-columns: 1fr 420px; gap: var(--space-16); }
+    .book .grid { gap: 0; }
+    .step { min-height: 90vh; align-content: center; }
+    .step .phone { display: none; }
+    .stage { display: block; position: sticky; top: calc(50vh - 324px); height: 649px; }
+    .stage .phone { margin: 0 auto; }
+    .step:not(.cur) { opacity: .35; }
+    .step { transition: opacity var(--duration-base) var(--ease-out); }
+  }
+
+  /* 4 · the night (plate blue, full bleed) */
+  .night { background: var(--act-fill); color: #fff; padding: 16vh 0; position: relative; overflow: hidden; }
+  .night .k { font-weight: 800; font-size: var(--text-sm); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+  .night h2 { font-size: clamp(52px, 7.6vw, 112px); line-height: .86; margin-top: var(--space-4); }
+  .night .split { display: grid; gap: var(--space-12); align-items: center; }
+  @media (min-width: 1024px) { .night .split { grid-template-columns: 1fr 340px; gap: var(--space-16); } }
+  .night .shot { justify-self: center; }
+  .night .shot .phone { box-shadow: 0 0 0 8px rgba(255,255,255,.14), 0 0 0 9px rgba(255,255,255,.28), 0 24px 48px rgba(0,0,0,.3); }
+  .night .p { margin-top: var(--space-6); font-size: var(--text-lg); line-height: 30px; max-width: 40ch; color: rgba(255, 255, 255, .86); }
+  .night .p b { color: #fff; }
+  .hyp { margin: var(--space-16) 0 0; width: 100%; height: auto; display: block; }
+  .hyp path { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+  .hyp text { fill: rgba(255, 255, 255, .7); font: 700 12px var(--font-body); letter-spacing: .1em; text-transform: uppercase; }
+  .hyp .grid line { stroke: rgba(255, 255, 255, .16); stroke-width: 1; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-8) var(--space-6); margin-top: var(--space-12); }
+  @media (min-width: 1024px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+  .stat b { display: block; font-family: var(--font-display); font-weight: 900; font-size: clamp(56px, 7vw, 104px); line-height: .9; }
+  .stat b small { font-size: .4em; margin-left: 4px; }
+  .stat > span { display: block; margin-top: var(--space-2); font-size: var(--text-sm); font-weight: 700; color: rgba(255, 255, 255, .8); }
+  .night .invite { margin-top: var(--space-12); font-size: var(--text-sm); font-weight: 600; color: rgba(255, 255, 255, .86); }
+  .night .invite a { color: #fff; font-weight: 800; }
+
+
+  /* Fitbit: three real screens on the blue, then the gate */
+  .fit { display: grid; grid-auto-flow: column; grid-auto-columns: 300px; gap: var(--space-8); margin-top: var(--space-12); overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 4px 24px; margin-inline: -4px; scrollbar-width: none; }
+  .fit::-webkit-scrollbar { display: none; }
+  @media (min-width: 1024px) { .fit { justify-content: space-between; overflow: visible; } }
+  .fit figure { margin: 0; scroll-snap-align: start; display: grid; gap: var(--space-4); }
+  .fit .phone { box-shadow: 0 0 0 8px rgba(255,255,255,.14), 0 0 0 9px rgba(255,255,255,.28), 0 20px 40px rgba(0,0,0,.28); }
+  .fit figcaption { color: rgba(255,255,255,.86); font-size: var(--text-sm); line-height: var(--leading-sm); max-width: 30ch; }
+  .fit figcaption b { display: block; font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; text-transform: uppercase; color: #fff; margin-bottom: var(--space-1); }
+  .gate { margin-top: var(--space-8); display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-5) var(--space-6) var(--space-6); border-radius: var(--radius-lg); background: rgba(0,0,0,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); max-width: 52ch; }
+  .gate .gt { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; text-transform: uppercase; color: #fff; }
+  .gate .gt svg { width: 22px; height: 22px; flex: none; }
+  .gate p { color: rgba(255,255,255,.9); line-height: var(--leading-base); text-wrap: pretty; }
+  .gate .sub { font-size: var(--text-sm); }
+  .gate .btn { margin-top: var(--space-3); }
+  .btn-white { background: #fff; color: #102A66; }
+  .btn-white::after { border-color: #fff; }
+
+  /* 5 · yours */
+  .yours { padding: 16vh 0 10vh; }
+  .yours h2 { font-size: clamp(48px, 9vw, 128px); line-height: .86; }
+  .yours h2 span { color: var(--good); }
+  .vows { margin-top: var(--space-12); border-top: 2px solid var(--hairline); }
+  .vows li { display: grid; grid-template-columns: 56px 1fr; gap: var(--space-4); align-items: baseline; padding: var(--space-6) 0; border-bottom: 2px solid var(--hairline); }
+  .vows .n { font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); color: var(--good); }
+  .vows .t { font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 4vw, 56px); line-height: 1; text-transform: uppercase; }
+  .vows .d { grid-column: 2; font-size: var(--text-base); color: var(--muted); margin-top: var(--space-2); }
+  @media (min-width: 1024px) { .vows li { grid-template-columns: 96px 1fr 1fr; } .vows .d { grid-column: 3; margin: 0; } }
+  .legal-links { display: flex; gap: var(--space-2); margin-top: var(--space-6); flex-wrap: wrap; }
+
+  /* 6 · start */
+  .start { padding: 10vh 0 16vh; }
+  .start .card { background: var(--surface); border-radius: var(--radius-xl); padding: clamp(20px, 4.4vw, 64px); display: grid; gap: var(--space-10, 40px); }
+  @media (min-width: 1024px) { .start .card { grid-template-columns: 1.25fr 1fr; align-items: center; } }
+  .start h2 span { color: var(--accent-ink); }
+  .start .pitch .sub { margin-top: var(--space-5); font-size: var(--text-lg); line-height: 30px; color: var(--muted); max-width: 40ch; }
+  .start .first { margin-top: var(--space-8); display: grid; gap: var(--space-4) var(--space-6); }
+  @media (min-width: 640px) { .start .first { grid-template-columns: 1fr 1fr; } }
+  .start .first li { display: grid; grid-template-columns: 10px 1fr; column-gap: var(--space-3); }
+  .start .first li::before { content: ""; grid-row: 1 / 3; width: 10px; border-radius: 3px; background: var(--c); }
+  .start .first b { font-weight: 800; }
+  .start .first span { color: var(--muted); font-size: var(--text-sm); }
+  .start .join { background: var(--well); border-radius: var(--radius-lg); padding: clamp(20px, 3vw, 36px); display: grid; gap: var(--space-4); }
+  .start .join .mark { width: 72px; height: 72px; justify-self: center; }
+  .start .join .jt { text-align: center; font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); text-transform: uppercase; line-height: 1; }
+  .start .join .btn-secondary { background: var(--surface); }
+  .start .join .inst { margin: 0; padding-top: var(--space-4); border-top: 1px solid var(--hairline); }
+  .start h2 { font-size: clamp(56px, 9vw, 136px); line-height: .84; }
+  .start .acts { display: grid; gap: var(--space-3); }
+  .start .acts .btn { width: 100%; }
+  .start .alt { text-align: center; font-size: var(--text-sm); color: var(--muted); }
+  .start .alt a { color: var(--ink); font-weight: 700; }
+  .start .legal { text-align: center; font-size: var(--text-xs); color: var(--muted); }
+  .start .legal a { color: var(--ink); }
+  .inst { margin-top: var(--space-8); display: grid; gap: var(--space-3); font-size: var(--text-sm); color: var(--muted); }
+  .inst ol { display: grid; gap: var(--space-2); }
+  .inst li { display: flex; gap: var(--space-3); align-items: center; color: var(--ink); font-weight: 600; }
+  .inst li b { font-family: var(--font-display); font-weight: 900; font-size: var(--text-lg); width: 20px; }
+
+  /* footer: the floor */
+  .floor { position: relative; overflow: hidden; border-top: 2px solid var(--hairline); padding-top: var(--space-16); }
+  .floor .top { display: grid; gap: var(--space-12); }
+  @media (min-width: 1024px) { .floor .top { grid-template-columns: 1fr 1.6fr; } }
+  .floor .say { font-family: var(--font-display); font-weight: 900; font-size: var(--text-xl); line-height: 1; text-transform: uppercase; max-width: 16ch; }
+  .floor .gc { margin-top: var(--space-6); display: inline-grid; gap: var(--space-2); background: #0B0A09; border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); box-shadow: inset 0 0 0 2px #26221F; }
+  .floor .gc span { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #6E6860; }
+  .floor .gc svg { height: 44px; width: auto; display: block; }
+  .floor .cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-8); }
+  @media (min-width: 768px) { .floor .cols { grid-template-columns: repeat(3, 1fr); } }
+  .floor h4 { margin: 0 0 var(--space-3); font-size: var(--text-xs); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .floor .cols a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; font-weight: 600; }
+  .floor .cols a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .floor .meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-12); font-size: var(--text-xs); color: var(--muted); }
+  .giant { position: relative; margin-top: var(--space-8); height: clamp(120px, 27vw, 400px); }
+  .giant .word { position: absolute; left: 50%; bottom: -.16em; transform: translateX(-50%); font-family: var(--font-display); font-weight: 900; font-size: clamp(160px, 36vw, 540px); line-height: .8; text-transform: uppercase; letter-spacing: -.01em; white-space: nowrap; color: var(--well); }
+  .giant .plates { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 4px; }
+  .giant canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn, .phone iframe, .step { transition: none; } }
+  /* ---------- smoothness pass (2026-12-18): library-style moments, all from tokens ---------- */
+  /* buttons: a ring that breathes out on hover (as in 21st.dev / Aceternity hover borders), press scales in */
+  .btn { position: relative; isolation: isolate; }
+  /* the ring grows by the same 5 px on every side (inset, not scale), so its corners stay as round as the button's */
+  .btn::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-full); border: 2px solid currentColor; opacity: 0; pointer-events: none; transition: inset 260ms var(--ease-out), opacity 200ms ease-out; }
+  .btn-primary::after { border-color: var(--accent); }
+  @media (hover: hover) and (pointer: fine) { .btn:not([disabled]):hover::after { opacity: 1; inset: -5px; } }
+  .btn:not([disabled]):active { transform: scale(.97); }
+
+  /* nav: one fixed bar; solid once the hero is behind you; the section you are in is lit */
+  .nav .logo { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .nav .logo img { height: 32px; width: auto; display: block; }
+  .nav .links a { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); transition: color 200ms ease-out; }
+  .nav .links a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 3px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--ease-out); }
+  .nav .links a[aria-current="true"] { color: var(--ink); }
+  .nav .links a[aria-current="true"]::after { transform: scaleX(1); }
+  /* hero: the headline lines rise into place on load. Transform only: the words are readable from the first frame. */
+  .js-motion .iron h1 > span { transform: translateY(.42em); transition: transform 900ms var(--ease-out); }
+  .js-motion .iron h1 > span:nth-child(2) { transition-delay: 70ms; } .js-motion .iron h1 > span:nth-child(3) { transition-delay: 140ms; }
+  .js-motion.loaded .iron h1 > span { transform: none; }
+  .js-motion .iron .low { transform: translateY(16px); transition: transform 900ms var(--ease-out) 200ms; }
+  .js-motion.loaded .iron .low { transform: none; }
+  .tally .wk { transition: color 200ms ease-out; }
+  .tally .days i { transition: background-color 240ms var(--ease-out), box-shadow 240ms var(--ease-out), transform 240ms var(--ease-out); }
+  .tally .days i.on { transform: scaleY(1.25); }
+
+  /* section headings and rows rise as they arrive (Aceternity "text reveal", short, once) */
+  .js-motion [data-rise] { transform: translateY(28px); opacity: .001; transition: transform 800ms var(--ease-out), opacity 600ms ease-out; transition-delay: calc(var(--i, 0) * 70ms); }
+  .js-motion [data-rise].in { transform: none; opacity: 1; }
+
+  /* how it works: three screens stacked, the next one cross-fades and settles (Aceternity "sticky scroll reveal") */
+  .stage .phone .screen { position: absolute; inset: 0; opacity: 0; transform: scale(1.04); transition: opacity 420ms var(--ease-out), transform 620ms var(--ease-out); }
+  .stage .phone .screen.on { opacity: 1; transform: none; }
+  .stage .phone .screen iframe { transition: none; }
+  @media (min-width: 1024px) {
+    .book .grid { position: relative; padding-left: var(--space-8); }
+    .book .grid::before, .book .grid .beam { content: ""; position: absolute; left: 0; top: 10vh; width: 3px; border-radius: 2px; }
+    .book .grid::before { bottom: 10vh; background: var(--hairline); }
+    .book .grid .beam { height: calc((100% - 20vh) * var(--beam, 0)); background: var(--accent-ink); }
+    .step .n { transition: color 400ms var(--ease-out), -webkit-text-stroke-color 400ms var(--ease-out); }
+    .step.cur .n { -webkit-text-stroke-color: var(--accent-ink); }
+  }
+
+  /* vows: the row tones up under the pointer and the number steps in */
+  .vows li { transition: background-color 260ms var(--ease-out), padding 360ms var(--ease-out); border-radius: var(--radius-md); }
+  .vows .n { transition: transform 360ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) { .vows li:hover { background-color: var(--surface); padding-left: var(--space-4); padding-right: var(--space-4); } .vows li:hover .n { transform: translateX(4px); } }
+
+  /* footer reveal: the page lifts off a floor that was there all along (Framer "reveal footer") */
+  main { position: relative; z-index: 1; }
+  .reveal-foot main { background-color: var(--background); box-shadow: 0 24px 48px -24px rgba(0,0,0,.5); }
+  .reveal-foot .floor { position: sticky; bottom: 0; z-index: 0; }
+
+  @media (prefers-reduced-motion: reduce) { .btn::after, .nav, .nav .wrap, .stage .phone .screen, .vows li, .vows .n { transition: none !important; } }
+
+</style>
+</head>
+<body class="rubber" id="top">
+<a class="sr" href="#main" style="position:absolute;left:-9999px">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Trackr, back to the top"><img id="logo" src="../logo/trackr/svg/trackr-horizontal-dark.svg" alt="Trackr" width="148" height="37"></a>
+    <nav class="links" aria-label="Sections"><a href="#how">How it works</a><a href="#night">Fitbit</a><a href="#yours">Your data</a><a href="#start">Start</a></nav>
+    <span class="sp"></span>
+    <a class="btn btn-ghost signin" href="0d-sign-in.html">Sign in</a>
+    <a class="btn btn-primary" href="#start" data-off>Start free</a>
+  </div>
+</header>
+
+<main id="main" class="rubber">
+  <!-- 1 · the iron -->
+  <section class="iron" aria-label="Log the number you beat">
+    <div class="pin">
+      <canvas id="iron" aria-hidden="true"></canvas>
+      <div class="over wrap">
+        <h1 class="disp"><span>Log the</span><span>number</span><span>you <span class="beat" style="display:inline">beat.</span></span></h1>
+        <div></div>
+        <div class="low">
+          <div style="display:grid;gap:var(--space-5)">
+            <div id="heroNote"></div>
+            <p class="lede">A gym log for people who lift. <b>Two taps between sets.</b> A PR that flags itself. A streak that <b>forgives the days you miss.</b></p>
+            <div class="cta">
+              <a class="btn btn-primary btn-big" href="#start" data-off>Start free</a>
+              <span class="alt">Have an account? <a href="0d-sign-in.html">Sign in</a></span>
+            </div>
+          </div>
+          <div class="tally" aria-live="polite">
+            <span class="wk disp" id="wk">Empty bar</span>
+            <span class="days" aria-hidden="true" id="days"></span>
+            <span class="why" id="why">Scroll to train. One plate goes on for every week you hit your target.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · the clock -->
+  <section class="clock" aria-labelledby="clock-h">
+    <div class="wrap">
+      <div class="housing" aria-hidden="true">
+        <div class="bar"><span>Incline dumbbell press · kg × reps</span><span class="lamp" id="lamp"><i></i>PR</span></div>
+        <svg class="seg7" id="seg" viewBox="0 0 640 160"></svg>
+        <div class="sub"><span data-i="0">15 × 10</span><span data-i="1">17.5 × 8</span><span data-i="2">20 × 6</span></div>
+      </div>
+      <div>
+        <h2 class="disp big2" id="clock-h" data-rise>The PR <span class="r">flags itself.</span></h2>
+        <p class="copy" data-rise style="--i:1">Beat your best at a rep count, or your best estimated 1-rep max, and <b>the set turns red</b>. No ticking boxes, no claiming it. The bar remembers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · the logbook -->
+  <section class="book" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <h2 class="disp head" id="how-h" data-rise>How it <span>works</span></h2>
+      <div class="cols">
+        <ol class="grid"><span class="beam" aria-hidden="true"></span>
+          <li class="step cur" data-src="0j-pick-split.html?state=filled">
+            <div><span class="n" aria-hidden="true">01</span><h3>Your split, in order</h3>
+            <p>Full body, Upper/Lower, Push Pull Legs or a Bro split, then make it yours. Today shows <b>the day after the one you last trained</b>, so a skipped day never throws your week.</p></div>
+            <div class="phone"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-f="0j-pick-split.html?state=filled"></iframe></div>
+          </li>
+          <li class="step" data-src="1a-today.html?state=filled">
+            <div><span class="n" aria-hidden="true">02</span><h3>Today, ready when you are</h3>
+            <p>Open Trackr and today's workout is waiting, with <b>this week's plate filling</b> as you train and <b>your daily habits</b> to tick off: creatine, protein, water, whatever you track.</p></div>
+            <div class="phone"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-f="1a-today.html?state=filled"></iframe></div>
+          </li>
+          <li class="step" data-src="1b-log-sheet.html?state=pr">
+            <div><span class="n" aria-hidden="true">03</span><h3>Two taps to log</h3>
+            <p>Weight and reps fill in from last time. Tap Log set. <b>No signal in the gym?</b> It saves on the phone and syncs when you're back.</p></div>
+            <div class="phone"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-f="1b-log-sheet.html?state=pr"></iframe></div>
+          </li>
+          <li class="step" data-src="2b-lift.html?state=filled">
+            <div><span class="n" aria-hidden="true">04</span><h3>Watch it climb</h3>
+            <p>Every lift gets its chart, its best at every rep count and <b>every session you ever logged</b>.</p></div>
+            <div class="phone"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-f="2b-lift.html?state=filled"></iframe></div>
+          </li>
+        </ol>
+        <div class="stage" aria-hidden="true"><div class="phone" id="stage"><div class="screen on"><iframe tabindex="-1" data-f="0j-pick-split.html?state=filled"></iframe></div><div class="screen"><iframe tabindex="-1" loading="lazy" data-f="1a-today.html?state=filled"></iframe></div><div class="screen"><iframe tabindex="-1" loading="lazy" data-f="1b-log-sheet.html?state=pr"></iframe></div><div class="screen"><iframe tabindex="-1" loading="lazy" data-f="2b-lift.html?state=filled"></iframe></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · the night -->
+  <section class="night" id="night" aria-labelledby="night-h">
+    <div class="wrap split">
+      <div class="say">
+        <p class="k">With a Fitbit</p>
+        <h2 class="disp" id="night-h" data-rise>Next to how<br>you slept.</h2>
+        <p class="p" data-rise style="--i:1">Connect a Fitbit through Google and Trackr puts <b>steps, active minutes, calories and distance</b>, plus <b>sleep, resting heart rate and HRV</b>, beside your gym days. So when Thursday's bench felt heavy, you can see why.</p>
+        <div class="gate" data-rise style="--i:2">
+          <p class="gt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Invite-only for now</p>
+          <p>Google is still reviewing Trackr, so only accounts on the test list can connect a Fitbit. Everything else works without it.</p>
+          <p class="sub">Want in? Ask the maker to add your Google account.</p>
+          <a class="btn btn-white" href="mailto:a.bhagyacharan@gmail.com?subject=Trackr%20Fitbit%20access&amp;body=Please%20add%20this%20Google%20account%20to%20the%20Fitbit%20test%20list%3A%20">Request access</a>
+        </div>
+      </div>
+      <div class="shot" data-rise style="--i:1"><div class="phone"><iframe tabindex="-1" aria-hidden="true" loading="lazy" data-f="3a-activity.html?state=filled"></iframe></div></div>
+    </div>
+    <svg class="hyp" id="hyp" viewBox="0 0 1440 260" preserveAspectRatio="none" role="img" aria-label="A night's sleep from 23:18 to 06:52, moving between awake, REM, light and deep sleep"></svg>
+  </section>
+
+  <!-- 5 · yours -->
+  <section class="yours" id="yours" aria-labelledby="yours-h">
+    <div class="wrap">
+      <h2 class="disp" id="yours-h" data-rise>Your data.<br><span>Your bar.</span></h2>
+      <ol class="vows">
+        <li data-rise style="--i:0"><span class="n">01</span><span class="t">No ads. Not sold.</span><span class="d">Trackr has no ads, does not sell your data and does not use it to train AI.</span></li>
+        <li data-rise style="--i:1"><span class="n">02</span><span class="t">Take it all with you</span><span class="d">Export everything as JSON or CSV, any time, from Settings.</span></li>
+        <li data-rise style="--i:2"><span class="n">03</span><span class="t">Unplug Fitbit</span><span class="d">Disconnect Google and every synced day is deleted.</span></li>
+        <li data-rise style="--i:3"><span class="n">04</span><span class="t">Leave clean</span><span class="d">Delete your account and everything goes with it.</span></li>
+      </ol>
+      <div class="legal-links"><a class="btn btn-secondary" href="https://trackr.abhagyacharan.xyz/privacy">Privacy policy</a><a class="btn btn-ghost" href="https://trackr.abhagyacharan.xyz/terms">Terms</a></div>
+    </div>
+  </section>
+
+  <!-- 6 · start -->
+  <section class="start" id="start" aria-labelledby="start-h">
+    <div class="wrap">
+      <div class="card" data-rise>
+        <div class="pitch">
+          <h2 class="disp" id="start-h">Start with today's <span>lift.</span></h2>
+          <p class="sub">About a minute: say how you train, pick a split, log your first set. The bar starts loading this week.</p>
+          <ol class="first">
+            <li style="--c:var(--pr-fill)"><b>Free</b><span>No ads, no trial, no card.</span></li>
+            <li style="--c:var(--act-fill)"><b>Installs like an app</b><span>From the browser. No app store.</span></li>
+            <li style="--c:var(--accent)"><b>Works in the basement</b><span>Logs offline, syncs when you're back.</span></li>
+            <li style="--c:var(--good)"><b>Yours to take</b><span>Export or delete it all, any time.</span></li>
+          </ol>
+        </div>
+        <div class="join">
+          <img class="mark" id="mark" src="../logo/trackr/svg/trackr-mark-dark.svg" alt="" width="72" height="72">
+          <p class="jt">Create your free account</p>
+          <div class="acts" id="acts"></div>
+          <div class="inst" id="inst"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="floor" aria-label="Footer">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <p class="say">Free. Installable. Built by one lifter.</p>
+        <div class="gc" aria-label="The time now"><span>Gym clock · your time</span><svg id="gclock" viewBox="0 0 330 100" aria-hidden="true"></svg></div>
+      </div>
+      <div class="cols">
+        <div><h4>Trackr</h4><a href="#how">How it works</a><a href="#night">Fitbit</a><a href="#start">Install</a><a href="0d-sign-in.html">Sign in</a></div>
+        <div><h4>Your data</h4><a href="https://trackr.abhagyacharan.xyz/privacy">Privacy policy</a><a href="https://trackr.abhagyacharan.xyz/terms">Terms</a><a href="#yours">Export and delete</a></div>
+        <div><h4>Made by</h4><a href="https://abhagyacharan.xyz">Bhagya Charan Aela</a><a href="https://github.com/abhagyacharan/Trackr-V2">Source on GitHub</a><a href="mailto:a.bhagyacharan@gmail.com?subject=Trackr%20Fitbit%20access&amp;body=Please%20add%20this%20Google%20account%20to%20the%20Fitbit%20test%20list%3A%20">Request Fitbit access</a></div>
+      </div>
+    </div>
+    <div class="meta"><span>© 2026 Trackr</span><span>Log the number you beat.</span></div>
+  </div>
+  <div class="giant" aria-hidden="true"><span class="word">Trackr</span><canvas id="floorbar"></canvas></div>
+</footer>
+
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') || 'dark';
+  const state = q.get('state') || 'default';
+  const reduce = q.get('motion') === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const theme = document.documentElement.dataset.theme;
+  const off = state === 'offline';
+
+  /* ---------- states ---------- */
+  const G = '<span class="g"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.8H1.8v3A11.5 11.5 0 0 0 12 23.5z"/><path fill="#FBBC05" d="M5.6 14.1a6.9 6.9 0 0 1 0-4.3v-3H1.8a11.5 11.5 0 0 0 0 10.3z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3c.9-2.8 3.4-5.2 6.4-5.2z"/></svg></span>';
+  const warn = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01"/></svg>';
+  const note = (t, d) => `<div class="note" role="alert">${warn}<div><p>${t}</p><p>${d}</p></div></div>`;
+  const err = state === 'cancelled' ? note('Google sign-in was cancelled', 'Try again, or sign up with your email.') : off ? note('Needs a connection', 'Signing up needs the internet. Check your signal and try again.') : '';
+  document.getElementById('heroNote').innerHTML = state === 'offline' ? err : '';
+  document.getElementById('acts').innerHTML = `${state === 'cancelled' || off ? err : ''}
+    <button class="btn btn-primary btn-big"${off ? ' disabled' : ''}>${G}Continue with Google</button>
+    <button class="btn btn-secondary btn-big"${off ? ' disabled' : ''}>Sign up with email</button>
+    <p class="alt">Have an account? <a href="0d-sign-in.html">Sign in</a></p>
+    <p class="legal">Free. By continuing you agree to the <a href="https://trackr.abhagyacharan.xyz/terms">Terms</a> and <a href="https://trackr.abhagyacharan.xyz/privacy">Privacy policy</a>.</p>`;
+  const wide = innerWidth >= 1024;
+  document.getElementById('inst').innerHTML = state === 'ios'
+    ? `<p>Put it on your home screen. In Safari:</p><ol><li><b>1</b>Tap Share</li><li><b>2</b>Tap Add to Home Screen</li><li><b>3</b>Tap Add</li></ol>`
+    : wide ? `<p>It installs like an app: open <b style="color:var(--ink)">trackr.abhagyacharan.xyz</b> on your phone. No app store.</p>`
+    : `<p>It installs like an app. No app store.</p><button class="btn btn-secondary" style="justify-self:start"${off ? ' disabled' : ''}>Install Trackr</button>`;
+  if (off) document.querySelectorAll('[data-off]').forEach((a) => a.setAttribute('aria-disabled', 'true'));
+
+  /* ---------- real screens in frames ---------- */
+  const fsrc = (f) => `${f}&theme=${theme}&view=phone&bare=1`;
+  document.querySelectorAll('iframe[data-f]').forEach((f) => { f.src = fsrc(f.dataset.f); });
+  // a frame can open further down its screen: data-scroll names the first heading that holds that word
+  document.querySelectorAll('iframe[data-scroll]').forEach((f) => f.addEventListener('load', () => {
+    try {
+      const d = f.contentDocument, word = f.dataset.scroll.toLowerCase();
+      if (word === 'end') { const sc = d.scrollingElement; f.contentWindow.scrollTo(0, sc.scrollHeight); [...d.querySelectorAll('*')].forEach((e) => { if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight; }); return; }
+      const h = [...d.querySelectorAll('h2, h3, .sec-h, .lbl, p')].find((e) => e.textContent.trim().toLowerCase().startsWith(word));
+      if (h) f.contentWindow.scrollTo(0, Math.max(0, h.getBoundingClientRect().top + f.contentWindow.scrollY - 16));
+    } catch (e) { /* another origin: leave it at the top */ }
+  }));
+
+  /* ---------- 1 · the halftone barbell ---------- */
+  const PL = () => [css('--pr-fill'), css('--act-fill'), css('--accent'), css('--good'), css('--accent')];
+  const hex = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  function Iron(canvas, opts) {
+    let ctx = null;
+    let W, H, dpr, cell, cols, rows, scale, cx, cy;
+    const o = Object.assign({ plates: 4, fill: 0.75, yaw: -0.62, pitch: 0.32, zoom: 1, cy: 0.52 }, opts);
+    let prog = reduce ? 1 : 0, sway = 0;
+    const size = () => {
+      dpr = Math.min(2, devicePixelRatio || 1);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr; if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cell = o.cell || (W < 600 ? 7 : W < 1100 ? 9 : 10);
+      cols = Math.ceil(W / cell); rows = Math.ceil(H / cell);
+      scale = Math.min(W / (W < 600 ? 2.6 : 4.2), H / 2.7) * o.zoom; cx = W * (W < 600 ? 0.5 : 0.52); cy = H * o.cy;
+      if (o.frame) { const f = o.frame(W, H); cx = f.cx; cy = f.cy; scale = f.scale; if (f.yaw != null) o.yaw = f.yaw; if (f.pitch != null) o.pitch = f.pitch; }
+    };
+    // scene in world space: bar along x
+    const R = 0.92, T = 0.055, SEAT = 0.98, GAP = 0.125, END = 2.2;
+    const cyl = (px, py, pz, r, h) => { const dx = Math.hypot(py, pz) - r, dy = Math.abs(px) - h; return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)); };
+    let slide = [];
+    const sceneD = (x, y, z, wantId) => {
+      let d = cyl(x, y, z, 0.045, 2.35), id = 9;
+      const ax = Math.abs(x);
+      let e = cyl(ax - 1.55, y, z, 0.085, 0.62); if (e < d) { d = e; id = 9; }
+      e = cyl(ax - 0.86, y, z, 0.15, 0.045); if (e < d) { d = e; id = 9; }
+      for (let i = 0; i < 5; i++) {
+        const s = slide[i]; if (s <= 0) continue;
+        const px = SEAT + i * GAP + (1 - s) * (END - SEAT - i * GAP + 0.6);
+        const r = i < 4 ? R - i * 0.03 : R;
+        let pd = cyl(ax - px, y, z, r, T);
+        if (i === 4) { // this week's plate: filled from the floor up to `fill`, the rest an outline
+          const cut = y - (-r + 2 * r * o.fill);
+          const solid = Math.max(pd, cut);
+          const ring = Math.max(pd, -(Math.hypot(y, z) - (r - 0.05)));
+          pd = Math.min(solid, ring);
+        }
+        if (pd < d) { d = pd; id = i; }
+      }
+      return wantId ? [d, id] : d;
+    };
+    const draw2D = () => {
+      if (!W) return;
+      if (!ctx) { ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      ctx.clearRect(0, 0, W, H);
+      const plates = PL().map(hex), ink = hex(css('--muted').length === 7 ? css('--muted') : '#ABA59B');
+      const per = 0.7 / Math.max(1, o.plates);
+      slide = [0, 1, 2, 3, 4].map((i) => {
+        if (i >= o.plates + 1) return 0;
+        const t = (prog - 0.04 - i * per) / (per * 0.9);
+        const v = Math.max(0, Math.min(1, t));
+        return 1 - Math.pow(1 - v, 3);
+      });
+      const yaw = o.yaw + sway, pitch = o.pitch;
+      const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      // camera space (u,v,w) -> world: rotate by pitch about x then yaw about y
+      const toW = (u, v, w) => { const y1 = v * cp - w * sp, z1 = v * sp + w * cp; return [u * cyw + z1 * syw, y1, -u * syw + z1 * cyw]; };
+      const dir = toW(0, 0, 1), L = (() => { const l = toW(-0.45, 0.75, -0.5); const n = Math.hypot(...l); return l.map((c) => c / n); })();
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const u = ((i + 0.5) * cell - cx) / scale, v = -((j + 0.5) * cell - cy) / scale;
+          if (Math.abs(v) > 1.6) continue;
+          let [x, y, z] = toW(u, v, -4);
+          let t = 0, hit = false;
+          for (let k = 0; k < 56; k++) {
+            const d = sceneD(x + dir[0] * t, y + dir[1] * t, z + dir[2] * t);
+            if (d < 0.004) { hit = true; break; }
+            t += d; if (t > 8) break;
+          }
+          if (!hit) continue;
+          x += dir[0] * t; y += dir[1] * t; z += dir[2] * t;
+          const id = sceneD(x, y, z, true)[1], ep = 0.01;
+          const nx = sceneD(x + ep, y, z) - sceneD(x - ep, y, z), ny = sceneD(x, y + ep, z) - sceneD(x, y - ep, z), nz = sceneD(x, y, z + ep) - sceneD(x, y, z - ep);
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          let sh = 0.34 + 0.66 * Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
+          const c = id === 9 ? ink : plates[id];
+          const a = id === 9 ? 1 : Math.min(1, slide[id] * 1.4);
+          const rad = cell * 0.5 * Math.pow(sh, 0.7) * 0.98;
+          if (rad < 0.6) continue;
+          ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+          ctx.beginPath(); ctx.arc((i + 0.5) * cell, (j + 0.5) * cell, rad, 0, 6.2832); ctx.fill();
+        }
+      }
+    };
+
+    // GPU path: pass 1 raymarches one texel per halftone cell into a small texture; pass 2 draws the dots from it.
+    let gl = null, P1, P2, tex, fbo, gw = 0, gh = 0, U1 = {}, U2 = {};
+    const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    const FS1 = `precision highp float;
+uniform vec2 uGrid;uniform float uCell,uScale,uYaw,uPitch,uFill;uniform vec2 uC;uniform float uS[5];
+const float R=.92,T=.055,SEAT=.98,GAP=.125,END=2.2;
+float cyl(vec3 p,float r,float h){float dx=length(p.yz)-r,dy=abs(p.x)-h;return min(max(dx,dy),0.)+length(max(vec2(dx,dy),0.));}
+vec2 scene(vec3 p){float d=cyl(p,.045,2.35),id=9.;vec3 a=vec3(abs(p.x),p.y,p.z);
+ d=min(d,cyl(a-vec3(1.55,0.,0.),.085,.62));d=min(d,cyl(a-vec3(.86,0.,0.),.15,.045));
+ for(int i=0;i<5;i++){float s=uS[i];if(s<=0.)continue;float fi=float(i);
+  float px=SEAT+fi*GAP+(1.-s)*(END-SEAT-fi*GAP+.6);float r=i<4?R-fi*.03:R;float pd=cyl(a-vec3(px,0.,0.),r,T);
+  if(i==4){float solid=max(pd,p.y-(-r+2.*r*uFill));float ring=max(pd,-(length(p.yz)-(r-.05)));pd=min(solid,ring);}
+  if(pd<d){d=pd;id=fi;}}
+ return vec2(d,id);}
+vec3 toW(vec3 c){float cy=cos(uYaw),sy=sin(uYaw),cp=cos(uPitch),sp=sin(uPitch);float y1=c.y*cp-c.z*sp,z1=c.y*sp+c.z*cp;return vec3(c.x*cy+z1*sy,y1,-c.x*sy+z1*cy);}
+void main(){vec2 cc=vec2(gl_FragCoord.x,uGrid.y-gl_FragCoord.y)*uCell;float u=(cc.x-uC.x)/uScale,v=-(cc.y-uC.y)/uScale;
+ gl_FragColor=vec4(0.);if(abs(v)>1.6||abs(u)>3.2)return;
+ vec3 ro=toW(vec3(u,v,-4.)),rd=toW(vec3(0.,0.,1.));float t=0.;bool hit=false;
+ for(int k=0;k<64;k++){float d=scene(ro+rd*t).x;if(d<.004){hit=true;break;}t+=d;if(t>8.)break;}
+ if(!hit)return;vec3 q=ro+rd*t;float id=scene(q).y;const vec2 e=vec2(.01,0.);
+ vec3 n=normalize(vec3(scene(q+e.xyy).x-scene(q-e.xyy).x,scene(q+e.yxy).x-scene(q-e.yxy).x,scene(q+e.yyx).x-scene(q-e.yyx).x));
+ float sh=.34+.66*max(0.,dot(n,normalize(toW(vec3(-.45,.75,-.5)))));float al=1.;
+ for(int i=0;i<5;i++){if(float(i)==id)al=min(1.,uS[i]*1.4);}
+ gl_FragColor=vec4(id/10.,sh,al,1.);}`;
+    const FS2 = `precision highp float;
+uniform sampler2D uT;uniform vec2 uGrid;uniform float uCell,uDpr,uHpx;uniform vec3 uK0,uK1,uK2,uK3,uK4,uInk;
+void main(){vec2 p=vec2(gl_FragCoord.x,uHpx-gl_FragCoord.y)/uDpr;vec2 ci=floor(p/uCell);
+ vec4 t=texture2D(uT,vec2((ci.x+.5)/uGrid.x,1.-(ci.y+.5)/uGrid.y));if(t.a<.5)discard;
+ float id=floor(t.r*10.+.5),rad=uCell*.5*pow(t.g,.7)*.98;if(rad<.6)discard;
+ float cov=clamp((rad-length(p-(ci+.5)*uCell))*uDpr+.5,0.,1.);if(cov<=0.)discard;
+ vec3 c=id>8.5?uInk:id<.5?uK0:id<1.5?uK1:id<2.5?uK2:id<3.5?uK3:uK4;gl_FragColor=vec4(c,1.)*t.b*cov;}`;
+    const program = (fs) => {
+      const mk = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); return pr;
+    };
+    const uni = (pr, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(pr, n)]));
+    try {
+      if (q.get('gl') !== '0') gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true });
+      if (gl) {
+        P1 = program(FS1); P2 = program(FS2);
+        U1 = uni(P1, ['uGrid', 'uCell', 'uScale', 'uYaw', 'uPitch', 'uFill', 'uC', 'uS']);
+        U2 = uni(P2, ['uT', 'uGrid', 'uCell', 'uDpr', 'uHpx', 'uK0', 'uK1', 'uK2', 'uK3', 'uK4', 'uInk']);
+        const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        tex = gl.createTexture(); fbo = gl.createFramebuffer();
+      }
+    } catch (err) { console.warn('Iron: WebGL off,', err.message); gl = null; }
+    window.__ironMode = gl ? 'webgl' : '2d';
+    const rgb = (h) => hex(h).map((c) => c / 255);
+    const drawGL = () => {
+      if (!W) return;
+      if (gw !== cols || gh !== rows) {
+        gw = cols; gh = rows; gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gw, gh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST));
+        [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      }
+      computeSlide();
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, gw, gh); gl.useProgram(P1);
+      gl.uniform2f(U1.uGrid, gw, gh); gl.uniform1f(U1.uCell, cell); gl.uniform1f(U1.uScale, scale);
+      gl.uniform1f(U1.uYaw, o.yaw + sway); gl.uniform1f(U1.uPitch, o.pitch); gl.uniform1f(U1.uFill, o.fill);
+      gl.uniform2f(U1.uC, cx, cy); gl.uniform1fv(U1.uS, slide);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(P2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(U2.uT, 0); gl.uniform2f(U2.uGrid, gw, gh); gl.uniform1f(U2.uCell, cell); gl.uniform1f(U2.uDpr, dpr); gl.uniform1f(U2.uHpx, canvas.height);
+      const pl = PL(); ['uK0', 'uK1', 'uK2', 'uK3', 'uK4'].forEach((k, i) => gl.uniform3fv(U2[k], rgb(pl[i])));
+      gl.uniform3fv(U2.uInk, rgb(css('--muted').length === 7 ? css('--muted') : '#ABA59B'));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    const computeSlide = () => {
+      const per = 0.7 / Math.max(1, o.plates);
+      slide = [0, 1, 2, 3, 4].map((i) => {
+        if (i >= o.plates + 1) return 0;
+        const v = Math.max(0, Math.min(1, (prog - 0.04 - i * per) / (per * 0.9)));
+        return 1 - Math.pow(1 - v, 3);
+      });
+    };
+    const draw = () => (gl ? drawGL() : draw2D());
+    size();
+    addEventListener('resize', () => { size(); draw(); });
+    return { draw, set p(v) { prog = v; }, get p() { return prog; }, set sway(v) { sway = v; }, size };
+  }
+
+  const heroEl = document.querySelector('.iron .pin');
+  const iron = Iron(document.getElementById('iron'), { plates: 3, fill: 0.75, cell: innerWidth >= 1024 ? 8 : 7, frame: (W, H) => {
+    const pr = heroEl.getBoundingClientRect();
+    const h1 = heroEl.querySelector('h1').getBoundingClientRect(), low = heroEl.querySelector('.low').getBoundingClientRect();
+    if (W >= 1024) { // right-hand column, from under the nav to the bottom of the text
+      // inside the same column as the rest of the page: the right part of the .wrap, beside the headline
+      const wr = heroEl.querySelector('.over').getBoundingClientRect(), cs = getComputedStyle(heroEl.querySelector('.over'));
+      const left = wr.left + parseFloat(cs.paddingLeft), right = wr.right - parseFloat(cs.paddingRight);
+      const h1r = heroEl.querySelector('h1').getBoundingClientRect();
+      const textRight = Math.max(...[...heroEl.querySelectorAll('h1 > span')].map((e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect().right; }));
+      const x0 = Math.max(textRight + 32, left + (right - left) * 0.42), room = Math.max(160, right - x0);
+      return { cx: x0 + room * 0.5, cy: h1r.top + h1r.height / 2 - pr.top, scale: Math.min(h1r.height * 0.6, room * 0.25), yaw: -1.02, pitch: 0.3 };
+    }
+    const top = h1.bottom - pr.top + 12, bot = low.top - pr.top - 12, band = Math.max(120, bot - top);
+    return { cx: W * 0.52, cy: top + band / 2, scale: band * 0.6, yaw: -1.15, pitch: 0.26 };
+  } });
+  const section = document.querySelector('.iron');
+  const wk = document.getElementById('wk'), why = document.getElementById('why'), daysEl = document.getElementById('days');
+  const PLATE_VARS = ['--pr-fill', '--act-fill', '--accent', '--good'];
+  const tally = (p) => { // four plates (red, blue, yellow, green), as the hero bar loads them
+    const per = 0.7 / 3, n = [0, 1, 2, 3].filter((i) => p > 0.04 + i * per + per * 0.45).length;
+    wk.textContent = n === 0 ? 'Empty bar' : n === 4 ? '4-week streak' : `Week ${n}`;
+    why.textContent = n === 0 ? 'Scroll to train. One plate goes on for every week you hit your target.'
+      : n === 2 ? 'A light week you planned still counts. Hit the target, keep the plate.'
+      : n === 4 ? 'Four weeks, four plates. Rest days never take one off.'
+      : 'One plate for every week you hit your target.';
+    daysEl.innerHTML = PLATE_VARS.map((v, i) => `<i class="${i < n ? 'on' : ''}" style="--c:var(${v})"></i>`).join('');
+  };
+  // scroll sets a target; the bar eases toward it every frame (inertia), so plates glide instead of stepping
+  let target = 0, shown = 0, lastTally = '', prevTs = 0;
+  const onScroll = () => {
+    if (reduce) return;
+    const r = section.getBoundingClientRect(), total = section.offsetHeight - innerHeight;
+    target = Math.max(0, Math.min(1, -r.top / total));
+  };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll(); shown = target;
+  const setTally = (p) => { const k = Math.round(p * 40); if (k === lastTally) return; lastTally = k; tally(p); };
+  const navEl = document.querySelector('.nav');
+  document.getElementById('mark').src = `../logo/trackr/svg/trackr-mark-${theme === 'light' ? 'light' : 'dark'}.svg`;
+  document.getElementById('logo').src = `../logo/trackr/svg/trackr-horizontal-${theme === 'light' ? 'light' : 'dark'}.svg`;
+  const navLinks = [...navEl.querySelectorAll('.links a')];
+  const spy = () => { // the section that holds the middle of the screen lights its link
+    const mid = innerHeight * 0.45;
+    let cur = null;
+    navLinks.forEach((a) => { const el = document.querySelector(a.getAttribute('href')); const rr = el.getBoundingClientRect(); if (rr.top <= mid && rr.bottom > mid) cur = a; });
+    navLinks.forEach((a) => (a === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  };
+  addEventListener('scroll', spy, { passive: true }); spy();
+  const navSolid = () => navEl.classList.toggle('solid', scrollY > section.offsetHeight - innerHeight - 10);
+  addEventListener('scroll', navSolid, { passive: true }); navSolid();
+  const fast = window.__ironMode === 'webgl';
+  let last2d = 0;
+  const loop = (ts) => {
+    const dt = Math.min(64, ts - (prevTs || ts)); prevTs = ts;
+    const visible = section.getBoundingClientRect().bottom > 0;
+    if (visible) {
+      shown += (target - shown) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(target - shown) < 0.0005) shown = target;
+      iron.p = shown; iron.sway = Math.sin(ts / 2600) * 0.05;
+      if (fast || ts - last2d > 50) { iron.draw(); last2d = ts; }
+      setTally(shown);
+    }
+    for (const f of everyFrame) f(ts, dt);
+    requestAnimationFrame(loop);
+  };
+  const everyFrame = [];
+  if (reduce) { iron.p = 1; iron.draw(); tally(1); } else requestAnimationFrame(loop);
+
+  /* ---------- 2 · seven-segment clock ---------- */
+  const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', ' ': '' };
+  const digit = (x, y, ch, w = 60, h = 110, th = 12) => {
+    const on = SEG[ch] || '';
+    const hz = (x0, y0) => `${x0 + th / 2},${y0} ${x0 + w - th / 2},${y0} ${x0 + w},${y0 + th / 2} ${x0 + w - th / 2},${y0 + th} ${x0 + th / 2},${y0 + th} ${x0},${y0 + th / 2}`;
+    const vt = (x0, y0, l) => `${x0},${y0 + th / 2} ${x0 + th / 2},${y0} ${x0 + th},${y0 + th / 2} ${x0 + th},${y0 + l - th / 2} ${x0 + th / 2},${y0 + l} ${x0},${y0 + l - th / 2}`;
+    const hh = (h - th) / 2;
+    const s = { a: hz(x, y), g: hz(x, y + hh), d: hz(x, y + 2 * hh), f: vt(x - th / 2, y + th / 2, hh), b: vt(x + w - th / 2, y + th / 2, hh), e: vt(x - th / 2, y + hh + th / 2, hh), c: vt(x + w - th / 2, y + hh + th / 2, hh) };
+    return Object.entries(s).map(([k, pts]) => `<polygon class="${on.includes(k) ? 'lit' : 'off'}" points="${pts}"/>`).join('');
+  };
+  const dot = (x, y, lit) => `<rect class="${lit ? 'lit' : 'off'}" x="${x}" y="${y}" width="12" height="12" rx="2"/>`;
+  const cross = (x, y) => `<g transform="translate(${x} ${y}) rotate(45)"><rect class="lit" x="-20" y="-5" width="40" height="10" rx="2"/><rect class="lit" x="-5" y="-20" width="10" height="40" rx="2"/></g>`;
+  const showLift = (w, r) => { // w like '17.5', r like '8'; 3 weight digits + dot, ×, 2 rep digits
+    const [ip, fp = '0'] = w.split('.');
+    let s = '';
+    ip.padStart(2, ' ').split('').forEach((c, k) => { s += digit(34 + k * 84, 22, c); });
+    s += dot(34 + 2 * 84 - 18, 120, true);
+    s += digit(34 + 2 * 84, 22, fp);
+    s += cross(34 + 3 * 84 + 44, 77);
+    r.padStart(2, ' ').split('').forEach((c, k) => { s += digit(34 + 3 * 84 + 100 + k * 84, 22, c); });
+    document.getElementById('seg').innerHTML = s;
+  };
+  const steps = [['15', '10'], ['17.5', '8'], ['20', '6']];
+  const subs = document.querySelectorAll('.housing .sub span');
+  const setStep = (i) => { showLift(...steps[i]); subs.forEach((s, k) => s.classList.toggle('now', k === i)); document.getElementById('lamp').classList.toggle('on', i === 2); };
+  setStep(reduce ? 2 : 0);
+  if (!reduce) {
+    let ran = false;
+    new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting || ran) return; ran = true;
+      setTimeout(() => setStep(1), 1700); setTimeout(() => setStep(2), 2400); // a second's pause first, so you see it start
+    }, { threshold: 0.6 }).observe(document.querySelector('.housing'));
+  }
+
+  /* ---------- 3 · the logbook: pinned phone swaps screens ---------- */
+  const screens = [...document.querySelectorAll('#stage .screen')];
+  const stepsEls = [...document.querySelectorAll('.step')];
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const k = stepsEls.indexOf(e.target);
+      stepsEls.forEach((s, j) => s.classList.toggle('cur', j === k));
+      screens.forEach((s, j) => s.classList.toggle('on', j === k));
+    });
+  }, { rootMargin: '-45% 0px -45% 0px' });
+  stepsEls.forEach((s) => io.observe(s));
+  // the beam beside the steps follows the reading position, eased
+  const grid = document.querySelector('.book .grid');
+  let beamShown = 0;
+  everyFrame.push((ts, dt) => {
+    if (innerWidth < 1024) return;
+    const r = grid.getBoundingClientRect();
+    if (r.bottom < -200 || r.top > innerHeight + 200) return;
+    const t = Math.max(0, Math.min(1, (innerHeight * 0.5 - r.top) / r.height));
+    beamShown = reduce ? t : beamShown + (t - beamShown) * (1 - Math.exp(-dt / 120));
+    grid.style.setProperty('--beam', beamShown.toFixed(4));
+  });
+
+  /* ---------- rises and counters ---------- */
+  if (!reduce) {
+    document.documentElement.classList.add('js-motion');
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('loaded')));
+    const rio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('[data-rise]').forEach((el) => rio.observe(el));
+    const fmt = (n) => n.toLocaleString('en-GB');
+    const cio = new IntersectionObserver((es, ob) => es.forEach((e) => {
+      if (!e.isIntersecting) return; ob.unobserve(e.target);
+      const end = +e.target.dataset.count, t0 = performance.now(), dur = 1400;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), v = 1 - Math.pow(1 - k, 4); e.target.textContent = fmt(Math.round(end * v)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }), { threshold: 0.6 });
+    document.querySelectorAll('[data-count]').forEach((el) => cio.observe(el));
+  }
+
+  /* ---------- 4 · the night: hypnogram (made-up night, 23:18 → 06:52) ---------- */
+  const lv = { W: 30, R: 85, L: 140, D: 200 };
+  const night = [['W', 0], ['L', 12], ['D', 34], ['L', 78], ['R', 96], ['L', 118], ['D', 140], ['L', 176], ['R', 204], ['W', 226], ['L', 230], ['D', 252], ['L', 280], ['R', 310], ['L', 340], ['R', 380], ['L', 410], ['W', 446], ['W', 454]];
+  const X = (m) => 60 + (m / 454) * 1320;
+  let dpath = `M${X(0)} ${lv.W}`;
+  night.forEach(([s, m], k) => { if (k) dpath += ` H${X(m).toFixed(1)}`; dpath += ` V${lv[s]}`; });
+  const hyp = document.getElementById('hyp');
+  hyp.innerHTML = `<g class="grid">${Object.values(lv).map((y) => `<line x1="60" x2="1380" y1="${y}" y2="${y}"/>`).join('')}</g>
+    ${Object.entries({ Awake: lv.W, REM: lv.R, Light: lv.L, Deep: lv.D }).map(([n, y]) => `<text x="8" y="${y + 4}">${n}</text>`).join('')}
+    <path d="${dpath}"/><text x="60" y="246">23:18</text><text x="1340" y="246">06:52</text>`;
+  const hp = hyp.querySelector('path'), len = hp.getTotalLength();
+  if (!reduce) {
+    hp.style.strokeDasharray = len; hp.style.strokeDashoffset = len;
+    new IntersectionObserver(([e], ob) => {
+      if (!e.isIntersecting) return; ob.disconnect();
+      hp.style.transition = `stroke-dashoffset calc(var(--duration-slow) * 3) var(--ease-out)`; hp.style.strokeDashoffset = 0;
+    }, { threshold: 0.4 }).observe(hyp);
+  }
+
+  /* ---------- footer: live gym clock and the bar on the floor ---------- */
+  const gc = document.getElementById('gclock');
+  const tick = () => {
+    const d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+    const blink = reduce || d.getSeconds() % 2 === 0;
+    gc.innerHTML = `<g class="seg7">${digit(14, 6, hh[0], 48, 88, 10)}${digit(84, 6, hh[1], 48, 88, 10)}<rect class="${blink ? 'lit' : 'off'}" x="150" y="30" width="10" height="10" rx="2"/><rect class="${blink ? 'lit' : 'off'}" x="150" y="62" width="10" height="10" rx="2"/>${digit(184, 6, mm[0], 48, 88, 10)}${digit(254, 6, mm[1], 48, 88, 10)}</g>`;
+  };
+  tick(); if (!reduce) setInterval(tick, 1000);
+  const floorBar = Iron(document.getElementById('floorbar'), { plates: 3, fill: 0.75, frame: (W, H) => ({ cx: W / 2, cy: H * 0.5, scale: Math.min(H * 0.46, W * 0.4 / 2.4), yaw: -0.12, pitch: 0.12 }) });
+  const floorEl = document.querySelector('.floor'), giant = document.querySelector('.giant');
+  const fitReveal = () => document.body.classList.toggle('reveal-foot', !reduce && floorEl.offsetHeight < innerHeight - 40);
+  fitReveal(); addEventListener('resize', fitReveal);
+  if (reduce) { floorBar.p = 1; new IntersectionObserver(([e], ob) => { if (e.isIntersecting) { floorBar.size(); floorBar.draw(); ob.disconnect(); } }).observe(giant); }
+  else {
+    let fShown = 0, sized = false;
+    everyFrame.push((ts, dt) => {
+      const g = giant.getBoundingClientRect();
+      if (g.top > innerHeight || g.bottom < 0) return;
+      if (!sized) { floorBar.size(); sized = true; }
+      const t = Math.max(0, Math.min(1, (innerHeight - g.top) / g.height));
+      const before = fShown;
+      fShown += (t - fShown) * (1 - Math.exp(-dt / 140));
+      floorBar.sway = Math.sin(ts / 3200) * 0.03;
+      floorBar.p = fShown;
+      if (fast || Math.abs(fShown - before) > 0.002) floorBar.draw();
+    });
+  }
+})();
+</script>
+</body>
+</html>

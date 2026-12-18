@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
+import { FADE_COLUMN } from '@/components/ui/fade-column';
+import { FadeIn } from '@/components/ui/fade-in';
 import { CloudOff } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { AuthFoot, AuthHeading, AuthTop, BigIcon, Lede } from '@/modules/auth/components/chrome';

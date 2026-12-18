@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { FADE_COLUMN, FadeIn } from '@/components/ui/fade-in';
+import { FADE_COLUMN } from '@/components/ui/fade-column';
+import { FadeIn } from '@/components/ui/fade-in';
 import { ResetLinkExpired } from '@/modules/auth/components/link-expired';
 import { ResetForm } from '@/modules/auth/components/reset-form';
 import { one, type SearchParams } from '@/modules/auth/search-params';

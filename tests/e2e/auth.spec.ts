@@ -19,6 +19,9 @@ test.describe('auth screens 0a-0g', () => {
     await page.getByLabel('Email').fill(email);
     await page.locator('#password').fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/onboarding\/hi/);
+    await expect(page.getByRole('heading', { name: 'Hi there' })).toBeVisible();
+    await page.getByRole('link', { name: 'Set up my training' }).click();
     await expect(page).toHaveURL(/\/onboarding\/about/);
     const mail = await latestEmail(page, email);
     expect(mail.links.some((l) => l.includes('/api/auth/verify-email'))).toBe(true);
@@ -144,11 +147,45 @@ test.describe('auth screens 0a-0g', () => {
     await ctx.close();
   });
 
-  test('0a without Google makes email the primary action', async ({ page }) => {
+  test('0a Home without Google makes email the primary action', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Log the number you beat' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
+  });
+
+  test('0a Home keeps ?next=, drops an unsafe one, and says a cancelled Google sign-in once', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/?next=%2Fsettings&error=access_denied');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Google sign-in was cancelled' }),
+    ).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Sign up with email' })).toHaveAttribute(
+      'href',
+      '/signup?next=%2Fsettings',
+    );
+    await expect(page.locator('.iron').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/signin?next=%2Fsettings',
+    );
+    // The time zone goes with a sign-up started here (Google's new-account hook reads it).
+    await expect
+      .poll(async () => (await context.cookies()).find((c) => c.name === 'trackr_tz')?.value)
+      .toBeTruthy();
+
+    await page.goto('/?next=%2F%2Fevil.example');
+    await expect(page.getByRole('link', { name: 'Sign up with email' })).not.toHaveAttribute(
+      'href',
+      /evil/,
+    );
+  });
+
+  test('0a Home: the first how-it-works step is lit and its screen shown', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.step').first()).toHaveClass(/\bcur\b/);
+    await expect(page.locator('.stage .screen').first()).toHaveClass(/\bon\b/);
   });
 
   test('the time zone cookie is set by the auth pages', async ({ page, context }) => {
@@ -161,7 +198,9 @@ test.describe('auth screens 0a-0g', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const path of ['/', '/signup', '/signin']) {
       test(`axe: ${path} in ${scheme}`, async ({ page }) => {
-        await page.emulateMedia({ colorScheme: scheme });
+        // Reduced motion: 0a Home's headings and rows rise in (from near-transparent) as they are
+        // scrolled to; axe would read them mid-rise. Reduced motion draws them in their end state.
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
         const results = await new AxeBuilder({ page }).analyze();
