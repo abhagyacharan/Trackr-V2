@@ -83,3 +83,100 @@ The first answer of each is the decision.
 ## Rules that change
 
 None: no new scope, table, env var or outside service. Insights are read-only views of the user's own rows and take `userId` like every data function.
+
+## Frozen contracts
+
+Pure logic lives in `src/modules/insights/` (no I/O, no dates from the clock: `today` is passed in). Server data functions add the results to the DTOs that the screens already load, so the offline cache carries them for free.
+
+```ts
+// src/modules/insights/types.ts
+export type Side = 'better' | 'normal' | 'worse';
+export type ReadyKey = 'sleep' | 'hrv' | 'rhr';
+export type ReadyMetric = {
+  key: ReadyKey;
+  today: number | null;          // sleep: minutes asleep last night; hrv: ms; rhr: bpm
+  normal: number | null;         // median of the previous 30 days (today excluded); null under 14 values
+  band: [number, number] | null; // normal ± band (sleep 45 min, hrv 10 %, rhr 3 bpm)
+  side: Side | null;             // null when today or normal is missing; rhr higher = worse
+  strip: { date: string; value: number | null }[]; // the 14 days ending today, oldest first
+};
+export type ReadyDto =
+  | { state: 'history'; nights: number; need: 14 }   // fewer than 14 nights with any value in the previous 30
+  | { state: 'waiting' }                             // no sleep, hrv or rhr for today yet
+  | { state: 'ready'; word: 'well' | 'normal' | 'below'; metrics: ReadyMetric[]; basedOn: number };
+// word: worse > better → 'below'; better > 0 and worse = 0 → 'well'; else 'normal'.
+
+export type StallKey = 'sleep' | 'sessions' | 'reps' | 'rhr' | 'hrv' | 'steps';
+export type StallRow = { key: StallKey; before: number; now: number }; // per-week for sessions; averages otherwise
+export type StallDto = {
+  lastPr: { date: string; value: number } | null;
+  window: { from: string; to: string };   // the last 21 days, today included
+  prev: { from: string; to: string };     // the 21 days before
+  changed: StallRow[];                     // only rows past their threshold (sessions ±0.5/wk, reps ±2, sleep ±20 min, rhr ±3, hrv ±10 %, steps ±15 %)
+  same: StallKey[];                        // checked and within threshold
+  fitbit: boolean;                         // false: sleep, rhr, hrv, steps were not checked
+  basedOn: { days: number; liftDays: number; nights: number };
+};
+export type SleepLiftDto =
+  | { state: 'need'; have: number; need: 12 }
+  | { state: 'shown'; splitMin: number; longer: { pct: number; days: number }; shorter: { pct: number; days: number }; clear: boolean; basedOn: number };
+// pct: mean of (day best e1RM / median of the lift's previous 5 training days − 1) × 100, one decimal; clear when |longer − shorter| ≥ 2.
+export type LiftInsightsDto = { stall: StallDto | null; sleep: SleepLiftDto | null };
+
+// src/modules/insights/ready.ts
+export function computeReady(days: HealthPoint[], today: string): ReadyDto;
+// src/modules/insights/stall.ts
+export function computeStall(input: { today: string; metric: Metric; sets: StatSet[]; health: HealthPoint[] | null; steps: { date: string; steps: number | null }[] | null }): StallDto | null;
+// src/modules/insights/sleep-lift.ts
+export function computeSleepLift(input: { sets: StatSet[]; health: HealthPoint[] }): SleepLiftDto | null; // null for a reps-only lift
+// HealthPoint = { date: string; sleepMin: number | null; hrvMs: number | null; restingHr: number | null }
+```
+
+A lift **is stalled** (`computeStall` returns non-null) when it has at least 4 training days in the window, no PR of its metric in the window (`e1rm`/`both` for e1RM lifts, `reps`/`both` for reps lifts), and at least one training day before the window.
+
+DTO additions (fields are added, never renamed):
+
+- `TodayBootstrap.ready: ReadyDto | null`: null when neither sleep nor heart is granted (no card).
+- `LiftDto.insights: LiftInsightsDto`: `sleep` is null without the sleep grant or for a reps-only lift; computed from all of the lift's sets whatever the range.
+- `LiftSummaryDto.stalledSince: string | null`: the last PR date of a stalled lift (2a: "no PR since 16 Nov").
+- Offline: old cached copies normalise to `ready: null`, `insights: { stall: null, sleep: null }`, `stalledSince: null`. `useToday` and `useLift` expose `fetchedAt: string | null` for "as of 07:40" when offline.
+
+## Build plan
+
+Order: wp1 alone and committed; then wp2, wp3 and wp4 in parallel worktrees. The orchestrator writes the e2e (`tests/e2e/m7-insights.spec.ts`), `docs/design/components.md` rows, the kit page entries and the docs.
+
+### wp1: insights logic
+Model: opus
+Depends on: none
+Files: `src/modules/insights/**` (types.ts, ready.ts, stall.ts, sleep-lift.ts, median helper, their `*.test.ts`)
+Contracts: provides everything in "Frozen contracts" above.
+Do: §1–§3 as pure functions; medians, bands, thresholds, splits exactly as above.
+Done when: unit tests on made-up histories cover every state (history / waiting / well / normal / below; missing HRV; stalled vs not, new lift, reps lift, nothing changed, no Fitbit; sleep-lift need / shown / no clear difference / reps lift null), time-zone free, typecheck and lint clean.
+Out of scope: database, routes, UI.
+
+### wp2: data and offline
+Model: sonnet
+Depends on: wp1
+Files: `src/server/data/today.ts`, `src/server/data/progress.ts`, `src/modules/today/types.ts`, `src/modules/progress/types.ts`, `src/modules/offline/{store.ts,progress-read.ts,engine.ts,use-today.ts,use-progress.ts}` and their tests, `src/server/data/*.integration.test.ts` for these.
+Contracts: the DTO additions and `fetchedAt` above.
+Do: read `health_day` (31 days for Ready, 42 + all lift days for 2b), `activity_day.steps` (42 days) and the grants; call wp1; normalise old caches.
+Done when: integration tests prove the values on seeded data, that user B never sees user A's health or lift data through any of the three, and that a user without grants gets `ready: null` and `sleep: null`; offline unit tests for normalising.
+Out of scope: UI.
+
+### wp3: Today Ready card and 1g sheet
+Model: opus
+Depends on: wp1 (types only)
+Files: `src/modules/today/components/ready-*.tsx` (new), `src/modules/today/today-view.tsx` (placement only), their tests.
+Contracts: reads `TodayBootstrap.ready` and `fetchedAt`.
+Do: screens 1a (`ready-*` states) and 1g; phone under the streak card, desktop under Next up; sheet on phone (Base UI Drawer like 1b), side panel on desktop; 14-day strip as our own SVG; state shown by word and the 3-step mark, never colour alone.
+Done when: component tests for every state; tokens only (`pnpm check:tokens`); keyboard and screen reader labels.
+Out of scope: data functions, 2a/2b.
+
+### wp4: lift notes (2b) and the stalled mark (2a)
+Model: sonnet
+Depends on: wp1 (types only)
+Files: `src/modules/progress/components/{lift-view.tsx,lift-row.tsx}`, new `src/modules/progress/components/{stall-note.tsx,sleep-lift.tsx}`, their tests.
+Contracts: reads `LiftDto.insights`, `LiftSummaryDto.stalledSince`, `fetchedAt`.
+Do: screen 2b states (stalled, stalled-same, stalled-nofit, sleep shown / flat / need, offline) between the chart and Best by reps; 2a stalled chip.
+Done when: component tests for every state; tokens only; wording as spec §5.
+Out of scope: data functions, Today.
