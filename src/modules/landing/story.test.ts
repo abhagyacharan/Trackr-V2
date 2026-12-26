@@ -24,6 +24,13 @@ describe('0a Home story', () => {
     expect(labels.map(([n]) => n)).toEqual(['Awake', 'REM', 'Light', 'Deep']);
   });
 
+  it('draws the same night narrower for phones', () => {
+    const { path, rows } = hypnogram({ x0: 52, x1: 364, k: 0.8 });
+    expect(path.startsWith('M52 24')).toBe(true);
+    expect(path).toContain('H364.0');
+    expect(rows).toEqual([24, 68, 112, 160]);
+  });
+
   it('writes an access request email with the subject filled in', () => {
     const href = accessMailto('maker@example.com');
     expect(href.startsWith('mailto:maker@example.com?subject=Trackr%20Fitbit%20access&body=')).toBe(

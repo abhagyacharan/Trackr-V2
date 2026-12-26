@@ -14,7 +14,7 @@ export function tallyCopy(n: number): { week: string; why: string } {
   if (n <= 0)
     return {
       week: 'Empty bar',
-      why: 'Scroll to train. One plate goes on for every week you hit your target.',
+      why: 'Scroll to train. One plate goes on for every week you hit your training target.',
     };
   if (n >= 4)
     return { week: '4-week streak', why: 'Four weeks, four plates. Rest days never take one off.' };
@@ -57,21 +57,25 @@ const NIGHT: readonly [keyof typeof LEVEL, number][] = [
   ['W', 454],
 ];
 
-/** The hypnogram in a 1440 × 260 box: grid rows, stage labels and the step path. */
-export function hypnogram() {
-  const X = (m: number) => 60 + (m / 454) * 1320;
-  let d = `M${X(0)} ${LEVEL.W}`;
+/**
+ * The hypnogram: grid rows, stage labels and the step path, from x0 to x1 with heights scaled by k.
+ * The default fills a 1440 × 260 box; phones draw a narrower one.
+ */
+export function hypnogram({ x0 = 60, x1 = 1380, k: scale = 1 } = {}) {
+  const X = (m: number) => x0 + (m / 454) * (x1 - x0);
+  const Y = (s: keyof typeof LEVEL) => Math.round(LEVEL[s] * scale);
+  let d = `M${X(0)} ${Y('W')}`;
   NIGHT.forEach(([s, m], k) => {
     if (k) d += ` H${X(m).toFixed(1)}`;
-    d += ` V${LEVEL[s]}`;
+    d += ` V${Y(s)}`;
   });
   return {
-    rows: Object.values(LEVEL),
+    rows: (['W', 'R', 'L', 'D'] as const).map(Y),
     labels: [
-      ['Awake', LEVEL.W],
-      ['REM', LEVEL.R],
-      ['Light', LEVEL.L],
-      ['Deep', LEVEL.D],
+      ['Awake', Y('W')],
+      ['REM', Y('R')],
+      ['Light', Y('L')],
+      ['Deep', Y('D')],
     ] as const,
     path: d,
   };

@@ -188,6 +188,28 @@ test.describe('auth screens 0a-0g', () => {
     await expect(page.locator('.stage .screen').first()).toHaveClass(/\bon\b/);
   });
 
+  test('0a Home on a phone: nothing overflows and Start free lands on the sign-up buttons', async ({
+    page,
+  }) => {
+    for (const size of [
+      { width: 360, height: 640 },
+      { width: 384, height: 735 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto('/');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(wide).toBeLessThanOrEqual(0);
+      // the hero's words stay under the headline (the barbell sits in the gap between them)
+      const gap = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        return box('.iron .low').top - box('.iron h1').bottom;
+      });
+      expect(gap).toBeGreaterThan(100);
+      await page.locator('.iron').getByRole('link', { name: 'Start free' }).click();
+      await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeInViewport();
+    }
+  });
+
   test('the time zone cookie is set by the auth pages', async ({ page, context }) => {
     await page.goto('/signup');
     await expect

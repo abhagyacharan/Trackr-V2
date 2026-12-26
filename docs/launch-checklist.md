@@ -45,8 +45,8 @@
 
 | # | Step | Who | How we verify | Status |
 |---|---|---|---|---|
-| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype (Chalk & Iron, 0a Home + 0w Hi); built in PR #37; phone check #38 | [ ] merge #37, then #38 |
-| 4.2 | Portfolio entry for Trackr (on the portfolio site, its own repo) linking to 4.1 | maker / its own session | live on the portfolio | [ ] pushed to Portfolio27 `main` (9cc0c6b); `./deploy/deploy.sh` on the VM left |
+| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype (Chalk & Iron, 0a Home + 0w Hi); built in PR #37; phone check #38 | [ ] live since 2026-12-18 (PR #37); phone layout rebuilt 2026-12-26 (`fix/landing-phone`); left: the maker looks on the S24 Ultra (#38) |
+| 4.2 | Portfolio entry for Trackr (on the portfolio site, its own repo) linking to 4.1 | maker / its own session | live on the portfolio | [x] live at https://abhagyacharan.xyz/projects/trackr (seen 2026-12-26) |
 
 ## 5. Real-phone checks before strangers (the maker, S24 Ultra)
 
@@ -56,6 +56,8 @@ Open `not-checked` issues that touch what a new user sees first. Each closes whe
 - [ ] #13 auth screens 0a–0g, both themes
 - [ ] #2 Google sign-in end to end (redo after 1.3)
 - [ ] #29 settings screens; #28 export download from the installed app
+- [ ] #38 the website on the phone (new phone layout, 2026-12-26)
+- [ ] #39 the Ready card in the morning with the Fitbit Air; #40 M7 insights and TalkBack
 - [ ] #26 activity screens; #35 sleep and heart screens and TalkBack
 - [ ] #16 M2 on the phone; M1 gym check (CLAUDE.md "Now")
 

@@ -41,7 +41,7 @@ export function LandingMotion() {
     const iron: Iron = createIron(heroCanvas, {
       plates: 3,
       fill: 0.75,
-      cell: window.innerWidth >= 1024 ? 8 : 7,
+      cell: window.innerWidth >= 1024 ? 8 : 6,
       noGL,
       frame: (W) => {
         const pr = pin.getBoundingClientRect();
@@ -73,13 +73,14 @@ export function LandingMotion() {
         }
         const top = h1.bottom - pr.top + 12,
           bot = low.top - pr.top - 12,
-          band = Math.max(120, bot - top);
+          band = Math.max(24, bot - top); // a note or a short screen makes the bar smaller, never over the words
         return {
-          cx: W * 0.52,
+          // three-quarter view, so it reads as a barbell across the screen and not as two discs
+          cx: W / 2,
           cy: top + band / 2,
-          scale: Math.min(band * 0.42, W * 0.36),
-          yaw: -1.15,
-          pitch: 0.26,
+          scale: Math.min(band * 0.45, W * 0.235),
+          yaw: -0.66,
+          pitch: 0.24,
         };
       },
     });
@@ -116,7 +117,8 @@ export function LandingMotion() {
       shown = 0;
     const onScroll = () => {
       const r = section.getBoundingClientRect(),
-        total = section.offsetHeight - window.innerHeight;
+        // the pin's height, not innerHeight: that one jumps as a phone's address bar hides
+        total = section.offsetHeight - pin.offsetHeight;
       target = Math.max(0, Math.min(1, -r.top / Math.max(1, total)));
     };
     on('resize', () => {
@@ -139,10 +141,7 @@ export function LandingMotion() {
       links.forEach((a) =>
         a === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'),
       );
-      nav.classList.toggle(
-        'solid',
-        window.scrollY > section.offsetHeight - window.innerHeight - 10,
-      );
+      nav.classList.toggle('solid', window.scrollY > section.offsetHeight - pin.offsetHeight - 10);
     };
     on('scroll', spy, { passive: true });
     spy();
@@ -206,16 +205,17 @@ export function LandingMotion() {
     });
     cleanups.push(() => floorBar.dispose());
     const fitReveal = () =>
-      root.classList.toggle('reveal-foot', !reduce && floor.offsetHeight < window.innerHeight - 40);
+      root.classList.toggle(
+        'reveal-foot',
+        // desktop only: on a phone the address bar would switch it on and off mid-scroll
+        !reduce && window.innerWidth >= 1024 && floor.offsetHeight < window.innerHeight - 40,
+      );
     fitReveal();
     on('resize', () => {
       fitReveal();
       floorBar.size();
       floorBar.draw();
     });
-
-    /* ---------- the hypnogram draws once in view ---------- */
-    const hp = $<SVGPathElement>('.hyp path')!;
 
     if (reduce) {
       iron.p = 1;
@@ -257,8 +257,9 @@ export function LandingMotion() {
       ([e]) => {
         if (!e.isIntersecting) return;
         cio.disconnect();
-        const a = window.setTimeout(() => setStep(1), 1700),
-          b = window.setTimeout(() => setStep(2), 2400);
+        const wait = window.innerWidth >= 1024 ? 1700 : 1000;
+        const a = window.setTimeout(() => setStep(1), wait),
+          b = window.setTimeout(() => setStep(2), wait + 700);
         cleanups.push(() => {
           window.clearTimeout(a);
           window.clearTimeout(b);
@@ -268,19 +269,17 @@ export function LandingMotion() {
     );
     observe(cio, [$('.housing')!]);
 
-    const len = hp.getTotalLength();
-    hp.style.strokeDasharray = String(len);
-    hp.style.strokeDashoffset = String(len);
-    const hio = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        hio.disconnect();
-        hp.style.transition = 'stroke-dashoffset calc(var(--duration-slow) * 3) var(--ease-out)';
-        hp.style.strokeDashoffset = '0';
-      },
+    // the hypnogram draws, and a cropped phone scrolls to its part, once in view (landing.css)
+    const once = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add('in');
+          once.unobserve(e.target);
+        }),
       { threshold: 0.4 },
     );
-    observe(hio, [$('.hyp')!]);
+    observe(once, $$('.hyp, .window'));
 
     on('scroll', onScroll, { passive: true });
     onScroll();

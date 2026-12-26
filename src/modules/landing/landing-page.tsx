@@ -21,6 +21,20 @@ const ALT: Record<Screen, string> = {
   activity: 'The Activity screen: steps, calories, sleep, resting heart rate and HRV',
 };
 
+/**
+ * A phone showing one screen. Below 1024 px it is cropped to the part the text talks about: the
+ * phone rises and its screen scrolls to `pan` (a share of the screen's height) as it comes into view.
+ */
+function PhoneWindow({ screen, pan = 0 }: { screen: Screen; pan?: number }) {
+  return (
+    <div className="window" style={{ '--pan': `${pan}%` } as React.CSSProperties}>
+      <div className="phone">
+        <Shot screen={screen} />
+      </div>
+    </div>
+  );
+}
+
 /** A screenshot of the app in the current theme (made-up data); the other theme's copy is never fetched. */
 function Shot({ screen, eager = false }: { screen: Screen; eager?: boolean }) {
   return (
@@ -42,7 +56,7 @@ function Shot({ screen, eager = false }: { screen: Screen; eager?: boolean }) {
   );
 }
 
-const STEPS: { screen: Screen; title: string; body: React.ReactNode }[] = [
+const STEPS: { screen: Screen; pan?: number; title: string; body: React.ReactNode }[] = [
   {
     screen: 'split',
     title: 'Your split, in order',
@@ -66,6 +80,7 @@ const STEPS: { screen: Screen; title: string; body: React.ReactNode }[] = [
   },
   {
     screen: 'log',
+    pan: 33.5,
     title: 'Two taps to log',
     body: (
       <>
@@ -142,6 +157,7 @@ export function LandingPage({
   const q = next ? `?next=${encodeURIComponent(next)}` : '';
   const signIn = `/signin${q}`;
   const night = hypnogram();
+  const nightPhone = hypnogram({ x0: 76, x1: 364, k: 0.8 });
   const [lastW, lastR] = CLOCK_STEPS[CLOCK_STEPS.length - 1];
   const access = contact ? accessMailto(contact) : null;
   return (
@@ -174,7 +190,7 @@ export function LandingPage({
           <Link className="btn btn-ghost signin" href={signIn}>
             Sign in
           </Link>
-          <a className="btn btn-primary" href="#start">
+          <a className="btn btn-primary go" href="#join">
             Start free
           </a>
         </div>
@@ -197,15 +213,16 @@ export function LandingPage({
                 <div className="say">
                   <HeroNote error={error} deleted={deleted} />
                   <p className="lede">
-                    A gym log for people who lift. <b>Two taps between sets.</b> A PR that flags
-                    itself. A streak that <b>forgives the days you miss.</b>
+                    A gym log for people who lift. <b>Two taps between sets.</b> Records that flag
+                    themselves. A streak that <b>forgives the days you miss.</b>
                   </p>
                   <div className="cta">
-                    <a className="btn btn-primary btn-big" href="#start">
+                    <a className="btn btn-primary btn-big" href="#join">
                       Start free
                     </a>
                     <span className="alt">
-                      Have an account? <Link href={signIn}>Sign in</Link>
+                      <span className="q">Have an account? </span>
+                      <Link href={signIn}>Sign in</Link>
                     </span>
                   </div>
                 </div>
@@ -220,7 +237,7 @@ export function LandingPage({
                     <i />
                   </span>
                   <span className="why" id="why">
-                    Scroll to train. One plate goes on for every week you hit your target.
+                    Scroll to train. One plate goes on for every week you hit your training target.
                   </span>
                 </div>
               </div>
@@ -233,7 +250,9 @@ export function LandingPage({
           <div className="wrap">
             <div className="housing" aria-hidden="true">
               <div className="bar">
-                <span>Incline dumbbell press · kg × reps</span>
+                <span>
+                  Incline dumbbell press<span className="unit"> · kg × reps</span>
+                </span>
                 <span className="lamp" id="lamp">
                   <i />
                   PR
@@ -258,8 +277,9 @@ export function LandingPage({
                 The PR <span className="r">flags itself.</span>
               </h2>
               <p className="copy" data-rise style={{ '--i': 1 } as React.CSSProperties}>
-                Beat your best at a rep count, or your best estimated 1-rep max, and{' '}
-                <b>the set turns red</b>. No ticking boxes, no claiming it. The bar remembers.
+                Lift more than you ever have for that many reps and <b>the set turns red</b>: a PR,
+                your new personal record. It counts your best estimated 1-rep max too. You just log;
+                Trackr remembers.
               </p>
             </div>
           </div>
@@ -282,9 +302,7 @@ export function LandingPage({
                       <h3>{s.title}</h3>
                       <p>{s.body}</p>
                     </div>
-                    <div className="phone">
-                      <Shot screen={s.screen} />
-                    </div>
+                    <PhoneWindow screen={s.screen} pan={s.pan} />
                   </li>
                 ))}
               </ol>
@@ -304,18 +322,17 @@ export function LandingPage({
         {/* 4 · the night */}
         <section className="night" id="night" aria-labelledby="night-h">
           <div className="wrap split">
-            <div>
+            <div className="txt">
               <p className="k">With a Fitbit</p>
               <h2 className="disp" id="night-h" data-rise>
-                Next to how
-                <br />
-                you slept.
+                Your lifts, next to <br />
+                how you slept.
               </h2>
               <p className="p" data-rise style={{ '--i': 1 } as React.CSSProperties}>
                 Connect a Fitbit through Google and Trackr puts{' '}
                 <b>steps, active minutes, calories and distance</b>, plus{' '}
-                <b>sleep, resting heart rate and HRV</b>, beside your gym days. So when
-                Thursday&apos;s bench felt heavy, you can see why.
+                <b>sleep, resting heart rate and heart rate variability</b>, beside your gym days.
+                So when Thursday&apos;s bench felt heavy, you can see why.
               </p>
               <div className="gate" data-rise style={{ '--i': 2 } as React.CSSProperties}>
                 <p className="gt">
@@ -323,8 +340,8 @@ export function LandingPage({
                   Invite-only for now
                 </p>
                 <p>
-                  Google is still reviewing Trackr, so only accounts on the test list can connect a
-                  Fitbit. Everything else works without it.
+                  Trackr&apos;s Fitbit link is still in testing with Google, so only accounts on the
+                  test list can connect one. Everything else works without it.
                 </p>
                 {access ? (
                   <>
@@ -337,13 +354,11 @@ export function LandingPage({
               </div>
             </div>
             <div className="shot" data-rise style={{ '--i': 1 } as React.CSSProperties}>
-              <div className="phone">
-                <Shot screen="activity" />
-              </div>
+              <PhoneWindow screen="activity" pan={26.5} />
             </div>
           </div>
           <svg
-            className="hyp"
+            className="hyp hyp-wide"
             viewBox="0 0 1440 260"
             preserveAspectRatio="none"
             role="img"
@@ -359,11 +374,36 @@ export function LandingPage({
                 {n}
               </text>
             ))}
-            <path d={night.path} />
+            <path d={night.path} pathLength={1} />
             <text x="60" y="246">
               23:18
             </text>
             <text x="1340" y="246">
+              06:52
+            </text>
+          </svg>
+          {/* the same night drawn for a phone, so its labels stay readable */}
+          <svg
+            className="hyp hyp-phone"
+            viewBox="0 0 384 204"
+            role="img"
+            aria-label="A night's sleep from 23:18 to 06:52, moving between awake, REM, light and deep sleep"
+          >
+            <g className="grid">
+              {nightPhone.rows.map((y) => (
+                <line key={y} x1="76" x2="364" y1={y} y2={y} />
+              ))}
+            </g>
+            {nightPhone.labels.map(([n, y]) => (
+              <text key={n} x="20" y={y + 4} textAnchor="start">
+                {n}
+              </text>
+            ))}
+            <path d={nightPhone.path} pathLength={1} />
+            <text x="76" y="194">
+              23:18
+            </text>
+            <text x="364" y="194" textAnchor="end">
               06:52
             </text>
           </svg>
@@ -420,7 +460,7 @@ export function LandingPage({
                   ))}
                 </ul>
               </div>
-              <div className="join">
+              <div className="join" id="join">
                 {(['dark', 'light'] as const).map((t) => (
                   <Image
                     key={t}

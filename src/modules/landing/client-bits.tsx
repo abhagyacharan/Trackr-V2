@@ -85,6 +85,22 @@ export function LandingInstall({ host }: { host: string }) {
         </button>
       </div>
     );
+  // on a phone already: the browser gave no prompt (Trackr is installed, or it offers none)
+  if (desktop === false)
+    return (
+      <div className="inst">
+        <p>
+          {installed ? (
+            <>Installed. Open Trackr from your home screen.</>
+          ) : (
+            <>
+              It installs like an app, no app store: open your browser&apos;s menu and tap{' '}
+              <b>Add to Home screen</b>.
+            </>
+          )}
+        </p>
+      </div>
+    );
   return (
     <div className="inst">
       <p>

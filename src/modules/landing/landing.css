@@ -315,6 +315,9 @@ body:has(.lp) {
   color: var(--muted);
 }
 .lp .cta .alt a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1109,6 +1112,324 @@ body:has(.lp) {
   opacity: 1;
 }
 
+/* the hypnogram draws once in view (pathLength 1, so the dash is the whole line at any size) */
+.lp.js-motion .hyp path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.lp.js-motion .hyp.in path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1400ms var(--ease-in-out);
+}
+.lp .hyp-phone {
+  display: none;
+}
+.lp .start .join {
+  scroll-margin-top: 120px;
+}
+
+/*
+ * Phones and small tablets: a layout of its own, not the desktop one stacked. Each step is a card
+ * that fits one screen, its phone cropped to the part the text is about; type steps down; gaps are
+ * fixed sizes, not shares of the viewport height.
+ */
+@media (max-width: 1023px) {
+  .lp {
+    --gap-section: 88px;
+    --pw: min(272px, 100vw - 112px);
+  }
+
+  /* one Start free at a time: the hero has its own, the bar's comes in once the hero is gone */
+  .lp .nav .wrap {
+    min-height: 64px;
+  }
+  .lp .nav .go {
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      visibility var(--duration-base),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .lp .iron {
+    height: 270vh;
+  }
+  .lp .iron .over {
+    padding-top: calc(80px + env(safe-area-inset-top));
+    padding-bottom: var(--space-6);
+  }
+  .lp .iron h1 {
+    font-size: min(19.5vw, 10.5svh);
+    line-height: 0.88;
+  }
+  .lp .iron .lede {
+    max-width: 38ch;
+  }
+  /* a note (failed sign-in, account deleted) takes the lede's place, so the barbell keeps its room */
+  .lp .iron .say:has(.note) .lede {
+    display: none;
+  }
+  .lp .cta .alt a {
+    padding-inline: var(--space-1);
+  }
+  /* always two lines tall: the barbell is placed above it and must not move as the words change */
+  .lp .tally .why {
+    max-width: none;
+    line-height: var(--leading-sm);
+    min-height: calc(var(--leading-sm) * 2);
+  }
+
+  .lp .clock {
+    padding: var(--space-12) 0 var(--gap-section);
+  }
+  .lp .clock .wrap {
+    gap: var(--space-8);
+  }
+  .lp .housing .bar,
+  .lp .housing .sub span {
+    letter-spacing: 0.06em;
+  }
+  .lp .housing .unit {
+    display: none;
+  }
+  .lp .big2,
+  .lp .book .head,
+  .lp .night h2,
+  .lp .yours h2,
+  .lp .start h2 {
+    font-size: clamp(48px, 14vw, 88px);
+    line-height: 0.9;
+    text-wrap: balance;
+  }
+  .lp .copy,
+  .lp .step p,
+  .lp .night .p,
+  .lp .start .pitch .sub {
+    font-size: var(--text-base);
+    line-height: 26px;
+    max-width: 44ch;
+    text-wrap: pretty;
+  }
+  .lp .copy {
+    margin-top: var(--space-4);
+  }
+
+  .lp .book {
+    padding: 0 0 var(--gap-section);
+  }
+  .lp .book .head {
+    margin-bottom: var(--space-6);
+  }
+  .lp .book .grid {
+    gap: var(--space-4);
+  }
+  .lp .step {
+    grid-template-rows: 1fr auto;
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-6) 0;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .lp .step .n {
+    font-size: var(--text-lg);
+    line-height: 1;
+    color: var(--accent-ink);
+    -webkit-text-stroke: 0;
+  }
+  .lp .step h3 {
+    font-size: 2.25rem;
+    line-height: 0.95;
+    margin-top: var(--space-2);
+    text-wrap: balance;
+  }
+  .lp .step p {
+    margin-top: var(--space-3);
+  }
+
+  /* the window: the phone's frame, cut off by the bottom edge of its card */
+  .lp .window {
+    display: flex;
+    justify-content: center;
+    height: calc(var(--pw) * 1.4);
+    padding-top: 10px;
+    overflow: hidden;
+  }
+  .lp .window .phone {
+    width: var(--pw);
+    height: calc(var(--pw) * 2.1633);
+    border-radius: 40px;
+    transition: transform 900ms var(--ease-out);
+  }
+  .lp .window img {
+    transform: translateY(calc(var(--pan) * -1));
+    transition: transform 1100ms var(--ease-in-out) 500ms;
+  }
+  .lp.js-motion .window:not(.in) .phone {
+    transform: translateY(64px);
+  }
+  .lp.js-motion .window:not(.in) img {
+    transform: none;
+  }
+
+  .lp .night {
+    padding: var(--gap-section) 0 var(--space-12);
+  }
+  .lp .night .split {
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .lp .night .txt {
+    display: contents;
+  }
+  .lp .night h2,
+  .lp .night .p,
+  .lp .gate {
+    margin-top: 0;
+  }
+  .lp .night h2 {
+    line-height: 0.96;
+  }
+  .lp .night h2 br {
+    display: none;
+  }
+  .lp .night .shot {
+    order: 1;
+    justify-self: stretch;
+    margin-top: var(--space-3);
+    padding: var(--space-6) var(--space-6) 0;
+    border-radius: var(--radius-lg);
+    background: var(--bore);
+    overflow: hidden;
+  }
+  .lp .night .window {
+    height: calc(var(--pw) * 1.36);
+  }
+  .lp .gate {
+    order: 2;
+    max-width: none;
+    padding: var(--space-6);
+  }
+  .lp .gate .gt {
+    font-size: 1.75rem;
+  }
+  .lp .hyp {
+    margin-top: var(--space-12);
+  }
+
+  .lp .yours {
+    padding: var(--gap-section) 0;
+  }
+  .lp .vows {
+    margin-top: var(--space-8);
+  }
+  .lp .vows li {
+    grid-template-columns: 36px 1fr;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-5) 0;
+    border-radius: 0;
+  }
+  .lp .vows .n {
+    font-size: var(--text-lg);
+  }
+  .lp .vows .d {
+    margin-top: 0;
+  }
+
+  .lp .start {
+    padding: 0 0 var(--gap-section);
+  }
+  .lp .start .card {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    gap: var(--space-8);
+  }
+  .lp .start .join {
+    scroll-margin-top: calc(104px + env(safe-area-inset-top));
+    padding: var(--space-6) var(--space-5);
+    background: var(--surface);
+  }
+  .lp .start .join .mark {
+    width: 56px;
+    height: auto;
+  }
+  .lp .start .join .jt {
+    font-size: 1.75rem;
+  }
+
+  .lp .floor {
+    padding-top: var(--space-12);
+  }
+  .lp .floor .top {
+    gap: var(--space-8);
+  }
+  .lp .floor .cols {
+    gap: var(--space-6) var(--space-5);
+  }
+  .lp .floor h2 {
+    margin-bottom: var(--space-1);
+  }
+  .lp .floor .meta {
+    margin-top: var(--space-8);
+  }
+  .lp .giant .word {
+    font-size: 33vw;
+  }
+}
+@media (max-width: 767px) {
+  .lp.js-motion .nav:not(.solid) .go {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .lp .hyp-wide {
+    display: none;
+  }
+  .lp .hyp-phone {
+    display: block;
+  }
+  .lp .floor .cols > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+/* a small phone, or a large display zoom: leave the barbell its room */
+@media (max-width: 1023px) and (max-height: 690px) {
+  .lp .iron h1 {
+    font-size: min(17.5vw, 10.5svh);
+  }
+  .lp .iron .say {
+    gap: var(--space-4);
+  }
+  .lp .cta .q,
+  .lp .tally .why {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .lp .cta .q {
+    display: none;
+  }
+}
+/* a phone on its side: the headline, the bar and one row of actions */
+@media (max-width: 1023px) and (max-height: 520px) {
+  .lp .iron .over {
+    padding-top: 68px;
+    padding-bottom: var(--space-3);
+  }
+  .lp .iron .lede,
+  .lp .tally .why {
+    display: none;
+  }
+  .lp .iron .low {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .lp .book .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root:has(.lp) {
     scroll-behavior: auto;
@@ -1117,6 +1438,9 @@ body:has(.lp) {
   .lp .btn::after,
   .lp .nav::before,
   .lp .stage .screen,
+  .lp .window .phone,
+  .lp .window img,
+  .lp .hyp path,
   .lp .vows li,
   .lp .vows .n,
   .lp .tally .days i {
