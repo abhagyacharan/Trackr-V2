@@ -1,22 +1,22 @@
 # Landing page (0a Home) and the welcome step (0w Hi)
 
-Status: building 2026-12-18 on `feat/landing-welcome`. Approved by the maker 2026-12-18 (prototypes `docs/design/screens/0a-home.html` and `0w-hi.html`). Launch checklist 4.1.
+Status: 0w Hi and the first 0a Home merged 2026-12-18 (PR #37). 0a Home rebuilt 2026-12-29 on `feat/site-calibrated` (the maker gave free rein on the design); design system `docs/design/site.md`. Launch checklist 4.1.
 
 ## What
 
-1. **0a Home at `/`** for signed-out visitors: the Chalk & Iron page. It replaces the old 0a welcome column (`src/app/(auth)/page.tsx`). Signed-in visitors still go to `/today` (the proxy already does this).
+1. **0a Home at `/`** for signed-out visitors: the website. It replaces the old 0a welcome column (`src/app/(auth)/page.tsx`). Signed-in visitors still go to `/today` (the proxy already does this).
 2. **0w Hi** at `/onboarding/hi`: shown to a brand-new account before onboarding 0h, once.
 
 ## 0a Home
 
-Sections, top to bottom, as in the prototype: fixed nav (logo, section links with a scroll spy, Sign in, Start free) · hero (halftone barbell that loads four plates as you scroll, week tally) · PR clock · How it works (four steps, pinned phone on desktop) · Fitbit (text, invite-only panel, one screen, hypnogram) · Your data (four vows, Privacy policy, Terms) · Start (pitch and join card) · footer (gym clock, links, giant wordmark with a barbell, reveal under the page).
+Sections, top to bottom: nav (logo, section links with a scroll spy, kilos on the bar, sound, Sign in, Start free) · hero (four plates you can roll) · the climb (three sets, each beating the last number) · PRs, red (a bench press chart marked by the app's PR rules) · Fitbit, blue (a night you can scrub, one screen, the invite-only note) · logging, yellow (a log sheet that works, with a gym signal switch) · streak, green (a week you can tap, habits) · your data · the lift (hold the button) · join card · footer. Between the coloured sections the plate slides onto the bar.
 
-- **Screens are images**, not frames: `public/landing/<screen>-<theme>.webp`, captured from the prototypes at 390 × 844 with made-up data, one per theme, shown by `[data-theme]`. No real person's data.
+- **Demos** run on made-up data in the browser and save nothing. They use the app's components and PR rules, so they cannot promise what the app does not do.
 - **Join card** keeps what the old 0a did: Continue with Google when Google is configured (else Sign up with email is the primary), Sign up with email (`/signup`), Sign in (`/signin`), `?next=` passed on, a Google error from `?error=` and the "account deleted" note from `?deleted=1` shown in the hero (once; no connection shows above the buttons), and the install hint (`InstallHint`: Chrome's prompt, iPhone steps, desktop "open it on your phone").
 - **Links:** `/privacy`, `/terms`, Request access = `mailto:` the contact address /privacy shows (`contactEmail()`: `CONTACT_EMAIL`, else `FITBIT_ACCESS_CONTACT` when it is an email); hidden when there is none, portfolio `https://abhagyacharan.xyz`, source `https://github.com/abhagyacharan/Trackr-V2`.
-- **Motion:** as the prototype's header comment says; reduced motion draws every end state and moves nothing. WebGL with a 2D canvas fallback.
-- **Phones and small tablets (below 1024 px, 2026-12-26)** have a layout of their own, not the desktop one stacked: hero 270vh with the barbell in three-quarter view and Start free only in the hero until it is gone; each How it works step is a card that fits one screen, its phone cropped to the part the text is about (the log sheet and sleep scroll into place); the sleep chart is redrawn for the width; section gaps are fixed sizes; Start free lands on the join card. The prototype shows the old phone layout: the code is the reference below 1024 px.
-- **Tokens:** the LED housing colours become tokens (`--led-*`, theme-independent, marketing only). White on plate blue uses `--on-act` mixed with transparent.
+- **Link previews:** `public/landing/preview.jpg` (1200 × 630, the hero in dark). Take it again when the hero changes. Its address comes from `BETTER_AUTH_URL` at request time.
+- **Keyboard:** every demo works by keyboard; Space or Enter holds the bar and scrolls it into view.
+- **Motion, sound, the still page:** `docs/design/site.md`.
 
 ## 0w Hi
 
@@ -24,7 +24,7 @@ Sections, top to bottom, as in the prototype: fixed nav (logo, section links wit
 - Shown when the account is fresh: onboarding step is `about` and experience, goal and days per week are all unset. Every place that sends a user to their onboarding step (tabs layout, `/onboarding`, a later step that bounces back) sends a fresh account to `/onboarding/hi` instead. `/onboarding/about` itself stays reachable directly.
 - A not-fresh account opening `/onboarding/hi` goes to its step (or Today).
 
-## Build plan
+## Build plan (2026-12-18, done)
 
 ### wp1: 0w Hi and the onboarding entry
 Model: sonnet · Depends on: none

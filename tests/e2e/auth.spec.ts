@@ -166,7 +166,7 @@ test.describe('auth screens 0a-0g', () => {
       'href',
       '/signup?next=%2Fsettings',
     );
-    await expect(page.locator('.iron').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    await expect(page.locator('.hero').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/signin?next=%2Fsettings',
     );
@@ -182,10 +182,37 @@ test.describe('auth screens 0a-0g', () => {
     );
   });
 
-  test('0a Home: the first how-it-works step is lit and its screen shown', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('.step').first()).toHaveClass(/\bcur\b/);
-    await expect(page.locator('.stage .screen').first()).toHaveClass(/\bon\b/);
+  test('0a Home: the log sheet on the page works by the app’s rules', async ({ page }) => {
+    await page.goto('/?gl=0');
+    const sheet = page.locator('.sheet');
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '62.5 × 5', exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: '2.5 kg more' }).click();
+    await sheet.getByRole('switch', { name: 'Gym signal' }).click();
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '65 × 5, PR, waiting to sync' })).toBeVisible();
+    await sheet.getByRole('switch', { name: 'Gym signal' }).click();
+    await expect(sheet.getByRole('button', { name: '65 × 5, PR', exact: true })).toBeVisible();
+  });
+
+  test('0a Home with the 3D stage: hold lifts the bar, letting go early does not', async ({
+    page,
+  }) => {
+    test.slow(); // drawn in software where there is no graphics card
+    await page.setViewportSize({ width: 640, height: 640 });
+    await page.goto('/?gl=1');
+    await expect(page.locator('html')).toHaveAttribute('data-stage', 'on', { timeout: 60_000 });
+    const hold = page.getByRole('button', { name: 'Hold to lift' });
+    await hold.scrollIntoViewIfNeeded();
+    await hold.focus();
+    const said = page.locator('.lift-ui').getByRole('status');
+    await page.keyboard.down('Space');
+    await expect(said).toHaveText('Keep holding.', { timeout: 30_000 });
+    await page.keyboard.up('Space');
+    await expect(said).toContainText(/You let go|Press and/, { timeout: 30_000 });
+    await page.keyboard.down('Space');
+    await expect(said).toContainText('Good lift.', { timeout: 60_000 });
+    await page.keyboard.up('Space');
   });
 
   test('0a Home on a phone: nothing overflows and Start free lands on the sign-up buttons', async ({
@@ -199,13 +226,9 @@ test.describe('auth screens 0a-0g', () => {
       await page.goto('/');
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(wide).toBeLessThanOrEqual(0);
-      // the hero's words stay under the headline (the barbell sits in the gap between them)
-      const gap = await page.evaluate(() => {
-        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-        return box('.iron .low').top - box('.iron h1').bottom;
-      });
-      expect(gap).toBeGreaterThan(100);
-      await page.locator('.iron').getByRole('link', { name: 'Start free' }).click();
+      const start = page.locator('.hero').getByRole('link', { name: 'Start free' });
+      await expect(start).toBeInViewport({ ratio: 1 });
+      await start.click();
       await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeInViewport();
     }
   });
@@ -220,8 +243,8 @@ test.describe('auth screens 0a-0g', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const path of ['/', '/signup', '/signin']) {
       test(`axe: ${path} in ${scheme}`, async ({ page }) => {
-        // Reduced motion: 0a Home's headings and rows rise in (from near-transparent) as they are
-        // scrolled to; axe would read them mid-rise. Reduced motion draws them in their end state.
+        // Reduced motion: 0a Home stands still, every section on its own colour; with the 3D stage
+        // the colour is on a canvas axe cannot read.
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);

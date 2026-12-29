@@ -17,9 +17,9 @@
 | 7 | Ship | started 2026-12-18 (checklist written; outside steps with the maker) | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
-## Handoff (2026-12-26, website on the phone)
+## Handoff (2026-12-29, the website rebuilt)
 
-- **Done:** M0–M7 merged and live; the portfolio entry is live. 0a Home rebuilt below 1024 px on `fix/landing-phone` (spec `docs/specs/landing.md`, decisions 2026-12-26), checked in emulated Chrome at 360, 384, 412, 768 and 832 (landscape) px, plus 1440.
+- **Done:** M0–M7 merged and live; the portfolio entry is live. 0a Home rebuilt on `feat/site-calibrated` (spec `docs/specs/landing.md`, design `docs/design/site.md`, decisions 2026-12-29), checked in emulated Chrome from 360 to 1920 px, both themes, with and without the 3D stage. **Not pushed, no PR yet.** Not seen on a real phone.
 - **Next, the maker** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
   1. Google sign-in for everyone: a second Cloud project `Trackr Sign-in`, published, its client in the VM's `.env` (1.2, 1.3). Until then only test users can sign in with Google.
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).
@@ -28,5 +28,5 @@
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
+- **Open:** `public/landing/{split,today,log,lift}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
 - **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.

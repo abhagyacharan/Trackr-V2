@@ -1,20 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { accessMailto, hypnogram, platesOn, tallyCopy } from './story';
+import {
+  accessMailto,
+  BENCH,
+  benchChart,
+  benchPr,
+  CLIMB,
+  CLIMB_BEFORE,
+  hypnogram,
+  loadedKg,
+  nightAt,
+  prKinds,
+} from './story';
 
 describe('0a Home story', () => {
-  it('loads four plates over the hero, ending green', () => {
-    expect(platesOn(0)).toBe(0);
-    expect(platesOn(0.2)).toBe(1);
-    expect(platesOn(1)).toBe(4);
-    const seen = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(platesOn);
-    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  it('loads the bar to 160 kg with real calibrated plates', () => {
+    expect([0, 1, 2, 3, 4].map(loadedKg)).toEqual([20, 70, 110, 140, 160]);
   });
 
-  it('says what the bar means at every count', () => {
-    expect(tallyCopy(0).week).toBe('Empty bar');
-    expect(tallyCopy(1).week).toBe('Week 1');
-    expect(tallyCopy(2).why).toMatch(/light week/);
-    expect(tallyCopy(4).week).toBe('4-week streak');
+  it('turns red on the third set only, by the app’s own PR rules', () => {
+    const today = CLIMB.map((s) => ({
+      date: '2026-12-13',
+      kg: Number(s.kg),
+      reps: Number(s.reps),
+    }));
+    expect(prKinds([...CLIMB_BEFORE, ...today]).slice(-3)).toEqual([null, null, 'e1rm']);
+  });
+
+  it('calls a bench PR only when last time is beaten', () => {
+    const last = BENCH.at(-1)!;
+    expect(benchPr([last])).toBe(false);
+    expect(benchPr([{ kg: last.kg + 2.5, reps: last.reps }])).toBe(true);
+    expect(
+      benchPr([
+        { kg: 65, reps: 5 },
+        { kg: 65, reps: 5 },
+      ]),
+    ).toBe(false);
+  });
+
+  it('draws the bench chart inside its box with some PRs and some ordinary days', () => {
+    const { points, path } = benchChart(1000, 400);
+    expect(path.startsWith('M40')).toBe(true);
+    for (const p of points) {
+      expect(p.y).toBeGreaterThanOrEqual(70);
+      expect(p.y).toBeLessThanOrEqual(370);
+    }
+    const prs = points.filter((p) => p.pr).length;
+    expect(prs).toBeGreaterThan(4);
+    expect(prs).toBeLessThan(points.length);
   });
 
   it('draws the night from 23:18 to 06:52 across the box', () => {
@@ -29,6 +62,12 @@ describe('0a Home story', () => {
     expect(path.startsWith('M52 24')).toBe(true);
     expect(path).toContain('H364.0');
     expect(rows).toEqual([24, 68, 112, 160]);
+  });
+
+  it('reads the night at a minute, over midnight', () => {
+    expect(nightAt(0)).toMatchObject({ stage: 'Awake', clock: '23:18' });
+    expect(nightAt(60)).toMatchObject({ stage: 'Deep sleep', clock: '00:18' });
+    expect(nightAt(9999)).toMatchObject({ stage: 'Awake', clock: '06:52' });
   });
 
   it('writes an access request email with the subject filled in', () => {

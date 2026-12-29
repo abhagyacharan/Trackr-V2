@@ -106,6 +106,7 @@
 | Loaded bar | the signature loading indicator, already built |
 | Ready strip (1g, M7) | `src/modules/today/components/ready-strip.tsx`: 14 days as dots on a zoomed scale, a shaded normal band, a dashed line at your normal, today labelled in text, a missing night as a dashed stub; a text summary for screen readers |
 | Sleep vs lift bars (2b, M7) | `src/modules/progress/components/sleep-lift.tsx`: two bars from a centre line (below / trend / above) in ink, each with its value and day count in text |
+| The website's stage, lift button, sound switch and demos (0a Home) | `src/modules/landing/` (`site.md`): three.js for the plates and bar; the demos reuse Dial, SetChip, StreakCard, HabitTile and `switch` |
 
 ## Considered, not used in the app
 

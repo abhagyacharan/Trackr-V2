@@ -22,7 +22,7 @@ Each part comes from the brief and the flows:
 - **Scene, at home:** on the sofa in the evening, two-handed, a minute or two. They look at progress charts and the week's activity next to gym days. They are calmer and read more.
 - **Light and dark:** both scenes happen in both kinds of light, so both themes are first-class. The app follows the system setting until the person picks Light or Dark in Settings → Preferences (per device; no "System" choice, added 2026-12-18). Each direction below has a home theme, chosen from its idea rather than from the category.
 - **App screens:** Operate. Clarity, speed and big targets come before expression. The brand lives in the numbers, the PR moment and the streak.
-- **Marketing site:** Persuade, later (one landing page at launch), with the same tokens and more expression.
+- **Marketing site:** Persuade: one page at `/`, with the same tokens and more expression. Its own rules are in `site.md`.
 - **Feel:** *quick, honest, earned*.
   - Closer to a pocket training logbook with a pencil, and the gym's big interval clock that you read from across the room.
   - Not a social fitness feed full of cards and likes, and not a health dashboard of rings and gradients.

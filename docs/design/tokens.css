@@ -84,14 +84,20 @@
 
   /* layers */
   --z-sticky: 10; --z-dock: 20; --z-sheet: 40; --z-toast: 50; --z-tooltip: 60;
-  /* the website only (0a Home, decisions 2026-12-18): the gym's LED clock, the same in both themes */
-  --led-housing: #0B0A09;  /* the clock's black case */
-  --led-edge: #26221F;     /* its 2 px inner edge */
-  --led-label: #8A8379;    /* small caps on the case (5.3:1 on the case) */
-  --led-off: #160F0E;      /* unlit segments */
-  --led-lamp: #2A1412;     /* the PR lamp, off */
-  --led-text: #F3F0E9;     /* the current lift under the digits */
-  --led-pr: #FF5A52;       /* the lit PR lamp label (5.9:1 on the case, both themes) */
+  /* the website only (0a Home, docs/design/site.md): type that grows with the screen, its gutters,
+     and how heavy things move */
+  --site-mega: clamp(5.25rem, 36vw, 23rem);      /* the number you beat, the kilos on the bar */
+  --site-hero: clamp(4.75rem, 24vw, 9.5rem);     /* the headline on a phone; one screen wide from 1024 px */
+  --site-hero-wide: clamp(8rem, 14.6vw, 17rem);
+  --site-title: clamp(3.25rem, 7.4vw, 7.5rem);   /* section headings */
+  --site-lede: clamp(1.1875rem, 1.45vw, 1.5rem); /* the paragraph under a heading */
+  --site-gutter: clamp(1.25rem, 4.2vw, 4rem);
+  --site-gap: clamp(5rem, 11vw, 10rem);          /* above and below a section */
+  --site-drop: cubic-bezier(0.5, 0, 0.1, 1);     /* something heavy put down */
+  --site-drop-time: 620ms;
+  --judge-case: #0B0A09;  /* the judges' lights: a black case, a lamp that is off, white when it is a good lift */
+  --judge-off: #2B2825;
+  --judge-on: #FFFFFF;
 }
 
 [data-theme="light"] {
