@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; built and reviewed on `feat/m8-workouts` the same day, not merged. Not checked yet: a real workout on the S24 Ultra, and real heart rate and calories from Google. Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; built, reviewed, merged (PR #45) and live the same day. Not checked yet: a real workout on the S24 Ultra (#43), and real heart rate and calories from Google (#44). Live heart rate is out (decisions 2027-01-01).
 
 ## Goal
 
