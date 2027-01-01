@@ -88,7 +88,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
   - top to bottom: day header (PUSH · Day 1 of 6 · Change), streak card, HABITS (Show all N) with a 2×2 grid, then WORKOUT (N exercises) with the exercise list.
   - At the bottom: the floating tab island, about 80% wide, with the round yellow + beside it (Add exercise), and a fade behind them.
 - **Phone, Log sheet (1b):**
-  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red), and Log set as a full-width yellow pill.
+  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red; of several in a day, only the newest), and Log set as a full-width yellow pill.
   - Nothing else appears on the sheet. The sheet covers the island.
 - **Desktop:**
   - On the left, a 400 px full-height panel: wordmark, date, the day name at 112 px, Change day, the streak card, HABITS, and the tabs at the bottom.

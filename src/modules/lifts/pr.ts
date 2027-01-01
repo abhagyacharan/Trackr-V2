@@ -44,6 +44,17 @@ export function prOrder<T extends PrInputSet>(sets: readonly T[]): T[] {
 }
 
 /**
+ * The set that shows the PR badge among one exercise's sets of one day (in logged order): only the
+ * newest record keeps it, a beaten one gives it up (decided 2027-01-01). The stored flags, the
+ * export and the PR counts still hold every set that beat the ones before it.
+ */
+export function badgeSetId(
+  day: readonly { id: string; prKind: PrKind | null }[],
+): string | undefined {
+  return day.findLast((s) => s.prKind !== null)?.id;
+}
+
+/**
  * The best set of an exercise's first day (decided 2026-12-17, spec m5-polish): the index in
  * `day` (the first date's sets, in PR order) and its PR kind. Warm-ups are not PRs.
  * - The highest estimated 1RM among sets with weight (reps ≤ 12): an `e1rm` PR.
