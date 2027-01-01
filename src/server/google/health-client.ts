@@ -16,7 +16,7 @@ export type GoogleErrorCode =
   | 'google_4xx'
   /**
    * HTTP 403 on a sleep or heart read that says the token lacks the scope (reason
-   * ACCESS_TOKEN_SCOPE_INSUFFICIENT, or WWW-Authenticate error="insufficient_scope"): the person
+   * MISSING_OAUTH_SCOPE or ACCESS_TOKEN_SCOPE_INSUFFICIENT, or WWW-Authenticate error="insufficient_scope"): the person
    * withdrew it. Only the M6 reads use this; activity calls keep google_4xx.
    */
   | 'permission_denied'
@@ -193,13 +193,16 @@ const ErrorReasons = z.object({
   }),
 });
 
+/** v4's error list names the first; the second is the usual one of Google's APIs. */
+const SCOPE_REASONS = ['MISSING_OAUTH_SCOPE', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'];
+
 /** Whether a 403 says the token lacks the scope (not any other refusal). */
 async function scopeInsufficient(res: Response): Promise<boolean> {
   if (/error="?insufficient_scope"?/i.test(res.headers.get('www-authenticate') ?? '')) return true;
   const body = ErrorReasons.safeParse(await res.json().catch(() => null));
   return (
     body.success &&
-    (body.data.error.details ?? []).some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')
+    (body.data.error.details ?? []).some((d) => SCOPE_REASONS.includes(d.reason ?? ''))
   );
 }
 

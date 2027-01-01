@@ -34,10 +34,13 @@ const codeOf = async (p: Promise<unknown>) => {
 };
 
 describe('M6 reads: 403', () => {
-  it('ACCESS_TOKEN_SCOPE_INSUFFICIENT in the body → permission_denied', async () => {
-    fetchSpy.mockResolvedValueOnce(json(403, reason('ACCESS_TOKEN_SCOPE_INSUFFICIENT')));
-    expect(await codeOf(readHrv('t', '2026-12-01', '2026-12-02'))).toBe('permission_denied');
-  });
+  it.each(['MISSING_OAUTH_SCOPE', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'])(
+    '%s in the body → permission_denied',
+    async (why) => {
+      fetchSpy.mockResolvedValueOnce(json(403, reason(why)));
+      expect(await codeOf(readHrv('t', '2026-12-01', '2026-12-02'))).toBe('permission_denied');
+    },
+  );
 
   it('WWW-Authenticate error="insufficient_scope" → permission_denied', async () => {
     fetchSpy.mockResolvedValueOnce(
