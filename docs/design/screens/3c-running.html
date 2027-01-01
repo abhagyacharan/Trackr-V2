@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- The clocks change in place once a second; nothing else moves. Logging a set: the rest clock goes back to 0:00, and the
+  row's number changes with NumberFlow (base 200 ms). Confirm sheets slide up (base 200 ms). Reduced motion: in place.
+
+Notes (M8, spec docs/specs/m8-workouts.md section 1):
+- Weights: the big number is the time since the last set, because that is what you look at between sets. Before the first
+  set, and for every other activity, it is the time so far.
+- Log next set opens 1b for the lift you logged last; any other lift is one tap on its row. It is the one yellow action.
+- Total weight counts both dumbbells; bodyweight reps are not counted.
+- The time is worked out from the saved start and pause times: locking the phone or closing Trackr never loses it.
+- Back keeps it running: every tab then shows the blue bar. Finish opens the summary at once, with Undo in a toast.
+- After 4 hours: Still going? It offers the last logged set as the end.
+- No live heart rate here (decisions 2027-01-01), so the screen never leaves an empty place for it.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3c Running</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .clock { text-align: center; padding: var(--space-2) 0 var(--space-3); }
+  .clock .num { display: block; font-size: var(--text-3xl); line-height: var(--leading-3xl); }
+  .clock p { font-size: var(--text-sm); color: var(--muted); font-weight: 600; margin-top: var(--space-1); }
+  .clock p b { color: var(--ink); }
+  .clock.big { padding: calc(var(--space-16) * 2.5) 0 0; }
+  .panel .clock.big, .panel .clock { padding: var(--space-5) 0 var(--space-3); }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-radius: var(--radius-md); padding: var(--space-3) var(--space-2); text-align: center; margin-bottom: var(--space-3); }
+  .facts span { display: block; font-size: var(--text-xs); font-weight: 700; color: var(--muted); }
+  .facts .num { font-size: var(--text-num-row); line-height: 1.1; color: var(--ink); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .panel .facts { background: var(--well); margin: var(--space-4) 0; }
+  [data-theme="light"] .panel .facts { background: var(--surface); }
+  .panel .clock { text-align: left; }
+  .panel .acts { display: grid; gap: var(--space-2); }
+  [data-theme="light"] .panel .btn-secondary { background: var(--surface); }
+  .ask { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_workouts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const EX = A.D.exercises;
+const clock = (o) => {
+  const rest = o.lift && !o.fresh && !o.paused;
+  const t = o.t || (o.fresh ? '0:42' : '38:12');
+  return `<div class="clock${o.lift ? '' : ' big'}"><span class="num" role="timer">${rest ? o.rest || '1:24' : t}</span><p>${o.paused ? '<b>Paused</b> · the clock waits' : rest ? '<b>since your last set</b> · Incline dumbbell press 20 × 6' : o.fresh ? 'Your rest clock starts with the first set' : `started ${o.from || '18:04'}`}</p></div>`;
+};
+const facts = (o) => o.lift ? `<div class="facts"><span><b class="num">${o.t || (o.fresh ? '0:42' : '38:12')}</b><br>time</span><span><b class="num">${o.fresh ? 0 : 6}</b><br>sets</span><span><b class="num">${o.fresh ? '0' : '960'}</b><br>kg in total</span></div>` : '';
+const list = (o) => o.lift ? A.exList(EX, { trained: !o.fresh, pending: o.off !== undefined }) : '';
+const pair = (o) => `<div class="pair"><button class="btn btn-secondary">${I(o.paused ? 'play' : 'pause')}${o.paused ? 'Resume' : 'Pause'}</button>${o.lift ? `<button class="btn btn-secondary">${I('stop')}Finish</button>` : `<button class="btn btn-primary">${I('stop')}Finish</button>`}</div>`;
+const log = (o) => o.lift ? `<button class="btn btn-primary btn-pill btn-block">${o.fresh ? 'Log first set' : 'Log next set'}</button>` : '';
+const bin = `<button class="icon-btn" aria-label="Discard this activity">${I('trash')}</button>`;
+const over = (o, v) => o.ask === 'discard'
+  ? W.overlay(v, 'Discard this activity?', `<div class="sh-head"><div class="grow"><h2>Discard this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-danger btn-block">Discard</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
+  : o.ask === 'still'
+    ? W.overlay(v, 'Still going?', `<div class="sh-head"><div class="grow"><h2>Still going?</h2><p>Push has run for 4 hours. Your last set was at 19:08.</p></div></div><div class="ask"><button class="btn btn-primary btn-block">End it at 19:08</button><button class="btn btn-secondary btn-block">Keep going</button></div>`) : '';
+const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${log(o)}${pair(o)}`, after: over(o, 'phone') });
+const desk = (o) => A.desk({ active: 'Activity', off: o.off ?? null,
+  panel: `<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="pt">${o.kind}</h1>${bin}</div>${clock(o)}${facts(o)}<div class="acts">${log(o)}${pair(o)}</div>`,
+  main: o.lift ? `<div class="main-head"><h2>Workout</h2></div><div class="col">${list(o)}</div>` : `<div class="col"><div class="empty"><p class="t-base">${o.kind} is being timed</p><p class="t-sm muted">Finish when you are done. Heart rate arrives after your Fitbit syncs.</p></div></div>`, after: over(o, 'desktop') });
+const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });
+const L = { kind: 'Push', lift: true };
+const bar = (key, label, o, paused) => ({ key, label,
+  phone: () => `${A.todayPhone(o)}${W.runBar('Push', '38:12', '1:24', paused)}`, desktop: () => `${A.todayDesk(o)}${W.runBar('Push', '38:12', '1:24', paused)}` });
+K.mount({ id: '3c', name: 'Running', kind: 'page', states: [
+  both('filled', 'Between sets', L), both('fresh', 'Just started', { ...L, fresh: true }), both('paused', 'Paused', { ...L, paused: true }),
+  both('long', 'Over an hour', { ...L, t: '1:04:12', rest: '12:45' }),
+  both('run', 'Running (no lifts)', { kind: 'Running', t: '24:08', from: '07:10' }), both('runpaused', 'Running, paused', { kind: 'Running', t: '24:08', paused: true }),
+  both('offline', 'Offline', { ...L, off: 6 }), both('discard', 'Discard', { ...L, ask: 'discard' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
+  bar('bar', 'The bar on other tabs', { trained: true }), bar('barpaused', 'The bar, paused', { trained: true }, true),
+] });
+</script>
+</body>
+</html>

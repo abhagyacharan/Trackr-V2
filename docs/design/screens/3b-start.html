@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+Motion (DESIGN.md):
+- Phone: the sheet slides up over 3a (base 200 ms ease-out). Desktop: the dialog fades in (fast 120 ms).
+- Start: the sheet closes and 3c opens in place. Reduced motion: none.
+
+Notes (M8, spec docs/specs/m8-workouts.md section 1):
+- Opened by Start activity on 3a. Weight training is chosen already, so starting a lift is two taps in all.
+- Text only, no icons: Lucide has none for badminton or running, and a near miss reads worse than the word.
+- Weight training says which split day it will use; Change opens 1c. A rest day or no split: "Any lifts you log".
+- Works offline: the start time is saved on the phone first.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3b Start activity</title>
+<link rel="stylesheet" href="_base.css">
+<style>
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin-top: var(--space-4); }
+  .kinds .choice { background: var(--well); min-height: var(--row); padding: var(--space-2) var(--space-3); }
+  .kinds .choice:first-child { grid-column: 1 / -1; min-height: 72px; }
+  .kinds + .btn { margin-top: var(--space-5); }
+</style>
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_workouts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const kinds = (sel, sub) => `<div class="kinds" role="radiogroup" aria-label="Activity">${W.KINDS.map((k, i) => `<button class="choice" role="radio" aria-checked="${k === sel}"><span class="grow"><span class="nm">${k}</span>${i === 0 ? `<span class="sub" style="display:block">${sub}</span>` : ''}</span><span class="radio" aria-hidden="true"></span></button>`).join('')}</div>`;
+const sheet = (sel = 'Weight training', sub = 'Push · Day 1 of 6') => `<div class="sh-head"><div class="grow"><h2>Start activity</h2></div><button class="btn btn-ghost">Close</button></div>${kinds(sel, sub)}<button class="btn btn-primary btn-pill btn-block">${I('play')}Start</button>`;
+const st = (key, label, sel, sub, back = 'filled') => ({ key, label, backdrop: { phone: () => A.back('3a-activity.html', back, 'phone'), desktop: () => A.back('3a-activity.html', back, 'desktop') }, content: () => sheet(sel, sub) });
+K.mount({ id: '3b', name: 'Start activity', kind: 'sheet', label: 'Start activity', states: [
+  st('filled', 'Weight training'), st('other', 'Another activity', 'Badminton'), st('nosplit', 'Rest day or no split', undefined, 'Any lifts you log'), st('offline', 'Offline', undefined, undefined, 'offline'),
+] });
+</script>
+</body>
+</html>

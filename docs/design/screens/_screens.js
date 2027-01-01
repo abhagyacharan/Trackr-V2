@@ -6,8 +6,8 @@ window.SCREENS = [
     items: [['1a', 'today', 'Today', true], ['1b', 'log-sheet', 'Log sheet', true], ['1c', 'day-switcher', 'Day switcher', true], ['1d', 'add-exercise', 'Log an exercise', true], ['1e', 'exercise', 'New / edit exercise'], ['1f', 'install-hint', 'Install hint', false, ['phone']], ['1g', 'ready', 'Ready to train']] },
   { area: '2 · Progress', flow: 'Tab Progress → 2a → tap a lift → 2b Lift → tap a day → 2c Day entry sheet → Done → 2b recomputed. 2b → Log → 1b.',
     items: [['2a', 'progress', 'Progress'], ['2b', 'lift', 'Lift'], ['2c', 'day-entry', 'Day entry sheet']] },
-  { area: '3 · Activity', flow: 'Tab Activity → 3a: not connected → Connect Fitbit → Google consent → first sync → filled. Every 7 days: reconnect banner (also a dot on the tab and a banner on 1a) → Reconnect.',
-    items: [['3a', 'activity', 'Activity']] },
+  { area: '3 · Activity', flow: 'Tab Activity → 3a: not connected → Connect Fitbit → Google consent → first sync → filled. Every 7 days: reconnect banner (also a dot on the tab and a banner on 1a) → Reconnect. Start activity → 3b → Start → 3c Running (a lift row or Log next set → 1b; Back keeps it running, a bar on every tab leads back) → Finish → 3d Summary. 3a → Show all → 3e → 3d.',
+    items: [['3a', 'activity', 'Activity'], ['3b', 'start', 'Start activity'], ['3c', 'running', 'Running'], ['3d', 'summary', 'Summary'], ['3e', 'activities', 'Activities']] },
   { area: '4 · Settings · 9 · Errors', flow: 'Tab Settings → 4a → Split 4b → a day 4c → Add → 1d. 4a → Habits 4d, Exercises 4e → 1e. 4a → Google and Fitbit 4f → Disconnect 4g. 4a → Export 4h; Delete account 4i → 0a (deleted). Any bad link → 9a → Today.',
     items: [['4a', 'settings', 'Settings'], ['4b', 'split', 'Split'], ['4c', 'split-day', 'Split day'], ['4d', 'habits', 'Habits'], ['4e', 'exercises', 'Exercises'], ['4f', 'google-fitbit', 'Google and Fitbit'], ['4g', 'disconnect', 'Disconnect dialog'], ['4h', 'export', 'Export sheet'], ['4i', 'delete-account', 'Delete account'], ['9a', 'not-found', 'Not found / error']] },
 ];
