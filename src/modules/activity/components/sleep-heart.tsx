@@ -265,7 +265,7 @@ export function AddSleepHeartCard({
         </li>
         <li className="flex items-center gap-2 text-muted">
           <X size={18} />
-          Heart rate only for the times you run an activity
+          Heart rate only while you time an activity
         </li>
       </ul>
       <ConnectButton offline={offline}>Allow on Google</ConnectButton>

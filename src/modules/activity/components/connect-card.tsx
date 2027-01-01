@@ -123,7 +123,7 @@ export function ConnectCard({
         </li>
         <li className="flex items-center gap-2 text-muted">
           <X size={18} className="shrink-0" />
-          Heart rate only while you run an activity; never location, weight or anything else
+          Heart rate only while you time an activity; never location, weight or anything else
         </li>
         <li className="flex items-center gap-2 text-muted">
           <Trash size={18} />

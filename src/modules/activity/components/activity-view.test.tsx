@@ -185,7 +185,7 @@ describe('ActivityView states', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Heart rate only while you run an activity; never location, weight or anything else',
+        'Heart rate only while you time an activity; never location, weight or anything else',
       ),
     ).toBeTruthy();
     const connect = screen.getByRole('link', { name: 'Connect Fitbit' });
@@ -570,7 +570,7 @@ describe('ActivityView sleep and heart', () => {
     const allow = screen.getByRole('link', { name: 'Allow on Google' });
     expect(allow.getAttribute('href')).toBe('/api/google/connect');
     expect(allow.getAttribute('data-variant')).toBe('act');
-    expect(screen.getByText('Heart rate only for the times you run an activity')).toBeTruthy();
+    expect(screen.getByText('Heart rate only while you time an activity')).toBeTruthy();
     expect(tileList().querySelectorAll('[data-tile]')).toHaveLength(4);
     expect(screen.queryByRole('list', { name: 'Sleep' })).toBeNull();
     expect(metrics()).toEqual(['Steps', 'Active minutes', 'Calories']);

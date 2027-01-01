@@ -22,7 +22,7 @@ export const LOG_HREF = '/today?add=1';
 const NOW_PATH = '/activity/now';
 
 export const REFUSED_MESSAGE =
-  "An activity change couldn't be saved. What you see now is what the server has; any sets you logged are safe.";
+  "A change to your activity couldn't be saved, so Trackr shows it as it was before. Your sets are safe.";
 
 // The rubber floor: faint flecks, behind content only (two gradients of different size).
 const RUBBER: React.CSSProperties = {

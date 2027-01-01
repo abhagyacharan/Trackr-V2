@@ -124,7 +124,7 @@ const heartTiles = (o) => `<div class="tile${o.stale ? ' stale' : ''}"><span cla
 const askTile = (what, wide) => `<div class="tile ask${wide ? ' wide' : ''}"><div><span class="k">${what}</span><p>Not allowed on Google's page.</p></div><button class="btn btn-secondary btn-sm">Allow</button></div>`;
 const addCard = () => `<div class="card add-sh" style="padding:var(--space-5) var(--space-4)"><div><p class="t-lg">Add sleep and heart rate</p>
   <p class="t-sm muted" style="margin-top:4px">Trackr can also read your sleep, resting heart rate and HRV, one value a day each, to show next to your gym days.</p></div>
-  <ul class="reads" style="margin-top:0"><li class="yes">${I('check')}Sleep each night: time asleep, stages, bed and wake times</li><li class="yes">${I('check')}Resting heart rate and HRV, once a day</li><li class="no">${I('x')}Heart rate only for the times you run an activity</li></ul>
+  <ul class="reads" style="margin-top:0"><li class="yes">${I('check')}Sleep each night: time asleep, stages, bed and wake times</li><li class="yes">${I('check')}Resting heart rate and HRV, once a day</li><li class="no">${I('x')}Heart rate only while you time an activity</li></ul>
   <button class="btn btn-act btn-block">Allow on Google</button><p class="t-xs muted" style="text-align:center;margin-top:calc(var(--space-2) * -1)">Same Google account. Your synced days stay.</p></div>`;
 const sleepHeart = (o) => o.addsh ? `<div style="margin-top:var(--space-2)">${addCard()}</div>`
   : `<div class="tiles sh">${o.noheart ? askTile('Resting heart rate and HRV', true) : ''}${o.nosleep ? askTile('Sleep', true) : sleepTile(o)}</div>`;
@@ -141,7 +141,7 @@ const day = (o) => o.sel === 3
 const connect = (o) => `<div class="card" style="padding:var(--space-5) var(--space-4)">
   <p class="t-lg">Connect Fitbit</p>
   <p class="t-sm muted" style="margin-top:4px">See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day through Google, and nothing else.</p>
-  <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="yes">${I('check')}Sleep, resting heart rate, HRV (you can untick these on Google's page)</li><li class="no">${I('x')}Heart rate only while you run an activity; never location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
+  <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="yes">${I('check')}Sleep, resting heart rate, HRV (you can untick these on Google's page)</li><li class="no">${I('x')}Heart rate only while you time an activity; never location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
   ${o.err || ''}
   <button class="btn btn-act btn-block" style="margin-top:var(--space-5)"${o.off ? ' disabled' : ''}>${o.retry ? 'Try again' : 'Connect Fitbit'}</button>
   <p class="t-xs muted" style="margin-top:var(--space-2);text-align:center">Google asks you to allow this on its own page.</p></div>`;
