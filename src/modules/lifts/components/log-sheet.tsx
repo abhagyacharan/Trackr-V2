@@ -22,6 +22,7 @@ import { MIN_DATE } from '@/modules/today/dates';
 import { formatDay } from '@/modules/today/format-date';
 import { setText } from '@/modules/today/summary';
 import type { ExerciseDto, SetDto, TodayBootstrap } from '@/modules/today/types';
+import { badgeSetId } from '../pr';
 import { gToDisplay } from '../units';
 import { Dial } from './dial';
 import {
@@ -122,6 +123,7 @@ export function LogSheet({
     () => (data && exerciseId ? data.todaySets.filter((s) => s.exerciseId === exerciseId) : []),
     [data, exerciseId],
   );
+  const badgeId = badgeSetId(sets);
   const bodyweight = info.kind === 'bodyweight';
   const firstLog = !ex?.lastSession;
 
@@ -332,7 +334,7 @@ export function LogSheet({
                 <SetChip
                   key={s.id}
                   text={setText(s, info.kind, units)}
-                  pr={s.prKind !== null}
+                  pr={s.id === badgeId}
                   pending={day.pendingIds.has(s.id)}
                   failed={day.failedIds.has(s.id)}
                   editing={s.id === editingId}

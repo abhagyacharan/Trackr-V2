@@ -22,7 +22,7 @@ Each part comes from the brief and the flows:
 - **Scene, at home:** on the sofa in the evening, two-handed, a minute or two. They look at progress charts and the week's activity next to gym days. They are calmer and read more.
 - **Light and dark:** both scenes happen in both kinds of light, so both themes are first-class. The app follows the system setting until the person picks Light or Dark in Settings → Preferences (per device; no "System" choice, added 2026-12-18). Each direction below has a home theme, chosen from its idea rather than from the category.
 - **App screens:** Operate. Clarity, speed and big targets come before expression. The brand lives in the numbers, the PR moment and the streak.
-- **Marketing site:** Persuade, later (one landing page at launch), with the same tokens and more expression.
+- **Marketing site:** Persuade: one page at `/`, with the same tokens and more expression. Its own rules are in `site.md`.
 - **Feel:** *quick, honest, earned*.
   - Closer to a pocket training logbook with a pencil, and the gym's big interval clock that you read from across the room.
   - Not a social fitness feed full of cards and likes, and not a health dashboard of rings and gradients.
@@ -88,7 +88,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
   - top to bottom: day header (PUSH · Day 1 of 6 · Change), streak card, HABITS (Show all N) with a 2×2 grid, then WORKOUT (N exercises) with the exercise list.
   - At the bottom: the floating tab island, about 80% wide, with the round yellow + beside it (Add exercise), and a fade behind them.
 - **Phone, Log sheet (1b):**
-  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red), and Log set as a full-width yellow pill.
+  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red; of several in a day, only the newest), and Log set as a full-width yellow pill.
   - Nothing else appears on the sheet. The sheet covers the island.
 - **Desktop:**
   - On the left, a 400 px full-height panel: wordmark, date, the day name at 112 px, Change day, the streak card, HABITS, and the tabs at the bottom.

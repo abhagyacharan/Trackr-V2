@@ -45,7 +45,7 @@
 
 | # | Step | Who | How we verify | Status |
 |---|---|---|---|---|
-| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype (Chalk & Iron, 0a Home + 0w Hi); built in PR #37; phone check #38 | [ ] live since 2026-12-18 (PR #37); phone layout rebuilt 2026-12-26 (`fix/landing-phone`); left: the maker looks on the S24 Ultra (#38) |
+| 4.1 | A signed-out page that says what Trackr is, with real screenshots, Install and Sign up; it is also what the portfolio links to and what link previews show | maker decides, then `/screens`, then Claude | approved prototype (Chalk & Iron, 0a Home + 0w Hi); built in PR #37; phone check #38 | [ ] live since 2026-12-18 (PR #37); phone layout rebuilt 2026-12-26; whole page rebuilt 2026-12-29 (`feat/site-calibrated`, waits for its PR), with a link preview image; left: the maker looks on the S24 Ultra (#38) |
 | 4.2 | Portfolio entry for Trackr (on the portfolio site, its own repo) linking to 4.1 | maker / its own session | live on the portfolio | [x] live at https://abhagyacharan.xyz/projects/trackr (seen 2026-12-26) |
 
 ## 5. Real-phone checks before strangers (the maker, S24 Ultra)

@@ -3,139 +3,150 @@ import Link from 'next/link';
 import { TimeZoneCookie } from '@/modules/auth/components/time-zone-cookie';
 import { WelcomeActions } from '@/modules/auth/components/welcome-actions';
 import { HeroNote, LandingInstall } from './client-bits';
+import { ExportDemo, LeaveDemo, LogSection, NightDemo, UnplugDemo, WeekDemo } from './demos';
 import { LandingMotion } from './motion';
-import { liftMarkup } from './seg7';
-import { accessMailto, CLOCK_STEPS, hypnogram } from './story';
+import { Read } from './read';
+import { accessMailto, BENCH, benchChart, CLIMB, loadedKg } from './story';
+import { WIDE } from './wide';
 import './landing.css';
 
 export const PORTFOLIO_URL = 'https://abhagyacharan.xyz';
 export const SOURCE_URL = 'https://github.com/abhagyacharan/Trackr-V2';
 
-type Screen = 'split' | 'today' | 'log' | 'lift' | 'activity';
-
-const ALT: Record<Screen, string> = {
-  split: 'Trackr choosing a split: Push Pull Legs picked, with its days in order',
-  today: "Trackr's Today screen: Push day, a 3-week streak, habits and the workout",
-  log: 'Logging a set: 20 kg × 6 reps, marked as a PR',
-  lift: "One lift's page: its chart and best sets",
-  activity: 'The Activity screen: steps, calories, sleep, resting heart rate and HRV',
-};
+const css = (v: Record<`--${string}`, string | number>) => v as React.CSSProperties;
 
 /**
- * A phone showing one screen. Below 1024 px it is cropped to the part the text talks about: the
- * phone rises and its screen scrolls to `pan` (a share of the screen's height) as it comes into view.
+ * Marks the page as live before it paints, so nothing drawn for the still version flashes: motion
+ * is welcome and WebGL 2 exists. LandingMotion takes the mark back if the stage cannot start.
  */
-function PhoneWindow({ screen, pan = 0 }: { screen: Screen; pan?: number }) {
-  return (
-    <div className="window" style={{ '--pan': `${pan}%` } as React.CSSProperties}>
-      <div className="phone">
-        <Shot screen={screen} />
-      </div>
-    </div>
-  );
-}
+const LIVE = `(function(){try{if('WebGL2RenderingContext' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&matchMedia('${WIDE}').matches&&new URLSearchParams(location.search).get('gl')!=='0')document.documentElement.setAttribute('data-stage','wait')}catch(e){}})()`;
 
-/** A screenshot of the app in the current theme (made-up data); the other theme's copy is never fetched. */
-function Shot({ screen, eager = false }: { screen: Screen; eager?: boolean }) {
+/** One of the app's screens in a phone, in the visitor's theme. */
+function Phone({ screen, alt, eager }: { screen: string; alt: string; eager?: boolean }) {
   return (
-    <>
+    <div className="phone">
       {(['dark', 'light'] as const).map((t) => (
         <Image
           key={t}
           className={`t-${t}`}
           src={`/landing/${screen}-${t}.webp`}
-          alt={ALT[screen]}
+          alt={alt}
           width={600}
           height={1298}
-          sizes="300px"
+          sizes="340px"
           unoptimized
           loading={eager ? 'eager' : 'lazy'}
         />
       ))}
-    </>
+    </div>
   );
 }
 
-const STEPS: { screen: Screen; pan?: number; title: string; body: React.ReactNode }[] = [
-  {
-    screen: 'split',
-    title: 'Your split, in order',
-    body: (
-      <>
-        Full body, Upper/Lower, Push Pull Legs or a Bro split, then make it yours. Today shows{' '}
-        <b>the day after the one you last trained</b>, so a skipped day never throws your week.
-      </>
-    ),
-  },
-  {
-    screen: 'today',
-    title: 'Today, ready when you are',
-    body: (
-      <>
-        Open Trackr and today&apos;s workout is waiting, with <b>this week&apos;s plate filling</b>{' '}
-        as you train and <b>your daily habits</b> to tick off: creatine, protein, water, whatever
-        you track.
-      </>
-    ),
-  },
-  {
-    screen: 'log',
-    pan: 33.5,
-    title: 'Two taps to log',
-    body: (
-      <>
-        Weight and reps fill in from last time. Tap Log set. <b>No signal in the gym?</b> It saves
-        on the phone and syncs when you&apos;re back.
-      </>
-    ),
-  },
-  {
-    screen: 'lift',
-    title: 'Watch it climb',
-    body: (
-      <>
-        Every lift gets its chart, its best at every rep count and{' '}
-        <b>every session you ever logged</b>.
-      </>
-    ),
-  },
-];
+/**
+ * Between two sections: the plate you just read goes on the bar, the next one rolls in. Only where
+ * the stage runs (a wide screen); without it the sections follow each other.
+ */
+function Runway({ i, children }: { i: number; children: string }) {
+  return (
+    <section className="runway" data-runway={i} aria-label={`${loadedKg(i + 1)} kg on the bar`}>
+      <div className="pin">
+        <div className="wrap">
+          <p className="kg disp">
+            <span data-kg={i}>{loadedKg(i + 1)}</span> kg
+          </p>
+          <Read className="next">{children}</Read>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-const VOWS = [
-  [
-    'No ads. Not sold.',
-    'Trackr has no ads, does not sell your data and does not use it to train AI.',
-  ],
-  ['Take it all with you', 'Export everything as JSON or CSV, any time, from Settings.'],
-  ['Unplug Fitbit', 'Disconnect Google and every synced day is deleted.'],
-  ['Leave clean', 'Delete your account and everything goes with it.'],
+const month = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
+/** Bench press over fourteen weeks; `every` thins the labels on the narrow drawing. */
+function BenchChart({ w, h, every, name }: { w: number; h: number; every: number; name: string }) {
+  const { points, path } = benchChart(w, h, { x: w > 600 ? 46 : 26, top: 64, foot: 40 });
+  let n = 0;
+  const total = points.filter((p) => p.pr).length;
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className={`bench ${name}`}
+      role="img"
+      aria-label={`Bench press from ${BENCH[0]!.kg} × ${BENCH[0]!.reps} in September to ${BENCH.at(-1)!.kg} × ${BENCH.at(-1)!.reps} in December, with ${total} personal records`}
+    >
+      <line x1="0" x2={w} y1={h - 26} y2={h - 26} className="base" />
+      <path d={path} pathLength={1} />
+      {points.map((p, i) => {
+        const label = p.pr && (total - 1 - n++) % every === 0 && (every === 1 || i > 1);
+        return (
+          <g key={p.date} className={p.pr ? 'pt pr' : 'pt'} style={css({ '--i': i })}>
+            <circle cx={p.x} cy={p.y} r={p.pr ? 9 : 4.5} />
+            {label ? (
+              <text x={p.x} y={p.y - 22} textAnchor="middle">
+                {p.kg} × {p.reps}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+      <text x="0" y={h - 4} className="when">
+        {month(BENCH[0]!.date)}
+      </text>
+      <text x={w} y={h - 4} textAnchor="end" className="when">
+        {month(BENCH.at(-1)!.date)}
+      </text>
+    </svg>
+  );
+}
+
+/** Three sets, the last one the number you beat. Drawn twice: in ink, and in white on the plate. */
+function Climb({ copy }: { copy?: boolean }) {
+  return (
+    <div className={copy ? 'pin on-plate' : 'pin'} aria-hidden={copy || undefined}>
+      <div className="wrap">
+        <p className="what">Incline dumbbell press, kg × reps</p>
+        <ol className="nums disp">
+          {CLIMB.map((s, i) => (
+            <li key={s.kg} data-num={i}>
+              <span>
+                {s.kg}
+                <i>×</i>
+                {s.reps}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <ol className="says">
+          {CLIMB.map((s, i) => (
+            <li key={s.kg} data-num={i}>
+              Set {i + 1}. {s.say}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+const LINKS = [
+  ['#log', 'Logging'],
+  ['#prs', 'PRs'],
+  ['#activity', 'Activity'],
+  ['#streak', 'Streak'],
+  ['#yours', 'Your data'],
 ] as const;
-
-const FIRST = [
-  ['--pr-fill', 'Free', 'No ads, no trial, no card.'],
-  ['--act-fill', 'Installs like an app', 'From the browser. No app store.'],
-  ['--accent', 'Works in the basement', "Logs offline, syncs when you're back."],
-  ['--good', 'Yours to take', 'Export or delete it all, any time.'],
-] as const;
-
-const Lock = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="4" y="11" width="16" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </svg>
-);
 
 /**
- * 0a Home: the website at / for signed-out visitors (docs/design/screens/0a-home.html; spec
- * docs/specs/landing.md). Server-rendered and complete without script; LandingMotion adds the motion.
+ * 0a Home: the website at / for signed-out visitors (spec docs/specs/landing.md, design system
+ * docs/design/site.md). Scrolling loads a bar: a section per plate, and each plate goes on both
+ * ends once you have read it. Server-rendered and complete without script; LandingMotion
+ * adds the 3D stage.
  */
 export function LandingPage({
   google,
@@ -156,12 +167,10 @@ export function LandingPage({
 }) {
   const q = next ? `?next=${encodeURIComponent(next)}` : '';
   const signIn = `/signin${q}`;
-  const night = hypnogram();
-  const nightPhone = hypnogram({ x0: 76, x1: 364, k: 0.8 });
-  const [lastW, lastR] = CLOCK_STEPS[CLOCK_STEPS.length - 1];
   const access = contact ? accessMailto(contact) : null;
   return (
-    <div className="lp rubber" id="top">
+    <div className="lp" id="top">
+      <script dangerouslySetInnerHTML={{ __html: LIVE }} />
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -171,7 +180,7 @@ export function LandingPage({
             {(['dark', 'light'] as const).map((t) => (
               <Image
                 key={t}
-                className={`t-${t}`}
+                className={`colour t-${t}`}
                 src={`/brand/trackr-horizontal-${t}.svg`}
                 alt=""
                 width={128}
@@ -179,15 +188,16 @@ export function LandingPage({
                 unoptimized
               />
             ))}
+            <span className="mono" />
           </a>
           <nav className="links" aria-label="Sections">
-            <a href="#how">How it works</a>
-            <a href="#night">Fitbit</a>
-            <a href="#yours">Your data</a>
-            <a href="#start">Start</a>
+            {LINKS.map(([href, label]) => (
+              <a key={href} className="tab" href={href}>
+                {label}
+              </a>
+            ))}
           </nav>
-          <span className="sp" />
-          <Link className="btn btn-ghost signin" href={signIn}>
+          <Link className="tab signin" href={signIn}>
             Sign in
           </Link>
           <a className="btn btn-primary go" href="#join">
@@ -196,283 +206,196 @@ export function LandingPage({
         </div>
       </header>
 
-      <main id="main" className="rubber">
-        {/* 1 · the iron */}
-        <section className="iron" aria-labelledby="hero-h">
+      <main id="main">
+        <canvas className="stage" aria-hidden="true" />
+        <section className="hero" aria-labelledby="hero-h">
           <div className="pin">
-            <canvas id="iron" aria-hidden="true" />
-            <div className="over wrap">
-              <h1 className="disp" id="hero-h">
-                <span>Log the</span> <span>number</span>{' '}
-                <span>
-                  you <span className="beat">beat.</span>
-                </span>
-              </h1>
-              <div className="gap" />
-              <div className="low">
-                <div className="say">
-                  <HeroNote error={error} deleted={deleted} />
-                  <p className="lede">
-                    A gym log for people who lift. <b>Two taps between sets.</b> Records that flag
-                    themselves. A streak that <b>forgives the days you miss.</b>
-                  </p>
-                  <div className="cta">
-                    <a className="btn btn-primary btn-big" href="#join">
-                      Start free
-                    </a>
-                    <span className="alt">
-                      <span className="q">Have an account? </span>
-                      <Link href={signIn}>Sign in</Link>
-                    </span>
-                  </div>
-                </div>
-                <div className="tally" aria-live="polite">
-                  <span className="wk disp" id="wk">
-                    Empty bar
+            <div className="wrap">
+              <div className="words">
+                <h1 className="disp" id="hero-h">
+                  <span>Log the </span>
+                  <span>number </span>
+                  <span>
+                    you <em>beat.</em>
                   </span>
-                  <span className="days" id="days" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="why" id="why">
-                    Scroll to train. One plate goes on for every week you hit your training target.
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 2 · the clock */}
-        <section className="clock" aria-labelledby="clock-h">
-          <div className="wrap">
-            <div className="housing" aria-hidden="true">
-              <div className="bar">
-                <span>
-                  Incline dumbbell press<span className="unit"> · kg × reps</span>
-                </span>
-                <span className="lamp" id="lamp">
-                  <i />
-                  PR
-                </span>
-              </div>
-              <svg
-                className="seg7"
-                id="seg"
-                viewBox="0 0 640 160"
-                dangerouslySetInnerHTML={{ __html: liftMarkup(lastW, lastR) }}
-              />
-              <div className="sub">
-                {CLOCK_STEPS.map(([w, r]) => (
-                  <span key={w}>
-                    {w} × {r}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <h2 className="disp big2" id="clock-h" data-rise>
-                The PR <span className="r">flags itself.</span>
-              </h2>
-              <p className="copy" data-rise style={{ '--i': 1 } as React.CSSProperties}>
-                Lift more than you ever have for that many reps and <b>the set turns red</b>: a PR,
-                your new personal record. It counts your best estimated 1-rep max too. You just log;
-                Trackr remembers.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 3 · how it works */}
-        <section className="book" id="how" aria-labelledby="how-h">
-          <div className="wrap">
-            <h2 className="disp head" id="how-h" data-rise>
-              How it <span>works</span>
-            </h2>
-            <div className="cols">
-              <ol className="grid">
-                {STEPS.map((s, i) => (
-                  <li key={s.screen} className={i === 0 ? 'step cur' : 'step'}>
-                    <div>
-                      <span className="n" aria-hidden="true">
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <h3>{s.title}</h3>
-                      <p>{s.body}</p>
-                    </div>
-                    <PhoneWindow screen={s.screen} pan={s.pan} />
-                  </li>
-                ))}
-              </ol>
-              <div className="stage" aria-hidden="true">
-                <div className="phone">
-                  {STEPS.map((s, i) => (
-                    <div key={s.screen} className={i === 0 ? 'screen on' : 'screen'}>
-                      <Shot screen={s.screen} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4 · the night */}
-        <section className="night" id="night" aria-labelledby="night-h">
-          <div className="wrap split">
-            <div className="txt">
-              <p className="k">With a Fitbit</p>
-              <h2 className="disp" id="night-h" data-rise>
-                Your lifts, next to <br />
-                how you slept.
-              </h2>
-              <p className="p" data-rise style={{ '--i': 1 } as React.CSSProperties}>
-                Connect a Fitbit through Google and Trackr puts{' '}
-                <b>steps, active minutes, calories and distance</b>, plus{' '}
-                <b>sleep, resting heart rate and heart rate variability</b>, beside your gym days.
-                So when Thursday&apos;s bench felt heavy, you can see why.
-              </p>
-              <div className="gate" data-rise style={{ '--i': 2 } as React.CSSProperties}>
-                <p className="gt">
-                  <Lock />
-                  Invite-only for now
+                </h1>
+                <HeroNote error={error} deleted={deleted} />
+                <p className="lede">
+                  A gym log for people who lift. Two taps between sets, records that flag
+                  themselves, and a streak that forgives the days you miss.
                 </p>
+                <div className="cta">
+                  <a className="btn btn-primary btn-big" href="#join">
+                    Start free
+                  </a>
+                  <span className="alt">
+                    <span className="q">Have an account? </span>
+                    <Link href={signIn}>Sign in</Link>
+                  </span>
+                </div>
+              </div>
+              <div className="phones">
+                <Phone
+                  screen="lift"
+                  alt="A lift in Trackr: bench press, best estimated 1-rep max 72.9 kg, a chart with PR days in red"
+                  eager
+                />
+                <Phone
+                  screen="today"
+                  alt="Today in Trackr: Push day, a 3-week streak, habits and the workout with last time’s numbers"
+                  eager
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="field yellow" id="log" aria-label="Logging">
+          <LogSection />
+        </section>
+        <Runway i={0}>Yellow goes on, 15 a side. Next, the number you beat.</Runway>
+
+        {/* the set count is part of it: three sets, and the third one is the PR */}
+        <div id="prs">
+          <section className="climb" aria-label="Three sets of incline dumbbell press">
+            <Climb />
+            <Climb copy />
+          </section>
+          <section className="field red" aria-labelledby="prs-h">
+            <div className="wrap told-pr">
+              <Read as="h2" className="disp" id="prs-h">
+                That’s a PR. It flagged itself.
+              </Read>
+              <Read className="copy">
+                Lift more than you ever have for that many reps and the set turns red: a personal
+                record. Your best estimated 1-rep max counts too. You just log. Trackr remembers.
+              </Read>
+            </div>
+            <figure className="chart" data-draw>
+              <BenchChart w={1360} h={350} every={1} name="wide" />
+              <BenchChart w={760} h={320} every={3} name="mid" />
+              <BenchChart w={380} h={250} every={3} name="narrow" />
+              <figcaption>
+                Bench press, estimated 1-rep max. Big dots are PRs, marked by the app&apos;s own
+                rules on made-up sets.
+              </figcaption>
+            </figure>
+          </section>
+        </div>
+        <Runway i={1}>Red goes on. Next, everything that happens outside the gym.</Runway>
+
+        <section className="field blue" id="activity" aria-labelledby="activity-h">
+          <div className="wrap two">
+            <div>
+              <Read as="h2" className="disp" id="activity-h">
+                Your lifts, next to how you slept.
+              </Read>
+              <Read className="copy">
+                Connect a Fitbit through Google and your steps, active minutes, sleep, resting heart
+                rate and heart rate variability sit beside your gym days. So when Thursday’s bench
+                felt heavy, you can see why.
+              </Read>
+              <div className="gate">
+                <h3>Invite-only for now</h3>
                 <p>
-                  Trackr&apos;s Fitbit link is still in testing with Google, so only accounts on the
-                  test list can connect one. Everything else works without it.
+                  The Fitbit link is still in testing with Google, so only accounts on the test list
+                  can connect one. Everything else works without it.
                 </p>
                 {access ? (
-                  <>
-                    <p className="sub">Want in? Ask the maker to add your Google account.</p>
-                    <a className="btn btn-white" href={access}>
-                      Request access
-                    </a>
-                  </>
+                  <a className="btn btn-on" href={access}>
+                    Request access
+                  </a>
                 ) : null}
               </div>
             </div>
-            <div className="shot" data-rise style={{ '--i': 1 } as React.CSSProperties}>
-              <PhoneWindow screen="activity" pan={26.5} />
-            </div>
+            <Phone
+              screen="activity"
+              alt="The Activity screen: steps, calories, sleep, resting heart rate and heart rate variability"
+            />
           </div>
-          <svg
-            className="hyp hyp-wide"
-            viewBox="0 0 1440 260"
-            preserveAspectRatio="none"
-            role="img"
-            aria-label="A night's sleep from 23:18 to 06:52, moving between awake, REM, light and deep sleep"
-          >
-            <g className="grid">
-              {night.rows.map((y) => (
-                <line key={y} x1="60" x2="1380" y1={y} y2={y} />
-              ))}
-            </g>
-            {night.labels.map(([n, y]) => (
-              <text key={n} x="8" y={y + 4}>
-                {n}
-              </text>
-            ))}
-            <path d={night.path} pathLength={1} />
-            <text x="60" y="246">
-              23:18
-            </text>
-            <text x="1340" y="246">
-              06:52
-            </text>
-          </svg>
-          {/* the same night drawn for a phone, so its labels stay readable */}
-          <svg
-            className="hyp hyp-phone"
-            viewBox="0 0 384 204"
-            role="img"
-            aria-label="A night's sleep from 23:18 to 06:52, moving between awake, REM, light and deep sleep"
-          >
-            <g className="grid">
-              {nightPhone.rows.map((y) => (
-                <line key={y} x1="76" x2="364" y1={y} y2={y} />
-              ))}
-            </g>
-            {nightPhone.labels.map(([n, y]) => (
-              <text key={n} x="20" y={y + 4} textAnchor="start">
-                {n}
-              </text>
-            ))}
-            <path d={nightPhone.path} pathLength={1} />
-            <text x="76" y="194">
-              23:18
-            </text>
-            <text x="364" y="194" textAnchor="end">
-              06:52
-            </text>
-          </svg>
+          <div className="wrap" data-draw>
+            <NightDemo />
+          </div>
         </section>
+        <Runway i={2}>Blue goes on. The last plate is for the days you don’t train.</Runway>
 
-        {/* 5 · your data */}
+        <section className="field green" id="streak" aria-labelledby="streak-h">
+          <div className="wrap">
+            <WeekDemo>
+              <Read as="h2" className="disp" id="streak-h">
+                {'Miss a day. Keep\u00a0the\u00a0streak.'}
+              </Read>
+              <Read className="copy">
+                Pick how many days you train a week, and hit that on whichever days suit you. Rest
+                days never cost you a plate. Your split waits as well: skip Tuesday, and Wednesday’s
+                workout is the one you missed.
+              </Read>
+            </WeekDemo>
+          </div>
+        </section>
+        <Runway i={3}>That’s all four. Fully loaded.</Runway>
+
         <section className="yours" id="yours" aria-labelledby="yours-h">
           <div className="wrap">
-            <h2 className="disp" id="yours-h" data-rise>
-              Your data.
-              <br />
-              <span>Your bar.</span>
-            </h2>
-            <ol className="vows">
-              {VOWS.map(([t, d], i) => (
-                <li key={t} data-rise style={{ '--i': i } as React.CSSProperties}>
-                  <span className="n" aria-hidden="true">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="t">{t}</span>
-                  <span className="d">{d}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="legal-links">
-              <Link className="btn btn-secondary" href="/privacy">
+            <Read as="h2" className="disp" id="yours-h">
+              Your data. Your call.
+            </Read>
+            <div className="tiles">
+              <div className="tile take">
+                <div>
+                  <h3>Take it all with you</h3>
+                  <p>Everything, as JSON or CSV, any time.</p>
+                </div>
+                <ExportDemo />
+              </div>
+              <div className="tile vow">
+                <Read as="h3" className="disp">
+                  No ads. Never sold. Not training anyone’s AI.
+                </Read>
+                <p>Trackr stores what you log so it can show it back to you.</p>
+              </div>
+              <div className="tile unfit">
+                <div>
+                  <h3>Unplug Fitbit</h3>
+                  <p>Disconnect Google and every synced day is deleted.</p>
+                </div>
+                <UnplugDemo />
+              </div>
+              <div className="tile clean">
+                <div>
+                  <h3>Leave clean</h3>
+                  <p>Delete your account and everything goes with it.</p>
+                </div>
+                <LeaveDemo />
+              </div>
+            </div>
+            <p className="legal">
+              <Link className="ul" href="/privacy">
                 Privacy policy
               </Link>
-              <Link className="btn btn-ghost" href="/terms">
+              <Link className="ul" href="/terms">
                 Terms
               </Link>
-            </div>
+            </p>
           </div>
         </section>
 
-        {/* 6 · start */}
-        <section className="start" id="start" aria-labelledby="start-h">
+        <section className="start" aria-labelledby="start-h">
           <div className="wrap">
-            <div className="card" data-rise>
-              <div className="pitch">
-                <h2 className="disp" id="start-h">
-                  Start with today&apos;s <span>lift.</span>
-                </h2>
-                <p className="sub">
-                  About a minute: say how you train, pick a split, log your first set. The bar
-                  starts loading this week.
-                </p>
-                <ul className="first">
-                  {FIRST.map(([c, b, s]) => (
-                    <li key={b} style={{ '--c': `var(${c})` } as React.CSSProperties}>
-                      <b>{b}</b>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="panel">
+              <div>
+                <Read as="h2" className="disp" id="start-h">
+                  Start with today’s lift.
+                </Read>
+                <ol className="minute">
+                  <li>Say how you train</li>
+                  <li>Pick a split</li>
+                  <li>Log your first set</li>
+                </ol>
+                <p className="free">About a minute. Free, with no ads, no trial and no card.</p>
               </div>
               <div className="join" id="join">
-                {(['dark', 'light'] as const).map((t) => (
-                  <Image
-                    key={t}
-                    className={`mark t-${t}`}
-                    src={`/brand/trackr-mark-${t}.svg`}
-                    alt=""
-                    width={72}
-                    height={72}
-                    unoptimized
-                  />
-                ))}
-                <p className="jt disp">Create your free account</p>
+                <h3>Create your free account</h3>
                 {/* a Google error shows once, in the hero, where the page opens */}
                 <WelcomeActions google={google} next={next} error={null} />
                 <LandingInstall host={host} />
@@ -487,30 +410,48 @@ export function LandingPage({
           <div className="top">
             <div>
               <p className="say disp">Free. Installable. Built by one lifter.</p>
-              <div className="gc" aria-hidden="true">
-                <span>Gym clock · your time</span>
-                <svg className="seg7" id="gclock" viewBox="0 0 330 100" />
-              </div>
             </div>
             <div className="cols">
               <div>
                 <h2>Trackr</h2>
-                <a href="#how">How it works</a>
-                <a href="#night">Fitbit</a>
-                <a href="#start">Install</a>
-                <Link href={signIn}>Sign in</Link>
+                <a className="ul" href="#log">
+                  Logging
+                </a>
+                <a className="ul" href="#activity">
+                  Activity
+                </a>
+                <a className="ul" href="#join">
+                  Install
+                </a>
+                <Link className="ul" href={signIn}>
+                  Sign in
+                </Link>
               </div>
               <div>
                 <h2>Your data</h2>
-                <Link href="/privacy">Privacy policy</Link>
-                <Link href="/terms">Terms</Link>
-                <a href="#yours">Export and delete</a>
+                <Link className="ul" href="/privacy">
+                  Privacy policy
+                </Link>
+                <Link className="ul" href="/terms">
+                  Terms
+                </Link>
+                <a className="ul" href="#yours">
+                  Export and delete
+                </a>
               </div>
               <div>
                 <h2>Made by</h2>
-                <a href={PORTFOLIO_URL}>Bhagya Charan Aela</a>
-                <a href={SOURCE_URL}>Source on GitHub</a>
-                {access ? <a href={access}>Request Fitbit access</a> : null}
+                <a className="ul" href={PORTFOLIO_URL}>
+                  Bhagya Charan Aela
+                </a>
+                <a className="ul" href={SOURCE_URL}>
+                  Source on GitHub
+                </a>
+                {access ? (
+                  <a className="ul" href={access}>
+                    Request Fitbit access
+                  </a>
+                ) : null}
               </div>
             </div>
           </div>

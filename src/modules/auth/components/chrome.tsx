@@ -79,6 +79,15 @@ export function AuthFoot({ children }: { children: React.ReactNode }) {
   return <div className="mt-auto grid gap-3 pt-6 lg:mt-0 lg:pt-8">{children}</div>;
 }
 
+/** The line between Google and the email form. */
+export function Or({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 text-sm font-semibold text-muted before:h-[2px] before:flex-1 before:bg-hairline after:h-[2px] after:flex-1 after:bg-hairline">
+      {children}
+    </div>
+  );
+}
+
 /** The small line under the buttons: "Have an account? Sign in". */
 export function Alt({ children }: { children: React.ReactNode }) {
   return (

@@ -1,0 +1,137 @@
+/* 0b Sign up, 0d Sign in (door.tsx). Tokens only. */
+.door {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--background);
+}
+.door.yellow {
+  --plate: var(--accent);
+  --on: var(--on-accent);
+}
+.door.red {
+  --plate: var(--pr-fill);
+  --on: var(--on-pr);
+}
+.door-side {
+  position: relative;
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-6) var(--space-6);
+  background: var(--plate);
+  color: var(--on);
+  overflow: hidden;
+}
+.door-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  margin-left: calc(var(--space-1) * -1);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-md);
+  color: inherit;
+}
+.door-back:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.door-back svg {
+  transition: translate var(--duration-base) var(--ease-out);
+}
+@media (hover: hover) {
+  .door-back:hover svg {
+    translate: -4px 0;
+  }
+}
+/* the logo cut from one colour: on a plate its own colours would vanish */
+.door-logo {
+  width: 112px;
+  height: 28px;
+  background: currentColor;
+  mask: url('/brand/trackr-horizontal-black.svg') left center / auto 28px no-repeat;
+}
+.door-says {
+  max-width: 9ch;
+  margin-top: var(--space-4);
+  /* next/font loads the family under its own name (globals.css maps it the same way) */
+  font-family: var(--font-bigshoulders), var(--font-display);
+  font-size: clamp(3.25rem, 8.2vw, 9rem);
+  font-weight: 900;
+  line-height: 0.84;
+  letter-spacing: -0.012em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.door-phone {
+  display: none;
+}
+[data-theme='light'] .door .t-dark,
+[data-theme='dark'] .door .t-light {
+  display: none;
+}
+.door-form {
+  display: grid;
+  padding: var(--space-6) var(--space-6) calc(var(--space-8) + env(safe-area-inset-bottom));
+}
+.door-form > div {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+}
+@media (max-width: 1023px) {
+  .door-says {
+    max-width: none;
+    margin-top: var(--space-2);
+    font-size: clamp(2.75rem, 14vw, 6rem);
+  }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .door-form {
+    align-items: start;
+    padding-top: var(--space-12);
+  }
+}
+@media (min-width: 1024px) {
+  .door {
+    grid-template: 100dvh / 1.12fr 1fr;
+  }
+  .door-side {
+    padding: var(--space-8) var(--space-12);
+  }
+  .door-says {
+    margin-top: 5vh;
+    font-size: min(11vw, 23vh);
+  }
+  .door-phone {
+    position: absolute;
+    right: 8%;
+    top: 62%;
+    display: block;
+    width: min(20vw, 340px);
+    padding: 9px;
+    border-radius: 46px;
+    background: var(--phone-case);
+    box-shadow: var(--shadow-float);
+    rotate: 4deg;
+  }
+  .door-phone img {
+    width: 100%;
+    height: auto;
+    border-radius: 37px;
+  }
+  .door-form {
+    align-content: center;
+    overflow-y: auto;
+  }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .door-phone {
+    animation: door-rise 800ms var(--ease-out) backwards;
+  }
+}
+@keyframes door-rise {
+  from {
+    translate: 0 90px;
+  }
+}

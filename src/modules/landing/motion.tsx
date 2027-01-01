@@ -1,338 +1,402 @@
 'use client';
 
 import * as React from 'react';
-import { createIron, type Iron } from './iron';
-import { clockMarkup, liftMarkup } from './seg7';
-import { CLOCK_STEPS, PLATE_VARS, platesOn, tallyCopy } from './story';
+import { createIron } from './iron';
+import { startReveal } from './reveal';
+import type { Stage } from './stage/stage';
+import { clamp01, coveringPlate, seatedCount, type PageLayout, type Span } from './stage/timeline';
+import { loadedKg } from './story';
+import { WIDE } from './wide';
+
+const FIELDS = ['yellow', 'red', 'blue', 'green'] as const;
+/** The plate that rolls in over the number you beat. */
+const RED = 1;
+
+type On = <K extends keyof WindowEventMap>(
+  type: K,
+  fn: (e: WindowEventMap[K]) => void,
+  opts?: AddEventListenerOptions,
+) => void;
+
+/** The footer: the halftone bar that loads as it comes up, and the page lifting off it. */
+function startFooter(root: HTMLElement, reduce: boolean, on: On): () => void {
+  const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const floor = $('.floor'),
+    giant = $('.giant');
+  const bar = createIron($<HTMLCanvasElement>('#floorbar'), {
+    plates: 3,
+    fill: 0.75,
+    noGL: new URLSearchParams(window.location.search).get('gl') === '0',
+    frame: (W, H) => ({
+      cx: W / 2,
+      cy: H * 0.5,
+      scale: Math.min(H * 0.46, (W * 0.4) / 2.4),
+      yaw: -0.12,
+      pitch: 0.12,
+    }),
+  });
+  const fit = () => {
+    root.classList.toggle(
+      'reveal-foot',
+      // desktop only: on a phone the address bar would switch it on and off mid-scroll
+      !reduce && window.innerWidth >= 1024 && floor.offsetHeight < window.innerHeight - 40,
+    );
+    bar.size();
+    bar.draw();
+  };
+  fit();
+  on('resize', fit);
+
+  let raf = 0;
+  const main = $('main');
+  const io = new IntersectionObserver(([e]) => {
+    cancelAnimationFrame(raf);
+    if (!e?.isIntersecting) return;
+    bar.size();
+    if (reduce) {
+      bar.p = 1;
+      bar.draw();
+      return;
+    }
+    const fast = bar.mode === 'webgl';
+    let shown = 0,
+      prev = 0;
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(64, ts - (prev || ts));
+      prev = ts;
+      // stuck to the bottom, the footer never moves: what uncovers it is the end of the page
+      const open = window.innerHeight - main.getBoundingClientRect().bottom;
+      const g = giant.getBoundingClientRect();
+      const before = g.top - floor.getBoundingClientRect().top;
+      const goal = clamp01((open - before) / g.height);
+      if (open <= 0 && shown < 0.001) return;
+      const was = shown;
+      shown += (goal - shown) * (1 - Math.exp(-dt / 140));
+      bar.p = shown;
+      bar.sway = Math.sin(ts / 3200) * 0.03;
+      if (fast || Math.abs(shown - was) > 0.002) bar.draw();
+    };
+    raf = requestAnimationFrame(loop);
+  });
+  io.observe(giant);
+  return () => {
+    cancelAnimationFrame(raf);
+    io.disconnect();
+    bar.dispose();
+  };
+}
 
 /**
- * Everything that moves on 0a Home, as in the approved prototype (docs/design/screens/0a-home.html):
- * the hero barbell loading plates with scroll (eased toward the scroll target every frame), the
- * tally, the nav turning solid and lighting the section in view, the PR clock, the pinned phone in
- * How it works and its beam, arrivals, the hypnogram drawing, the footer's gym clock and its bar.
- * The page is complete without it: with reduced motion everything is drawn in its end state.
+ * WebGL drawn by the processor takes seconds a frame here. Browsers should refuse it when asked
+ * (`failIfMajorPerformanceCaveat`), but Chrome's SwiftShader no longer does, so its name is read too.
+ */
+function hasGraphicsCard(): boolean {
+  const gl = document
+    .createElement('canvas')
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !/swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+}
+
+/** How long each set stands before the next one, and the last before the page turns red. */
+const SET_MS = 1150;
+
+/**
+ * The three sets without the stage: they play by themselves when they come into view, one number
+ * knocking the last one out, and the PR turns the page red, which the red section then carries on.
+ * Scrolled away and back, they play again. `turned`: the nav's colour may have changed.
+ */
+function startClimb(root: HTMLElement, turned: () => void): () => void {
+  const climb = root.querySelector<HTMLElement>('.climb')!;
+  const at = (s: number) =>
+    climb.querySelectorAll<HTMLElement>('[data-num]').forEach((el) => {
+      const i = Number(el.dataset.num);
+      el.dataset.at = i < s ? 'beaten' : i > s ? 'next' : 'now';
+    });
+  let timer = 0;
+  let playing = false;
+  const reset = () => {
+    window.clearTimeout(timer);
+    playing = false;
+    delete climb.dataset.pr;
+    at(0);
+  };
+  const play = (s: number) => {
+    at(s);
+    timer = window.setTimeout(
+      () => {
+        if (s < 2) return play(s + 1);
+        climb.dataset.pr = '';
+        turned();
+      },
+      s < 2 ? SET_MS : 420,
+    );
+  };
+  climb.dataset.plays = '';
+  reset();
+  const io = new IntersectionObserver(
+    ([e]) => {
+      if (!e!.isIntersecting) reset();
+      else if (e!.intersectionRatio >= 0.55 && !playing) {
+        playing = true;
+        play(0);
+      }
+    },
+    { threshold: [0, 0.55] },
+  );
+  io.observe(climb);
+  return () => {
+    io.disconnect();
+    reset();
+    delete climb.dataset.plays;
+    climb.querySelectorAll<HTMLElement>('[data-num]').forEach((el) => delete el.dataset.at);
+  };
+}
+
+const onWide = (fn: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener('change', fn);
+  return () => mq.removeEventListener('change', fn);
+};
+
+/**
+ * Runs 0a Home: loads the 3D stage, measures the page for it, feeds it the scroll, and mirrors what
+ * it shows in the page (the kilos, the nav's colour, the white copy of the number under the rolling
+ * plate); reads the texts in; runs the footer. Without it, or with reduced motion, the page stands
+ * as drawn.
  */
 export function LandingMotion() {
+  // a tablet turned, a phone unfolded, a window resized: the page starts again as the other kind
+  const wide = React.useSyncExternalStore(
+    onWide,
+    () => window.matchMedia(WIDE).matches,
+    () => null,
+  );
   React.useEffect(() => {
+    if (wide === null) return;
     const root = document.querySelector<HTMLElement>('.lp');
     if (!root) return;
-    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s);
+    const html = document.documentElement;
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const $$ = <T extends Element = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const noGL = new URLSearchParams(window.location.search).get('gl') === '0';
     const cleanups: (() => void)[] = [];
-    const on = <K extends keyof WindowEventMap>(
-      type: K,
-      fn: (e: WindowEventMap[K]) => void,
-      opts?: AddEventListenerOptions,
-    ) => {
+    const on: On = (type, fn, opts) => {
       window.addEventListener(type, fn, opts);
-      cleanups.push(() => window.removeEventListener(type, fn));
+      cleanups.push(() => window.removeEventListener(type, fn, opts));
     };
-    const observe = (io: IntersectionObserver, els: Element[]) => {
-      els.forEach((el) => io.observe(el));
-      cleanups.push(() => io.disconnect());
-    };
+    let gone = false;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const gl = new URLSearchParams(window.location.search).get('gl');
+    const wanted = !reduce && wide && 'WebGL2RenderingContext' in window && gl !== '0';
+    // a client navigation runs no inline script
+    if (wanted) html.dataset.stage ??= 'wait';
 
-    /* ---------- 1 · the hero barbell ---------- */
-    const section = $('.iron')!;
-    const pin = $('.iron .pin')!;
-    const heroCanvas = $<HTMLCanvasElement>('#iron')!;
-    const iron: Iron = createIron(heroCanvas, {
-      plates: 3,
-      fill: 0.75,
-      cell: window.innerWidth >= 1024 ? 8 : 6,
-      noGL,
-      frame: (W) => {
-        const pr = pin.getBoundingClientRect();
-        const h1 = pin.querySelector('h1')!.getBoundingClientRect();
-        const low = pin.querySelector('.low')!.getBoundingClientRect();
-        if (W >= 1024) {
-          // inside the page column, to the right of the words themselves
-          const over = pin.querySelector('.over')!;
-          const wr = over.getBoundingClientRect(),
-            cs = getComputedStyle(over);
-          const left = wr.left + parseFloat(cs.paddingLeft),
-            right = wr.right - parseFloat(cs.paddingRight);
-          const textRight = Math.max(
-            ...[...pin.querySelectorAll('h1 > span')].map((e) => {
-              const rg = document.createRange();
-              rg.selectNodeContents(e);
-              return rg.getBoundingClientRect().right;
-            }),
-          );
-          const x0 = Math.max(textRight + 32, left + (right - left) * 0.42),
-            room = Math.max(160, right - x0);
-          return {
-            cx: x0 + room * 0.5,
-            cy: h1.top + h1.height / 2 - pr.top,
-            scale: Math.min(h1.height * 0.6, room * 0.25),
-            yaw: -1.02,
-            pitch: 0.3,
-          };
-        }
-        const top = h1.bottom - pr.top + 12,
-          bot = low.top - pr.top - 12,
-          band = Math.max(24, bot - top); // a note or a short screen makes the bar smaller, never over the words
-        return {
-          // three-quarter view, so it reads as a barbell across the screen and not as two discs
-          cx: W / 2,
-          cy: top + band / 2,
-          scale: Math.min(band * 0.45, W * 0.235),
-          yaw: -0.66,
-          pitch: 0.24,
-        };
-      },
-    });
-    root.dataset.iron = iron.mode;
-    // the frame is measured from the headline: measure again once the display font has loaded
-    // and whenever the pinned hero changes size
-    const remeasure = () => {
-      iron.size();
-      iron.draw();
-    };
-    void document.fonts?.ready.then(remeasure);
-    const ro = new ResizeObserver(remeasure);
-    ro.observe(pin.querySelector('h1')!);
-    ro.observe(pin.querySelector('.low')!);
-    cleanups.push(() => ro.disconnect());
-    cleanups.push(() => iron.dispose());
-
-    const wk = $('#wk')!,
-      why = $('#why')!,
-      days = $$('#days i');
-    let lastN = -1;
-    const tally = (p: number) => {
-      const n = platesOn(p);
-      if (n === lastN) return;
-      lastN = n;
-      const c = tallyCopy(n);
-      wk.textContent = c.week;
-      why.textContent = c.why;
-      days.forEach((d, i) => d.classList.toggle('on', i < n));
-    };
-    days.forEach((d, i) => d.style.setProperty('--c', `var(${PLATE_VARS[i]})`));
-
-    let target = 0,
-      shown = 0;
-    const onScroll = () => {
-      const r = section.getBoundingClientRect(),
-        // the pin's height, not innerHeight: that one jumps as a phone's address bar hides
-        total = section.offsetHeight - pin.offsetHeight;
-      target = Math.max(0, Math.min(1, -r.top / Math.max(1, total)));
-    };
-    on('resize', () => {
-      iron.size();
-      iron.draw();
-    });
-
-    /* nav: solid after the hero; the section that holds the middle of the screen lights its link */
-    const nav = $('.nav')!;
+    /* the section in view lights its link; the button waits until the hero's own is gone */
+    const nav = $('.nav');
     const links = $$<HTMLAnchorElement>('.nav .links a');
+    const hero = $('.hero');
+    const first = $('#log');
     const spy = () => {
-      const mid = window.innerHeight * 0.45;
-      let cur: HTMLAnchorElement | null = null;
-      links.forEach((a) => {
-        const el = document.querySelector(a.getAttribute('href')!.replace(/^\//, ''));
-        if (!el) return;
-        const rr = el.getBoundingClientRect();
-        if (rr.top <= mid && rr.bottom > mid) cur = a;
+      const mid = window.innerHeight * 0.5;
+      for (const a of links) {
+        const r = $(a.getAttribute('href')!).getBoundingClientRect();
+        if (r.top <= mid && r.bottom > mid) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      }
+      nav.classList.toggle('past', first.getBoundingClientRect().top < window.innerHeight * 0.7);
+      if (html.dataset.stage) return;
+      const red = 'pr' in $('.climb').dataset;
+      // the still page: the section under the bar decides its colour
+      const f = FIELDS.find((c) => {
+        const r = $(c === 'red' && red ? '#prs' : `.field.${c}`).getBoundingClientRect();
+        return r.top <= 36 && r.bottom > 36;
       });
-      links.forEach((a) =>
-        a === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'),
-      );
-      nav.classList.toggle('solid', window.scrollY > section.offsetHeight - pin.offsetHeight - 10);
+      nav.dataset.on = f ?? '';
+      nav.classList.toggle('cover', window.scrollY > 80);
     };
     on('scroll', spy, { passive: true });
+    on('resize', spy);
     spy();
 
-    /* ---------- 2 · the PR clock ---------- */
-    const seg = $<SVGSVGElement>('#seg')!,
-      subs = $$('.housing .sub span'),
-      lamp = $('#lamp')!;
-    const setStep = (i: number) => {
-      seg.innerHTML = liftMarkup(...CLOCK_STEPS[i]);
-      subs.forEach((s, k) => s.classList.toggle('now', k === i));
-      lamp.classList.toggle('on', i === CLOCK_STEPS.length - 1);
-    };
+    cleanups.push(startFooter(root, reduce, on));
 
-    /* ---------- 3 · how it works: the pinned phone shows the step in view ---------- */
-    const screens = $$('.stage .screen'),
-      steps = $$('.step');
-    $('.book')!.classList.add('js-steps');
-    observe(
-      new IntersectionObserver(
+    if (!reduce) {
+      cleanups.push(startReveal(root));
+      /* lines draw themselves once, when they come into view */
+      const io = new IntersectionObserver(
         (es) =>
           es.forEach((e) => {
             if (!e.isIntersecting) return;
-            const k = steps.indexOf(e.target as HTMLElement);
-            steps.forEach((s, j) => s.classList.toggle('cur', j === k));
-            screens.forEach((s, j) => s.classList.toggle('on', j === k));
+            e.target.classList.add('drawn');
+            io.unobserve(e.target);
           }),
-        { rootMargin: '-45% 0px -45% 0px' },
-      ),
-      steps,
-    );
-    const grid = $('.book .grid')!;
-    let beam = 0;
-
-    /* ---------- footer: the gym clock, the bar on the floor, the reveal ---------- */
-    const gclock = $<SVGSVGElement>('#gclock')!;
-    const tick = () => {
-      const d = new Date();
-      const hh = String(d.getHours()).padStart(2, '0'),
-        mm = String(d.getMinutes()).padStart(2, '0');
-      gclock.innerHTML = clockMarkup(hh, mm, reduce || d.getSeconds() % 2 === 0);
-    };
-    tick();
-    if (!reduce) {
-      const id = window.setInterval(tick, 1000);
-      cleanups.push(() => window.clearInterval(id));
-    }
-    const giant = $('.giant')!,
-      floor = $('.floor')!;
-    const floorBar = createIron($<HTMLCanvasElement>('#floorbar')!, {
-      plates: 3,
-      fill: 0.75,
-      noGL,
-      frame: (W, H) => ({
-        cx: W / 2,
-        cy: H * 0.5,
-        scale: Math.min(H * 0.46, (W * 0.4) / 2.4),
-        yaw: -0.12,
-        pitch: 0.12,
-      }),
-    });
-    cleanups.push(() => floorBar.dispose());
-    const fitReveal = () =>
-      root.classList.toggle(
-        'reveal-foot',
-        // desktop only: on a phone the address bar would switch it on and off mid-scroll
-        !reduce && window.innerWidth >= 1024 && floor.offsetHeight < window.innerHeight - 40,
+        { threshold: 0.3 },
       );
-    fitReveal();
-    on('resize', () => {
-      fitReveal();
-      floorBar.size();
-      floorBar.draw();
-    });
-
-    if (reduce) {
-      iron.p = 1;
-      iron.draw();
-      tally(1);
-      setStep(CLOCK_STEPS.length - 1);
-      grid.style.setProperty('--beam', '1');
-      floorBar.p = 1;
-      const fio = new IntersectionObserver(([e]) => {
-        if (!e.isIntersecting) return;
-        floorBar.size();
-        floorBar.draw();
-        fio.disconnect();
+      $$('[data-draw]').forEach((el) => {
+        el.classList.add('draws');
+        io.observe(el);
       });
-      observe(fio, [giant]);
+      cleanups.push(() => io.disconnect());
+    }
+
+    const byItself = () => {
+      if (!reduce) cleanups.push(startClimb(root, spy));
+    };
+    if (!wanted) {
+      byItself();
       return () => cleanups.forEach((f) => f());
     }
 
-    // arrivals
-    root.classList.add('js-motion');
-    const raf0 = requestAnimationFrame(() =>
-      requestAnimationFrame(() => root.classList.add('loaded')),
-    );
-    cleanups.push(() => cancelAnimationFrame(raf0));
-    const rio = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          if (!e.isIntersecting) return;
-          e.target.classList.add('in');
-          rio.unobserve(e.target);
-        }),
-      { rootMargin: '0px 0px -8% 0px' },
-    );
-    observe(rio, $$('[data-rise]'));
+    /* ---------- the stage ---------- */
+    let stage: Stage | null = null;
+    let raf = 0;
+    const still = () => {
+      delete html.dataset.stage;
+      cancelAnimationFrame(raf);
+      stage?.dispose();
+      stage = null;
+      spy();
+      byItself();
+    };
 
-    // the clock waits a second once it is well in view, so you see it start
-    setStep(0);
-    const cio = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        cio.disconnect();
-        const wait = window.innerWidth >= 1024 ? 1700 : 1000;
-        const a = window.setTimeout(() => setStep(1), wait),
-          b = window.setTimeout(() => setStep(2), wait + 700);
-        cleanups.push(() => {
-          window.clearTimeout(a);
-          window.clearTimeout(b);
-        });
-      },
-      { threshold: 0.6 },
-    );
-    observe(cio, [$('.housing')!]);
-
-    // the hypnogram draws, and a cropped phone scrolls to its part, once in view (landing.css)
-    const once = new IntersectionObserver(
-      (es) =>
-        es.forEach((e) => {
-          if (!e.isIntersecting) return;
-          e.target.classList.add('in');
-          once.unobserve(e.target);
-        }),
-      { threshold: 0.4 },
-    );
-    observe(once, $$('.hyp, .window'));
-
-    on('scroll', onScroll, { passive: true });
-    onScroll();
-    shown = target;
-
-    // one frame loop: the hero eases toward the scroll target, the beam follows, the floor bar loads
-    const fast = iron.mode === 'webgl';
-    let prev = 0,
-      last2d = 0,
-      fShown = 0,
-      fSized = false,
-      raf = 0;
-    const loop = (ts: number) => {
-      const dt = Math.min(64, ts - (prev || ts));
-      prev = ts;
-      if (section.getBoundingClientRect().bottom > 0) {
-        shown += (target - shown) * (1 - Math.exp(-dt / 110));
-        if (Math.abs(target - shown) < 0.0005) shown = target;
-        iron.p = shown;
-        iron.sway = Math.sin(ts / 2600) * 0.05;
-        if (fast || ts - last2d > 50) {
-          iron.draw();
-          last2d = ts;
-        }
-        tally(shown);
+    const start = async () => {
+      if (gl !== '1' && !hasGraphicsCard()) return still();
+      const { createStage } = await import('./stage/stage');
+      if (gone) return;
+      let canvas = $<HTMLCanvasElement>('.stage');
+      if ('used' in canvas.dataset) {
+        // a canvas that gave its context back never gets another
+        const fresh = canvas.cloneNode() as HTMLCanvasElement;
+        canvas.replaceWith(fresh);
+        canvas = fresh;
       }
-      if (window.innerWidth >= 1024) {
-        const r = grid.getBoundingClientRect();
-        if (r.bottom > -200 && r.top < window.innerHeight + 200) {
-          const t = Math.max(0, Math.min(1, (window.innerHeight * 0.5 - r.top) / r.height));
-          beam += (t - beam) * (1 - Math.exp(-dt / 120));
-          grid.style.setProperty('--beam', beam.toFixed(4));
+      canvas.dataset.used = '';
+      stage = createStage(canvas, gl === '1');
+      await stage.ready;
+      if (gone) return;
+      canvas.addEventListener('webglcontextlost', still);
+      cleanups.push(() => canvas.removeEventListener('webglcontextlost', still));
+
+      const span = (el: Element): Span => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY, height: r.height };
+      };
+      let layout: PageLayout;
+      const measure = () => {
+        const runways = $$('.runway').map(span);
+        const climb = span($('.climb'));
+        layout = {
+          view: canvas.clientHeight,
+          enters: [span(hero), climb, runways[1]!, runways[2]!],
+          runways,
+        };
+        climbTop = climb.top;
+        stage?.layout(layout);
+      };
+      let climbTop = 0;
+      html.dataset.stage = 'on';
+      measure();
+      const ro = new ResizeObserver(measure);
+      ro.observe($('main'));
+      ro.observe(canvas);
+      cleanups.push(() => ro.disconnect());
+      void document.fonts?.ready.then(() => !gone && measure());
+      const theme = new MutationObserver(() => stage?.recolour());
+      theme.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+      cleanups.push(() => theme.disconnect());
+
+      /* what the page mirrors */
+      const nums = [0, 1, 2].map((i) => $$(`[data-num="${i}"]`));
+      const copy = $('.on-plate');
+      const kgs = $$('[data-kg]');
+      let step = -1,
+        shownKg = loadedKg(0),
+        wrote = '',
+        covered = -2;
+      const write = (y: number, dt: number) => {
+        // the three sets: each new number drops in and knocks the last one out
+        const through = (y - climbTop) / layout.view;
+        const s = through < 0.32 ? 0 : through < 0.72 ? 1 : 2;
+        if (s !== step) {
+          step = s;
+          nums.forEach((els, i) =>
+            els.forEach((el) => {
+              el.dataset.at = i < s ? 'beaten' : i > s ? 'next' : 'now';
+            }),
+          );
         }
-      }
-      const g = giant.getBoundingClientRect();
-      if (g.top < window.innerHeight && g.bottom > 0) {
-        if (!fSized) {
-          floorBar.size();
-          fSized = true;
+        const goal = loadedKg(seatedCount(y, layout));
+        if (Math.abs(goal - shownKg) > 0.4) shownKg += (goal - shownKg) * (1 - Math.exp(-dt * 11));
+        else shownKg = goal;
+        const text = String(Math.round(shownKg));
+        if (wrote !== text) {
+          wrote = text;
+          kgs.forEach((k, i) => {
+            const lo = loadedKg(i),
+              hi = loadedKg(i + 1);
+            k.textContent = String(Math.round(Math.min(hi, Math.max(lo, shownKg))));
+          });
+          // the type gains weight with the bar
+          root.style.setProperty('--heft', String(Math.round(500 + ((shownKg - 20) / 140) * 400)));
         }
-        const t = Math.max(0, Math.min(1, (window.innerHeight - g.top) / g.height));
-        const before = fShown;
-        fShown += (t - fShown) * (1 - Math.exp(-dt / 140));
-        floorBar.sway = Math.sin(ts / 3200) * 0.03;
-        floorBar.p = fShown;
-        if (fast || Math.abs(fShown - before) > 0.002) floorBar.draw();
-      }
+        const c = coveringPlate(y, layout);
+        const edge = stage?.edge ?? null;
+        // the nav turns with whatever is behind it
+        const inside =
+          edge !== null && Math.hypot(edge.x - window.innerWidth / 2, edge.y - 36) < edge.r;
+        const behind = inside ? edge.i : c;
+        const last = layout.runways[3]!;
+        nav.classList.toggle('cover', c >= 0 || y > last.top + last.height - layout.view * 0.5);
+        if (behind !== covered) {
+          covered = behind;
+          nav.dataset.on = behind < 0 ? '' : FIELDS[behind]!;
+        }
+        copy.style.clipPath =
+          edge?.i === RED
+            ? `circle(${edge.r}px at ${edge.x}px ${edge.y}px)`
+            : c === RED
+              ? 'none'
+              : 'circle(0)';
+      };
+
+      let y = window.scrollY,
+        prev = 0;
+      const loop = (ts: number) => {
+        raf = requestAnimationFrame(loop);
+        const dt = Math.min(0.064, (ts - (prev || ts)) / 1000);
+        prev = ts;
+        const raw = window.scrollY;
+        // a jump cuts; a scroll is eased
+        if (cut || Math.abs(raw - y) > layout.view * 1.5) y = raw;
+        else y += (raw - y) * (1 - Math.exp(-dt * 13));
+        cut = false;
+        if (Math.abs(raw - y) < 0.3) y = raw;
+        write(y, dt);
+        stage?.frame(y, dt);
+      };
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    cleanups.push(() => cancelAnimationFrame(raf));
+    /* the nav's links cut to their section, and the stage with them */
+    let cut = false;
+    on('hashchange', () => {
+      cut = true;
+    });
+    start().catch((err: unknown) => {
+      console.warn('Trackr: the 3D stage could not start, showing the still page.', err);
+      if (!gone) still();
+    });
 
-    return () => cleanups.forEach((f) => f());
-  }, []);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
+      stage?.dispose();
+      delete html.dataset.stage;
+      cleanups.forEach((f) => f());
+    };
+  }, [wide]);
   return null;
 }

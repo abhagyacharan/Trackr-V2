@@ -9,7 +9,7 @@ import { safeNext } from '@/lib/safe-next';
 import { useOnline } from '@/lib/use-online';
 import { attempt, type AuthFailure } from '../attempt';
 import { signUpSchema } from '../schemas';
-import { Alt, Announce, AuthFoot, FormBody, FormNote } from './chrome';
+import { Alt, Announce, AuthFoot, FormBody, FormNote, Or } from './chrome';
 import { EmailField, NewPasswordField } from './fields';
 import { GoogleButton } from './google-button';
 
@@ -67,6 +67,12 @@ export function SignUpForm({ google, next }: { google: boolean; next?: string })
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
       <FormBody>
+        {google ? (
+          <>
+            <GoogleButton next={next} disabled={!online || busy} onFail={(f) => setFailure(f)} />
+            <Or>or sign up with email</Or>
+          </>
+        ) : null}
         <Announce>
           {taken ? (
             <>
@@ -128,14 +134,6 @@ export function SignUpForm({ google, next }: { google: boolean; next?: string })
         >
           {busy ? 'Creating account' : 'Create account'}
         </Button>
-        {google ? (
-          <>
-            <div className="flex items-center gap-3 text-sm font-semibold text-muted before:h-[2px] before:flex-1 before:bg-hairline after:h-[2px] after:flex-1 after:bg-hairline">
-              or
-            </div>
-            <GoogleButton next={next} disabled={!online || busy} onFail={(f) => setFailure(f)} />
-          </>
-        ) : null}
         <Alt>
           Have an account? <Link href={`/signin${q}`}>Sign in</Link>
         </Alt>

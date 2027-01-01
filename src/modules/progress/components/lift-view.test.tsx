@@ -166,6 +166,16 @@ describe('2b Lift', () => {
     expect(within(history).getByText('2 days')).toBeTruthy();
   });
 
+  it('several records in a day: only the newest keeps the PR badge', () => {
+    const one = bench();
+    const sets = [set(TODAY, 60, 5, true), set(TODAY, 62.5, 5, true), set(TODAY, 50, 5)];
+    one.history = [{ date: TODAY, sets, bestSetId: sets[1]!.id }];
+    state({ status: 'ready', data: one });
+    const { container } = view();
+    const badges = [...container.querySelectorAll('[data-day] [data-pr]')];
+    expect(badges.map((b) => b.textContent)).toEqual(['62.5 × 5, PR, best set']);
+  });
+
   it('a history day opens 2c: the log sheet locked to that day', async () => {
     state({ data: bench(), status: 'ready' });
     view();
