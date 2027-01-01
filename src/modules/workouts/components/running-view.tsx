@@ -27,6 +27,7 @@ import { activeMs, formatClock, isPaused, restMs } from '../clock';
 import { formatTotal } from '../summary';
 import type { WorkoutDto } from '../types';
 import { DeleteSheet } from './delete-sheet';
+import { FinishSheet } from './finish-sheet';
 import { ACTIVITY_HREF, showSummary } from './running-address';
 import { BigClock, ClockText } from './running-clock';
 import { useTraining, useUnits, type Training } from './running-data';
@@ -43,7 +44,7 @@ const PHONE_H =
  * 3c While training (spec m8-workouts §1, screen 3c): the running activity's clocks, pause,
  * finish and delete; for weight training also the day's lifts with the existing log sheet. The
  * clocks are worked out from saved times (running-clock.tsx), so closing Trackr never loses them.
- * Everything goes through the offline client; Finish shows the summary in place, with Undo.
+ * Everything goes through the offline client; Finish asks first, then shows the summary in place, with Undo.
  */
 export function RunningView({ initialDate, timeZone }: { initialDate: string; timeZone: string }) {
   const router = useRouter();
@@ -183,6 +184,7 @@ function Running({
   const training = useTraining(w, today);
   const logging = useLogging(today);
   const [deleting, setDeleting] = React.useState(false);
+  const [finishing, setFinishing] = React.useState(false);
   const lifts = w.kind === 'weights';
   const paused = isPaused(w);
   const clock = { workout: w, training, lastSetAt, units, timeZone };
@@ -228,9 +230,10 @@ function Running({
           </Button>
           <Button
             variant={lifts ? 'secondary' : 'primary'}
+            aria-haspopup="dialog"
             disabled={leaving}
             className={cn(lifts && tone)}
-            onClick={() => onFinish()}
+            onClick={() => setFinishing(true)}
           >
             <Stop size={16} />
             Finish
@@ -303,6 +306,14 @@ function Running({
         sets={training.sets}
         onDelete={onDelete}
       />
+      <FinishSheet
+        open={finishing && !leaving}
+        onOpenChange={setFinishing}
+        workout={w}
+        title={title}
+        sets={training.sets}
+        onFinish={() => onFinish()}
+      />
       <StillGoing
         workout={w}
         title={title}
@@ -310,7 +321,7 @@ function Running({
         endAt={endAt}
         keptAt={keptAt}
         timeZone={timeZone}
-        quiet={leaving || deleting || logging.isOpen}
+        quiet={leaving || deleting || finishing || logging.isOpen}
         onEnd={onFinish}
         onKeep={onKeep}
       />
