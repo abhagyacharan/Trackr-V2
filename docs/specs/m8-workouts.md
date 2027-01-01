@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Next: the build plan. No code yet. Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, waiting for the maker's go-ahead. No code yet. Live heart rate is out (decisions 2027-01-01).
 
 ## Goal
 
@@ -39,9 +39,9 @@ Follows: specs `m1-core-loop.md` (sets, sync), `m3-activity.md` and `m6-sleep-he
 - Heart rate for a finished workout: read from the Health API `heart-rate` type with the heart scope already granted, reduced to one value per 15 seconds and stored with the workout. This reverses M6's "no intraday heart rate", only for the time of a workout.
 - Heart rate rows are deleted on Google disconnect and when the heart scope is withdrawn; workouts stay. Export, account delete and /privacy cover both.
 
-## Check first (before building §2's heart rate)
+## Check after the first real workout
 
-The maker starts training 2027-01-02, so this waits for the first real workout; everything except the heart rate part can be built before it, and both versions are drawn (3d `filled` and `sparse`). Read that workout from the Health API: does the Air give samples every few seconds during lifting, and how long after a sync do they arrive? If samples are sparse, the per-set view is dropped and only average and highest stay.
+The maker starts training 2027-01-02. The build does not wait for it: the app decides per workout whether the readings are dense enough to place on sets ("Rules fixed for the build"). Then read one real workout from the Health API: how dense are the Air's readings while lifting, and how long after a sync do they arrive? Tune the 60 % if needed.
 
 ## Out of scope
 
@@ -51,7 +51,119 @@ Live heart rate, heart rate zones (Trackr has no age or maximum heart rate), GPS
 
 Start, log sets, finish and see the summary, also offline; the timer survives a restart; heart rate fills in from the faked Health API in e2e; user B cannot read or change user A's workouts; 3a tidy-up; checked at the gym on the S24 Ultra.
 
-## Questions for the maker
+## Answers (2027-01-01)
 
-1. Does M8 come before Launch, as M6 and M7 did, or after? (Proposed: after the launch checks that only need the maker.)
-2. Logging a set with no activity running: stay as today, or offer to start one? (Proposed: stay as today, no prompt.)
+1. M8 is built now, next to the launch checks, which are the maker's.
+2. Logging a set with no activity running stays as today, with no prompt.
+3. Every tall button in the app becomes square with soft corners, not only the new ones.
+
+## Rules fixed for the build
+
+- **One running activity per user is a database rule** (partial unique index on `user_id` where `ended_at is null`). If a second one arrives (another device, or an old queued write), nothing is rejected: the one started last keeps running and the other ends at its last set, or at the new one's start when it has none. Losing a timer at the gym is worse than a guessed end, which can be edited.
+- **Time** = end (or now) minus start minus pauses. Both are saved times, never a counter.
+- **Sets belong by time:** `started_at <= logged_at <= ended_at`, own sets only. Editing the times changes which sets belong.
+- **The name:** weight training shows the split day recorded for its date (Push), else "Weight training".
+- **How it went** (pure function, fixed rules, first match):
+  1. no earlier finished activity of the same kind (and split day, for weights): _Your first timed Push_;
+  2. weights, a PR, or total weight up 5 % or more: _Stronger than your last Push_;
+  3. weights, total weight down 5 % or more: _Lighter than your last Push_;
+  4. weights, otherwise: _About the same as your last Push_;
+  5. other kinds: the length, and the difference from last time.
+
+  Reasons under it, three at most: PRs, the total against last time, then that morning's Ready. Total weight counts both dumbbells and leaves bodyweight reps out. No medical words.
+
+- **Heart rate picks its own version:** a workout is `full` when at least 60 % of its 15-second steps have a reading (pauses left out), else `sparse` (average and highest only). So the build does not wait for the first real workout; that workout only tunes the 60 %.
+- **Fell in a minute** = the highest value from the set's `logged_at` minus 30 s to plus 15 s, less the value 60 s after that peak. No value within 15 s of either: nothing is shown for that set.
+- **When heart rate is read:** after every successful Google sync, for own workouts that ended in the last 3 days and are not complete. Complete means readings reach the last minute of the workout, or 48 hours have passed. Changing the times reads it again. Check now is the existing sync (1 per 5 minutes).
+- **Calories for a run** show only if Google answers them for a time range (checked in wp3 against the docs and the first real run); otherwise the card has two numbers, not an empty third.
+
+## Contracts (frozen)
+
+```ts
+// src/modules/workouts/types.ts
+type WorkoutKind =
+  | 'weights' | 'running' | 'walking' | 'cycling' | 'swimming' | 'badminton' | 'other';
+type Pause = { from: string; to: string | null }; // ISO; an open pause has to: null and is last
+type WorkoutDto = {
+  id: string; kind: WorkoutKind; date: string;
+  startedAt: string; endedAt: string | null; pauses: Pause[];
+};
+type WorkoutRow = WorkoutDto & {
+  title: string; activeMs: number; sets: number; totalG: number; prs: number; avgBpm: number | null;
+};
+type HeartState = 'full' | 'sparse' | 'waiting' | 'missing' | 'none' | 'denied';
+type WorkoutHeart = {
+  state: HeartState; avg: number | null; max: number | null; caloriesKcal: number | null;
+  stepS: 15; series: (number | null)[]; // from startedAt; empty unless full
+};
+type WorkoutSummary = {
+  workout: WorkoutRow; previous: WorkoutRow | null; ready: ReadyDto | null;
+  sets: SetDto[]; exercises: ExerciseDto[]; heart: WorkoutHeart;
+};
+
+// POST /api/sync, added mutations (src/modules/sync/schema.ts)
+{ mid, type: 'workout.upsert', workout: { id, kind, startedAt, endedAt, pauses } } // whole state
+{ mid, type: 'workout.delete', id }
+// the server works out `date` from startedAt in the profile's time zone
+
+// Reads
+TodayBootstrap.workout: WorkoutDto | null            // the running one, whatever its date
+GET /api/workouts?before=<startedAt>  -> { ok, data: { items: WorkoutRow[]; next: string | null } } // 20
+GET /api/workouts/[id]                -> { ok, data: WorkoutSummary }, 404 when missing or not owned
+
+// Pages: /activity/now (3c), /activity/history (3e), /activity/[workoutId] (3d)
+```
+
+Tables (migration `0006`):
+
+- `workout`: `id` uuid pk (client-made), `user_id`, `kind`, `date`, `started_at`, `ended_at` null, `pauses` jsonb; unique `(id, user_id)`; the partial unique index; checks on kind, `ended_at > started_at` and at most 24 hours.
+- `workout_heart`: `workout_id` pk with a composite FK `(workout_id, user_id)` on delete cascade, `avg_bpm`, `max_bpm`, `calories_kcal`, `series` smallint[], `complete`, `synced_at`. Apart from `workout` so disconnecting Google, or withdrawing the heart scope, deletes it on its own.
+
+## Build plan
+
+Order: wp1 alone; then wp2 and wp3 at the same time; then wp4 and wp5 at the same time. The orchestrator does the shared pieces first (button shape, the `.pblur` layer, the milestone row) and last (e2e `tests/e2e/m8-workouts.spec.ts`, `/privacy` text, components.md rows, kit page, docs, browser check next to the prototypes).
+
+### wp1: data and sync
+
+Model: opus (ownership, sync replays, the one-running rule)
+Depends on: none
+Files: `src/server/db/schema/{workouts,index}.ts`, `drizzle/0006_*`, `src/modules/workouts/{types,schema}.ts`, `src/modules/sync/schema.ts`, `src/server/data/{sync,workouts,today,export,activity}.ts`, `src/modules/today/types.ts`, `src/app/api/workouts/**`, `src/server/google/sync.ts` (deletion on disconnect and withdrawal only), and their tests
+Do: the tables, both mutations, the reads above, export (JSON and CSV), deletion.
+Done when: integration tests prove that replays are harmless; a second start leaves one running; user B cannot read, change or delete user A's workout (404 or `not_found`); disconnect and a withdrawn heart scope delete `workout_heart` and keep `workout`; deleting a workout keeps its sets; export has both tables.
+Out of scope: reading heart rate, any UI.
+
+### wp2: offline client and the summary rules
+
+Model: opus
+Depends on: wp1
+Files: `src/modules/offline/**`, `src/modules/workouts/{clock,summary,heart-sets}.ts` and tests
+Provides: `useWorkout()` (`running`, `start(kind)`, `pause()`, `resume()`, `finish(at?)`, `setTimes(id, start, end)`, `remove(id)`, `undoFinish()`), `useWorkouts()` (the list), `useWorkoutSummary(id)`; `activeMs(w, now)`, `howItWent(summary)`, `setHeart(series, startedAt, set)`.
+Done when: unit tests cover start, pause, resume, finish and delete offline and after a reload; a just-finished workout has a summary with no network; each rule above; a day change at midnight; old cached bootstraps without `workout`.
+Out of scope: UI, server.
+
+### wp3: heart rate from Google
+
+Model: opus
+Depends on: wp1
+Files: `src/server/google/{health-client,sync,workout-heart}.ts`, `src/modules/activity/health.ts`, `tests/fake-google/**`, and their tests
+Do: read `heart-rate` samples for a workout's time range with the scope already granted, reduce to 15-second values, store, mark complete. Check the field names, page size and the calories question in Google's docs first.
+Done when: tests cover full, sparse, late, empty and paged answers, a 403 (scope withdrawn), a reading outside the range and another user's workout; a failed read never fails the daily sync; no reading is ever logged.
+Out of scope: UI, new scopes.
+
+### wp4: Activity page, Start, the list, the running bar
+
+Model: sonnet
+Depends on: wp2
+Files: `src/modules/activity/components/**`, `src/modules/workouts/components/{start-sheet,run-bar,workout-row,history-view}.tsx`, `src/app/(app)/(tabs)/activity/{page,history/**}`, `src/components/shell/app-shell.tsx`, and tests
+Do: 3a (six tiles, sleep row, metric menu with the blurred page behind it, Start, last three, Show all), 3b, 3e, the bar on every tab.
+Done when: every state in the three prototypes exists; the menu works by keyboard and closes on Esc or a tap outside; phone and desktop.
+
+### wp5: While training, and the summary
+
+Model: opus (the heart rate chart with sets, the clocks)
+Depends on: wp2
+Files: `src/modules/workouts/components/{running-view,summary-view,heart-chart,edit-times-sheet,delete-sheet}.tsx`, `src/app/(app)/(tabs)/activity/{now,[workoutId]}/**`, `src/app/sw.ts`, and tests
+Do: 3c and 3d in every state; the log sheet is the existing one, unchanged. `/activity/now` opens offline; the phone hides the tab bar there.
+Done when: every state in both prototypes exists; closing and reopening mid-workout shows the right time; a set can be picked on the chart by touch and keyboard; "Still going?" after 4 hours.
+
+**Checked by the maker after the build:** one real session at the gym on the S24 Ultra, then whether the heart rate came in full or sparse.
