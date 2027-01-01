@@ -17,6 +17,24 @@ export const SETTINGS_PAGES = [
   '/settings/split',
 ] as const;
 
+/**
+ * The summary page (3d) for no workout. A summary's address is new with every workout, and one
+ * finished offline was never on the server, so no page can be kept per workout: this one copy
+ * answers every /activity/<id> offline (sw.ts) and reads the id from the address.
+ */
+export const SUMMARY_SHELL = '/activity/summary';
+
+/** M8's pages kept ready offline: training (3c), the past activities (3e), any summary (3d). */
+export const WORKOUT_PAGES = ['/activity/now', '/activity/history', SUMMARY_SHELL] as const;
+
+const SUMMARY_PATH =
+  /^\/activity\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+
+/** The workout a summary's address names; null for every other page. */
+export function workoutIdIn(pathname: string): string | null {
+  return SUMMARY_PATH.exec(pathname)?.[1].toLowerCase() ?? null;
+}
+
 /** 9a's offline state: what a page never saved on the phone opens as with no signal. */
 export const OFFLINE_URL = '/offline';
 

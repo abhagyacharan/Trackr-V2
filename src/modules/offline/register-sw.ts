@@ -1,8 +1,24 @@
 // Registers the service worker (production builds only) and asks it to keep the tab roots
 // ready for offline opening. `pnpm build` writes public/sw.js (serwist.config.js).
-import { SETTINGS_PAGES, SW_URL, TAB_ROOTS, WARM_PAGES } from './constants';
+import {
+  SETTINGS_PAGES,
+  SW_URL,
+  TAB_ROOTS,
+  WARM_PAGES,
+  workoutIdIn,
+  WORKOUT_PAGES,
+} from './constants';
 
 let started = false;
+
+/**
+ * What the worker keeps on each app load: the tab roots, Settings' sub-pages, the workout pages
+ * and the page this is. Not a summary's own page: the shared one answers for it.
+ */
+export function pagesToKeep(pathname: string): string[] {
+  const here = workoutIdIn(pathname) === null ? [pathname] : [];
+  return [...new Set<string>([...TAB_ROOTS, ...SETTINGS_PAGES, ...WORKOUT_PAGES, ...here])];
+}
 
 export function registerServiceWorker(): void {
   if (started || process.env.NODE_ENV !== 'production') return;
@@ -12,12 +28,10 @@ export function registerServiceWorker(): void {
   sw.register(SW_URL, { scope: '/' })
     .then(() => sw.ready)
     .then((reg) => {
-      // On each app load: have the worker fetch and keep the tab roots, Settings' sub-pages
-      // and this page, so they open offline (and as they are now) from here on.
+      // On each app load: have the worker fetch and keep these, so they open offline (and as
+      // they are now) from here on.
       if (!navigator.onLine) return;
-      const urls = [
-        ...new Set<string>([...TAB_ROOTS, ...SETTINGS_PAGES, window.location.pathname]),
-      ];
+      const urls = pagesToKeep(window.location.pathname);
       reg.active?.postMessage({ type: WARM_PAGES, urls });
     })
     .catch(() => {
