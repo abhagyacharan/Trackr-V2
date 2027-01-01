@@ -26,7 +26,7 @@ describe('/privacy', () => {
     contactEmail.mockReturnValue(null);
     render(<PrivacyPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Privacy policy');
-    expect(text()).toContain('Last updated 17 December 2026');
+    expect(text()).toContain('Last updated 1 January 2027');
   });
 
   it("names the controller and gives Google's Limited Use statement word for word", () => {
@@ -54,7 +54,8 @@ describe('/privacy', () => {
       'only while Fitbit is connected',
       'your sleep (time asleep, stages, and bed and wake times)',
       'resting heart rate and heart rate variability (HRV)',
-      'never reads your heart rate through the day',
+      'your heart rate and active calories during the activities you time in Trackr',
+      'never reads your heart rate for the rest of the day',
       'Oracle Cloud',
       'kept for 30 days',
       'Resend',
@@ -102,7 +103,7 @@ describe('/terms', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Terms');
     const t = text();
     for (const fact of [
-      'Last updated 17 December 2026',
+      'Last updated 1 January 2027',
       'Bhagya Charan Aela',
       'Trackr is free',
       'as is, with no warranty',

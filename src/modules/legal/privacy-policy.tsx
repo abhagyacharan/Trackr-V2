@@ -29,14 +29,15 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
             and the IP addresses that recently tried to sign in or sign up.
           </li>
           <li>
-            <b>Your training:</b> your lifts and sets, your split, your habits and your preferences,
-            such as units and time zone.
+            <b>Your training:</b> your lifts and sets, the activities you time (what, when and the
+            pauses), your split, your habits and your preferences, such as units and time zone.
           </li>
           <li>
             <b>Your Fitbit activity, sleep and heart, if you connect Fitbit:</b> steps, active
             minutes, calories and distance for each day; if you allow it, your sleep (time asleep,
             stages, and bed and wake times) and your resting heart rate and heart rate variability
-            (HRV), once a day each; the ID Google gives your Fitbit account, and the keys that let
+            (HRV), once a day each, and your heart rate and active calories during the activities
+            you time in Trackr; the ID Google gives your Fitbit account, and the keys that let
             Trackr read it (encrypted). Trackr keeps these only while Fitbit is connected.
           </li>
           <li>
@@ -90,8 +91,10 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
         <P>
           When you connect Fitbit, Trackr reads your daily activity from Google, read-only. If you
           allow it on Google&apos;s page, it also reads your sleep, and your resting heart rate and
-          HRV, once a day each. You can untick any of these there, and Trackr stops reading them.
-          Trackr never reads your heart rate through the day. It uses that data only to show it to
+          HRV, once a day each. If you time an activity in Trackr, it reads your heart rate and
+          active calories from its start to its end, to show them next to what you did. It never
+          reads your heart rate for the rest of the day. You can untick any of these on
+          Google&apos;s page, and Trackr stops reading them. It uses that data only to show it to
           you. It does not pass it on to anyone, except when you ask, for example when you export
           your data.
         </P>

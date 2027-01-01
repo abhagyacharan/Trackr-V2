@@ -125,7 +125,7 @@ describe('4f statuses', () => {
     show({ status: 'none' });
     expect(screen.queryByText('Not allowed')).toBeNull();
     expect(
-      screen.getByText('Heart rate through the day, location, weight, anything else'),
+      screen.getByText('Heart rate outside your activities, location, weight, anything else'),
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Add sleep and heart rate' })).toBeNull();
     cleanup();
@@ -155,7 +155,7 @@ describe('4f statuses', () => {
     expect(screen.getByRole('link', { name: 'Connect Fitbit' }).getAttribute('href')).toBe(
       '/api/google/connect',
     );
-    expect(screen.getByText(/Heart rate through the day/)).toBeTruthy();
+    expect(screen.getByText(/Heart rate outside your activities/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Disconnect/ })).toBeNull();
   });
 
