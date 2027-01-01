@@ -511,6 +511,37 @@ describe('OfflineEngine flush (sign-out)', () => {
 });
 
 describe('OfflineEngine across tabs', () => {
+  it('a set logged while the queue is being read from storage never leaves the screen', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const real = await openStore(h.userId);
+    let onRead: (() => void) | null = null;
+    const e = h.make({
+      store: Promise.resolve({
+        ...real,
+        async load() {
+          const stored = await real.load();
+          onRead?.(); // after the read, before the engine takes it over
+          return stored;
+        },
+      }),
+    });
+    await settle(e);
+    const gone = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 50_000, reps: 5 }).id;
+    await e.flushWrites();
+    h.state.online = false;
+    await e.sync();
+    let id = '';
+    onRead = () => {
+      onRead = null;
+      id = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 }).id;
+      e.deleteSet(gone);
+    };
+    await e.refreshFromStore();
+    expect(e.view(DATE).data?.todaySets.map((s) => s.id)).toEqual([id]);
+    await e.close();
+  });
+
   const upsertsOf = (calls: Mutation[][], id: string) =>
     calls.flat().filter((m) => m.type === 'set.upsert' && m.set.id === id);
 

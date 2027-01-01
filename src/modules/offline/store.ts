@@ -2,7 +2,9 @@
 // - bootstrap: the last /api/today answer per date
 // - queue: mutations waiting for POST /api/sync, in order (seq), with their attempt count
 // - failed: set.upserts the server rejected, for the "sync failed" mark and Retry
-// - progress: the last /api/progress and /api/progress/[id] answers (version 2, M2), by key
+// - progress: the last /api/progress and /api/progress/[id] answers (version 2, M2), by key;
+//   also 3a's (`activity`) and M8's: `workouts` (the list), `workout:<id>` (summaries) and
+//   `workouts-local` (workout-book.ts). New keys need no new version.
 // Writes are per record (never "clear and rewrite"), so two tabs of the same user cannot
 // erase each other's queued mutations.
 //
@@ -42,6 +44,8 @@ export type OfflineStore = {
   getCache(key: string): Promise<CacheRecord | undefined>;
   putCache(record: CacheRecord): Promise<void>;
   deleteCache(key: string): Promise<void>;
+  /** Deletes the records whose key starts with `prefix`, but the `keep` fetched last; their keys. */
+  trimCache(prefix: string, keep: number): Promise<string[]>;
   close(): void;
 };
 
@@ -61,9 +65,13 @@ export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
   };
   // M7: older copies have no `ready` (no card until the next /api/today).
   const ready = old.ready ?? null;
+  // M8: older copies have no `workout` (none runs).
+  const workout = old.workout ?? null;
   if (old.habits && old.week && typeof old.profile?.daysPerWeek === 'number') {
-    return data.banners?.fitbitReconnect === undefined || old.ready === undefined
-      ? { ...data, banners, ready }
+    return data.banners?.fitbitReconnect === undefined ||
+      old.ready === undefined ||
+      old.workout === undefined
+      ? { ...data, banners, ready, workout }
       : data;
   }
   const start = weekStart(data.date);
@@ -74,6 +82,7 @@ export function normalizeBootstrap(data: TodayBootstrap): TodayBootstrap {
     ...data,
     banners,
     ready,
+    workout,
     profile: { ...data.profile, daysPerWeek: old.profile?.daysPerWeek ?? DEFAULT_TARGET },
     habits: old.habits ?? [],
     week: old.week ?? { start, gymDates, streakBefore: 0 },
@@ -178,6 +187,16 @@ export async function openStore(
     },
     async deleteCache(key) {
       await db.delete('progress', key);
+    },
+    async trimCache(prefix, keep) {
+      const tx = db.transaction('progress', 'readwrite');
+      const all = await tx.store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+      const gone = all
+        .sort((a, b) => b.fetchedAt.localeCompare(a.fetchedAt))
+        .slice(keep)
+        .map((r) => r.key);
+      await Promise.all([...gone.map((k) => tx.store.delete(k)), tx.done]);
+      return gone;
     },
     close() {
       db.close();

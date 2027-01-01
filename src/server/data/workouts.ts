@@ -20,6 +20,7 @@ import type { SyncError } from '@/modules/sync/schema';
 import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { HEART_STEP_S, heartState } from '@/modules/workouts/heart-state';
 import { cursorOf, type WorkoutCursor, type WorkoutInput } from '@/modules/workouts/schema';
+import { workoutTitle } from '@/modules/workouts/titles';
 import type {
   Pause,
   WorkoutDto,
@@ -49,16 +50,6 @@ const START_SLACK_MS = 5 * 60_000;
 /** A finish is capped here, never refused. */
 export const MAX_WORKOUT_MS = 24 * 3_600_000;
 export const WORKOUTS_PAGE = 20;
-
-const TITLES: Record<WorkoutKind, string> = {
-  weights: 'Weight training',
-  running: 'Running',
-  walking: 'Walking',
-  cycling: 'Cycling',
-  swimming: 'Swimming',
-  badminton: 'Badminton',
-  other: 'Other activity',
-};
 
 // ---- Writes (inside the mutation's transaction)
 
@@ -330,7 +321,7 @@ function toRow(w: Joined, totals: Map<string, Totals>, now: Date): WorkoutRow {
   const t = totals.get(w.id) ?? { sets: 0, totalG: 0, prs: 0 };
   return {
     ...toWorkoutDto(w),
-    title: (w.kind === 'weights' ? w.dayName : null) ?? TITLES[w.kind],
+    title: workoutTitle(w, w.dayName),
     activeMs: activeMsOf(w, now),
     ...t,
     avgBpm: w.avgBpm,

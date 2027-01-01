@@ -14,6 +14,10 @@
 // - A habit tick replaces an unsent tick of the same habit and date; a rejected tick (habit
 //   archived or gone) leaves the queue like any other rejection, so the view falls back to
 //   the server's state.
+// - Workouts (M8, workout-book.ts): every change is a whole-state workout.upsert at the end of
+//   the queue. None replaces an earlier one, so sets and their workout are sent in the order
+//   they happened. A rejected one leaves the queue, the view falls back to the server's state
+//   (read again at once) and the book remembers it, so a screen can say so.
 // - Reads kept for offline (2a, 2b; use-progress.ts) live in the same database, through
 //   readCache / writeCache / deleteCache, and refetch when a batch applies (onSynced).
 // - 401 stops syncing and keeps the queue (signed out); 429 waits for Retry-After.
@@ -32,6 +36,7 @@ import type {
   TodayStatus,
 } from './types';
 import { applyMutations, serverFlagMap } from './view';
+import { WORKOUTS_LOCAL_KEY, WorkoutBook } from './workout-book';
 
 export type TodayView = {
   data: TodayBootstrap | null;
@@ -132,6 +137,8 @@ export class OfflineEngine {
   /** The database opened: the queue in IndexedDB is the one source of truth for sending. */
   private storeOk = false;
   readonly ready: Promise<void>;
+  /** The running workout, and what this device knows of finished ones (M8). */
+  readonly workouts: WorkoutBook = new WorkoutBook(this);
 
   constructor(opts: EngineOptions) {
     this.userId = opts.userId;
@@ -148,8 +155,8 @@ export class OfflineEngine {
         ? opts.locks
         : ((globalThis.navigator as { locks?: LockManagerLike } | undefined)?.locks ?? null);
     this.ready = this.storePromise
-      .then((s) => s.load())
-      .then(({ queue, failed, bootstraps }) => {
+      .then(async (s) => ({ ...(await s.load()), local: await s.getCache(WORKOUTS_LOCAL_KEY) }))
+      .then(({ queue, failed, bootstraps, local }) => {
         // Anything done before the store opened is newer than what it held.
         const known = new Set(this.queue.map((q) => q.mid));
         this.queue = [...queue.filter((q) => !known.has(q.mid)), ...this.queue].sort(
@@ -162,6 +169,7 @@ export class OfflineEngine {
           this.boots.set(b.date, b.data);
           this.bootFetched.set(b.date, b.fetchedAt);
         }
+        this.workouts.restore(local?.data);
         this.storeOk = true;
         this.bump();
       })
@@ -180,6 +188,34 @@ export class OfflineEngine {
   private bump() {
     this.version += 1;
     for (const fn of this.listeners) fn();
+  }
+
+  /** Changes whenever anything a view shows may have changed. */
+  get revision(): number {
+    return this.version;
+  }
+
+  /** Goes up with each batch the server answered: what was asked before it may be older. */
+  get appliedMark(): number {
+    return this.appliedVersion;
+  }
+
+  /** Tell the subscribers that something kept outside the engine (the workout book) changed. */
+  touch(): void {
+    this.bump();
+  }
+
+  /** The clock the engine runs on. */
+  time(): Date {
+    return this.now();
+  }
+
+  /** The cached bootstraps as the server answered them (applied batches folded in), freshest first. */
+  cachedDays(): TodayBootstrap[] {
+    const at = (date: string) => Date.parse(this.bootFetched.get(date) ?? '') || 0;
+    return [...this.boots.entries()]
+      .sort(([a], [b]) => at(b) - at(a) || (a < b ? 1 : -1))
+      .map(([, data]) => data);
   }
 
   /** Today's view for `date`: a stable object until something changes. */
@@ -219,7 +255,7 @@ export class OfflineEngine {
   }
 
   /** Failed sets first (they were written earlier), then the queue. */
-  private overlay(): Mutation[] {
+  overlay(): Mutation[] {
     const out: Mutation[] = [];
     for (const f of this.failed) {
       if (f.adopt) {
@@ -259,10 +295,14 @@ export class OfflineEngine {
     };
   }
 
-  /** Keep `date` fresh while watched: loads it now and after each synced batch. */
-  watch(date: string): () => void {
+  /**
+   * Keep `date` fresh while watched: loads it now (unless it was fetched on this page less than
+   * `maxAgeMs` ago) and after each synced batch.
+   */
+  watch(date: string, maxAgeMs = 0): () => void {
     this.watched.set(date, (this.watched.get(date) ?? 0) + 1);
-    void this.load(date);
+    const age = this.now().getTime() - Date.parse(this.bootFetched.get(date) ?? '');
+    if (!(this.loadedFresh(date) && age < maxAgeMs)) void this.load(date);
     return () => {
       const n = (this.watched.get(date) ?? 1) - 1;
       if (n <= 0) this.watched.delete(date);
@@ -360,6 +400,21 @@ export class OfflineEngine {
         q.mutation.date === date,
     );
     this.enqueue([{ type: 'habit.tick', mid: newId(), habitId, date, done }]);
+  }
+
+  /** Queue workout mutations, in order, after everything already waiting (workout-book.ts). */
+  queueWorkouts(muts: Extract<Mutation, { type: 'workout.upsert' | 'workout.delete' }>[]): void {
+    this.enqueue(muts);
+  }
+
+  /**
+   * Take over what other tabs of this user wrote to IndexedDB: the queue, the failed sets and
+   * newer bootstraps. A workout's whole state is written each time, so it must start from the
+   * latest one, or a finish made in another tab would be undone.
+   */
+  async refreshFromStore(): Promise<void> {
+    await this.ready;
+    if (!this.closed) await this.readStore(true);
   }
 
   /** Retry now: failed sets go back in the queue, backoff and signed-out reset, data reloads. */
@@ -585,6 +640,13 @@ export class OfflineEngine {
     this.persist((s) => s.deleteCache(key));
   }
 
+  /** Keep only the `keep` copies fetched last among the keys starting with `prefix`. */
+  trimCache(prefix: string, keep: number): void {
+    this.persist(async (s) => {
+      for (const key of await s.trimCache(prefix, keep)) this.cache.delete(key);
+    });
+  }
+
   // ---- loading /api/today ----------------------------------------------------------------
 
   /** Fetch /api/today for `date` and store it. Concurrent calls share one request. */
@@ -740,16 +802,38 @@ export class OfflineEngine {
    * another tab has since edited or deleted).
    */
   private async reloadQueue(): Promise<void> {
+    await this.readStore(false);
+  }
+
+  /**
+   * Reads the queue and the failed sets (and with `days`, bootstraps newer than memory's) from
+   * IndexedDB. What this tab adds, changes or removes while the read is on its way is kept: it
+   * is newer than the copy read.
+   */
+  private async readStore(days: boolean): Promise<void> {
     if (!this.storeOk) return;
     await this.flushWrites();
+    const before = { queue: this.queue.slice(), failed: this.failed.slice() };
+    let stored: Awaited<ReturnType<OfflineStore['load']>>;
     try {
-      const { queue, failed } = await (await this.storePromise).load();
-      this.queue = queue;
-      this.failed = failed;
-      this.bump();
+      stored = await (await this.storePromise).load();
     } catch {
-      // the database went away: keep sending what memory holds
+      return; // the database went away: memory is all there is
     }
+    const queue = mergeRead(stored.queue, before.queue, this.queue);
+    const failed = mergeRead(stored.failed, before.failed, this.failed);
+    let changed = !sameMids(queue, this.queue) || !sameMids(failed, this.failed);
+    this.queue = queue;
+    this.failed = failed;
+    for (const b of days ? stored.bootstraps : []) {
+      const mine = this.bootFetched.get(b.date);
+      if (mine !== undefined && !(Date.parse(b.fetchedAt) > Date.parse(mine))) continue;
+      this.boots.set(b.date, b.data);
+      this.bootFetched.set(b.date, b.fetchedAt);
+      changed = true;
+    }
+    // The drain reads before each batch: its view may differ in more than the ids.
+    if (changed || !days) this.bump();
   }
 
   private async drain(): Promise<void> {
@@ -773,7 +857,7 @@ export class OfflineEngine {
     }
   }
 
-  /** Sends the queue batch by batch; true when anything was applied. */
+  /** Sends the queue batch by batch; true when anything was applied (or a workout refused). */
   private async drainLocked(): Promise<boolean> {
     let appliedAny = false;
     for (;;) {
@@ -825,9 +909,8 @@ export class OfflineEngine {
       }
 
       const outcome = await this.handle(batch, data);
-      if (outcome.applied) {
+      if (outcome.changed) {
         appliedAny = true;
-        this.appliedVersion += 1;
       }
       if (outcome.unreported.length) {
         // The server stopped on its own failure: send the rest again later, in order.
@@ -878,7 +961,7 @@ export class OfflineEngine {
   private async handle(
     batch: readonly QueueItem[],
     data: SyncResponse,
-  ): Promise<{ applied: boolean; unreported: QueueItem[] }> {
+  ): Promise<{ changed: boolean; unreported: QueueItem[] }> {
     const applied = new Set(data.applied);
     const rejected = new Map(data.rejected.map((r) => [r.id, r.error]));
     const done: QueueItem[] = [];
@@ -886,6 +969,7 @@ export class OfflineEngine {
     const newFailed: FailedItem[] = [];
     const repoint: { item: QueueItem; index: number }[] = [];
     let unreported: QueueItem[] = [];
+    let workoutRefused = false;
 
     for (let i = 0; i < batch.length; i++) {
       const item = batch[i];
@@ -893,6 +977,7 @@ export class OfflineEngine {
       if (applied.has(item.mid)) {
         done.push(item);
         appliedMuts.push(m);
+        this.workouts.accepted(m);
         continue;
       }
       const error = rejected.get(item.mid);
@@ -909,9 +994,18 @@ export class OfflineEngine {
         } else {
           newFailed.push({ mid: item.mid, mutation: m, error });
         }
+      } else if (m.type === 'workout.upsert' || m.type === 'workout.delete') {
+        this.workouts.refused(m, error);
+        workoutRefused = true;
       }
       // Other rejections (a day or a catalogue key that is gone) have nothing to show.
     }
+
+    // A refused workout too: what shows is read again from the server.
+    const changed = appliedMuts.length > 0 || workoutRefused;
+    // Together with the fold below: an answer asked for before this must not replace it.
+    if (changed) this.appliedVersion += 1;
+    this.workouts.settle(appliedMuts);
 
     // Fold what the server applied into every cached bootstrap, with its PR flags, so the
     // sets stay on screen when they leave the queue even if the reload below fails.
@@ -940,7 +1034,7 @@ export class OfflineEngine {
     this.bump();
 
     if (repoint.length || this.queuedOnRefused()) await this.repoint(batch, repoint);
-    return { applied: appliedMuts.length > 0, unreported };
+    return { changed, unreported };
   }
 
   private queuedOnRefused(): boolean {
@@ -1043,6 +1137,33 @@ export class OfflineEngine {
       // never opened
     }
   }
+}
+
+type WithMid = { mid: string };
+
+const sameMids = (a: readonly WithMid[], b: readonly WithMid[]) =>
+  a.length === b.length && a.every((x, i) => x.mid === b[i].mid);
+
+/**
+ * Records `stored`, read while memory went from `before` to `now`: ones removed meanwhile stay
+ * removed, changed ones keep the change, and new ones come after.
+ */
+function mergeRead<T extends WithMid>(
+  stored: readonly T[],
+  before: readonly T[],
+  now: readonly T[],
+): T[] {
+  const was = new Map(before.map((x) => [x.mid, x]));
+  const is = new Map(now.map((x) => [x.mid, x]));
+  const read = new Set(stored.map((x) => x.mid));
+  return [
+    ...stored.flatMap((x) => {
+      const mine = is.get(x.mid);
+      if (!mine) return was.has(x.mid) ? [] : [x];
+      return [mine === was.get(x.mid) ? x : mine];
+    }),
+    ...now.filter((x) => !read.has(x.mid) && !was.has(x.mid)),
+  ];
 }
 
 /** Retry-After (seconds) as milliseconds; 60 s when missing or unreadable. */
