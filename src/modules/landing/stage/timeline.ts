@@ -3,8 +3,8 @@
  * what the scene shows. Every distance is in CSS px of page scroll.
  *
  * A plate's life: it rolls in and covers the screen (`enter`) at the end of the span before its
- * section, the section scrolls over it, then it splits in two and slides onto both ends of the bar
- * (`seat`) on the runway after it.
+ * section, the section scrolls over it, then it rolls off and a pair of it slides onto the two ends of
+ * the bar (`seat`) on the runway after it.
  */
 
 export type Span = { top: number; height: number };
@@ -20,7 +20,7 @@ export type PageLayout = {
 export const PLATES = 4;
 /** Share of the view height a roll-in and a seating take. */
 export const ENTER = 0.66;
-export const SEAT = 0.62;
+export const SEAT = 0.7;
 /** A plate starts to leave once this much of the view still shows its section. */
 const LEAVE_AT = 0.3;
 

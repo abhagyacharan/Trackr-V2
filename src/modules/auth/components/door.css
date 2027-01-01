@@ -111,7 +111,7 @@
     width: min(20vw, 340px);
     padding: 9px;
     border-radius: 46px;
-    background: var(--led-housing);
+    background: var(--phone-case);
     box-shadow: var(--shadow-float);
     rotate: 4deg;
   }

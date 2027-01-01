@@ -3,15 +3,7 @@ import Link from 'next/link';
 import { TimeZoneCookie } from '@/modules/auth/components/time-zone-cookie';
 import { WelcomeActions } from '@/modules/auth/components/welcome-actions';
 import { HeroNote, LandingInstall } from './client-bits';
-import {
-  ExportDemo,
-  LeaveDemo,
-  LogSection,
-  NightDemo,
-  SoundSwitch,
-  UnplugDemo,
-  WeekDemo,
-} from './demos';
+import { ExportDemo, LeaveDemo, LogSection, NightDemo, UnplugDemo, WeekDemo } from './demos';
 import { LandingMotion } from './motion';
 import { Read } from './read';
 import { accessMailto, BENCH, benchChart, CLIMB, loadedKg } from './story';
@@ -215,16 +207,12 @@ export function LandingPage({
           </a>
           <nav className="links" aria-label="Sections">
             {LINKS.map(([href, label]) => (
-              <a key={href} href={href}>
+              <a key={href} className="tab" href={href}>
                 {label}
               </a>
             ))}
           </nav>
-          <p className="load" aria-hidden="true">
-            <span data-load>{loadedKg(0)}</span> kg on the bar
-          </p>
-          <SoundSwitch />
-          <Link className="btn btn-ghost signin" href={signIn}>
+          <Link className="tab signin" href={signIn}>
             Sign in
           </Link>
           <a className="btn btn-primary go" href="#join">
@@ -289,7 +277,7 @@ export function LandingPage({
             <Climb copy />
           </section>
           <section className="field red" aria-labelledby="prs-h">
-            <div className="wrap">
+            <div className="wrap told-pr">
               <Read as="h2" className="disp" id="prs-h">
                 That’s a PR. It flagged itself.
               </Read>
@@ -299,8 +287,8 @@ export function LandingPage({
               </Read>
             </div>
             <figure className="chart" data-draw>
-              <BenchChart w={1360} h={420} every={1} name="wide" />
-              <BenchChart w={380} h={300} every={3} name="narrow" />
+              <BenchChart w={1360} h={350} every={1} name="wide" />
+              <BenchChart w={380} h={250} every={3} name="narrow" />
               <figcaption>
                 Bench press, estimated 1-rep max. Big dots are PRs, marked by the app&apos;s own
                 rules on made-up sets.
@@ -435,10 +423,6 @@ export function LandingPage({
           <div className="top">
             <div>
               <p className="say disp">Free. Installable. Built by one lifter.</p>
-              <div className="gc" aria-hidden="true">
-                <span>Gym clock · your time</span>
-                <svg className="seg7" id="gclock" viewBox="0 0 330 100" />
-              </div>
             </div>
             <div className="cols">
               <div>

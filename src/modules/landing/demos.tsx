@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { AnimatePresence } from 'motion/react';
-import { ArrowLeft, ChevronRight, Volume2, VolumeX } from '@/components/icons';
+import { ArrowLeft, ChevronRight } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -12,37 +12,18 @@ import { Dial } from '@/modules/lifts/components/dial';
 import { SetChip } from '@/modules/lifts/components/set-chip';
 import { StreakCard } from '@/modules/progress/components/streak-card';
 import { Read } from './read';
-import * as sound from './stage/sound';
 import {
   hypnogram,
-  isPr,
   NIGHT_MIN,
   nightAt,
+  prToday,
   setsCsv,
   SPLIT_DAYS,
   type DemoDay,
   type DemoLift,
 } from './story';
 
-/** The nav's sound switch. Off until pressed. */
-export function SoundSwitch() {
-  const on = React.useSyncExternalStore(sound.onSoundChange, sound.soundOn, () => false);
-  const Icon = on ? Volume2 : VolumeX;
-  return (
-    <button
-      type="button"
-      className="snd"
-      aria-pressed={on}
-      aria-label="Sound"
-      title={on ? 'Sound on' : 'Sound off'}
-      onClick={() => sound.setSound(!on)}
-    >
-      <Icon />
-    </button>
-  );
-}
-
-type Logged = { id: number; kg: number; reps: number; pr: boolean; pending: boolean };
+type Logged = { id: number; kg: number; reps: number; pending: boolean };
 type Lift = { day: DemoDay; i: number };
 const DAY_NAMES = Object.keys(SPLIT_DAYS) as DemoDay[];
 const keyOf = (l: Lift) => `${l.day}-${l.i}`;
@@ -74,6 +55,26 @@ const SAYS = {
 } as const;
 type Say = keyof typeof SAYS;
 
+/** The card: when what is in it gets taller or shorter, it grows or shrinks to fit, not at once. */
+function Sheet({ children }: { children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const inner = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const ro = new ResizeObserver(() => {
+      box.current!.style.height = `${inner.current!.offsetHeight}px`;
+    });
+    ro.observe(inner.current!);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="sheet" ref={box}>
+      <div className="sheet-in" ref={inner}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Logging, working: pick a day of the split, pick a lift, log it. The app's own dials, chips and PR
  * rules on made-up history; nothing is sent anywhere. The words beside it follow along.
@@ -95,9 +96,18 @@ export function LogSection() {
   const lift = open ? liftOf(open) : null;
   const sets = all[key] ?? [];
   const last = sets.at(-1);
+  const record = lift ? prToday(lift.past, sets) : -1;
   const before = lift?.past.at(-1);
   const ok = kg != null && reps != null && kg >= 0 && kg <= 500 && reps >= 1 && reps <= 100;
-  const say: Say = !signal ? 'offline' : !open ? 'pick' : !last ? 'log' : last.pr ? 'pr' : 'logged';
+  const say: Say = !signal
+    ? 'offline'
+    : !open
+      ? 'pick'
+      : !last
+        ? 'log'
+        : record === sets.length - 1
+          ? 'pr'
+          : 'logged';
 
   // the control that was pressed is gone: keep the keyboard where the eyes are
   React.useEffect(() => {
@@ -115,22 +125,18 @@ export function LogSection() {
     setKg(from.kg);
     setReps(from.reps);
     setOpen(next);
-    sound.click();
     haptic('select');
   };
   const leave = () => {
     focusRow.current = open!.i;
     setOpen(null);
-    sound.click();
   };
   const put = (next: Logged[]) => setAll((a) => ({ ...a, [key]: next }));
   const log = () => {
     if (!ok || !lift) return;
-    const pr = isPr(lift.past, [...sets, { kg, reps }]);
-    put([...sets.slice(-5), { id: nextId.current++, kg, reps, pr, pending: !signal }]);
-    haptic(pr ? 'pr' : 'success');
-    if (pr) sound.record();
-    else sound.click();
+    const next = [...sets, { id: nextId.current++, kg, reps, pending: !signal }];
+    put(next);
+    haptic(prToday(lift.past, next) === next.length - 1 ? 'pr' : 'success');
   };
   const flip = (on: boolean) => {
     setTouched(true);
@@ -164,7 +170,7 @@ export function LogSection() {
         })}
       </div>
       <div className="try">
-        <div className="sheet">
+        <Sheet>
           {lift && before ? (
             <div className="page in" key={key}>
               <div className="sheet-top">
@@ -188,10 +194,7 @@ export function LogSection() {
                 <Dial
                   label={lift.each ? 'Weight · kg each' : 'Weight · kg'}
                   value={kg}
-                  onValueChange={(v) => {
-                    sound.click();
-                    setKg(v);
-                  }}
+                  onValueChange={setKg}
                   step={2.5}
                   min={0}
                   max={500}
@@ -202,10 +205,7 @@ export function LogSection() {
                 <Dial
                   label="Reps"
                   value={reps}
-                  onValueChange={(v) => {
-                    sound.click();
-                    setReps(v);
-                  }}
+                  onValueChange={setReps}
                   step={1}
                   min={1}
                   max={100}
@@ -220,11 +220,11 @@ export function LogSection() {
                   {sets.length === 0 ? (
                     <span className="none">No sets yet.</span>
                   ) : (
-                    sets.map((s) => (
+                    sets.map((s, i) => (
                       <SetChip
                         key={s.id}
                         text={`${s.kg} × ${s.reps}`}
-                        pr={s.pr}
+                        pr={i === record}
                         pending={s.pending}
                         failed={false}
                         editing={false}
@@ -252,7 +252,6 @@ export function LogSection() {
                 onValueChange={(v) => {
                   if (!v) return;
                   setDay(v as DemoDay);
-                  sound.click();
                 }}
               >
                 {DAY_NAMES.map((d) => (
@@ -265,7 +264,8 @@ export function LogSection() {
                 {SPLIT_DAYS[day].map((l: DemoLift, i) => {
                   const done = all[keyOf({ day, i })] ?? [];
                   const was = l.past.at(-1)!;
-                  const top = done.find((s) => s.pr) ?? done.at(-1);
+                  const best = prToday(l.past, done);
+                  const top = done[best] ?? done.at(-1);
                   return (
                     <li key={l.name}>
                       <button
@@ -284,9 +284,9 @@ export function LogSection() {
                           </small>
                         </span>
                         {top ? (
-                          <span className={top.pr ? 'best pr' : 'best'}>
+                          <span className={best >= 0 ? 'best pr' : 'best'}>
                             {top.kg} × {top.reps}
-                            {top.pr ? <i>PR</i> : null}
+                            {best >= 0 ? <i>PR</i> : null}
                           </span>
                         ) : (
                           <ChevronRight />
@@ -298,7 +298,7 @@ export function LogSection() {
               </ul>
             </div>
           )}
-        </div>
+        </Sheet>
         <label className="signal">
           <span>{signal ? 'Gym signal on' : 'Gym signal off'}</span>
           <Switch checked={signal} onCheckedChange={flip} aria-label="Gym signal" />
@@ -328,8 +328,6 @@ export function WeekDemo() {
     const next = days.map((v, i) => (i === d ? !v : v));
     setDays(next);
     haptic('select');
-    if (next.filter(Boolean).length === TARGET && !days[d]) sound.plate(3);
-    else sound.click();
   };
   return (
     <div className="week">
@@ -367,7 +365,6 @@ export function WeekDemo() {
               name={name}
               done={ticked[i]!}
               onToggle={(v) => {
-                sound.click();
                 setTicked((t) => t.map((x, k) => (k === i ? v : x)));
               }}
             />

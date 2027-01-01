@@ -8,10 +8,10 @@ import {
   CLIMB,
   CLIMB_BEFORE,
   hypnogram,
-  isPr,
   loadedKg,
   nightAt,
   prKinds,
+  prToday,
   SPLIT_DAYS,
 } from './story';
 
@@ -32,11 +32,19 @@ describe('0a Home story', () => {
   it('calls a PR only when last time is beaten, on every lift you can pick', () => {
     for (const lift of Object.values(SPLIT_DAYS).flat()) {
       const last = lift.past.at(-1)!;
-      expect(isPr(lift.past, [last]), lift.name).toBe(false);
+      expect(prToday(lift.past, [last]), lift.name).toBe(-1);
       const more = { kg: last.kg + 2.5, reps: last.reps };
-      expect(isPr(lift.past, [more]), lift.name).toBe(true);
-      expect(isPr(lift.past, [more, more]), lift.name).toBe(false);
+      expect(prToday(lift.past, [more]), lift.name).toBe(0);
+      expect(prToday(lift.past, [more, more]), lift.name).toBe(0);
     }
+  });
+
+  it('hands the PR on when the same day beats it again, and back when that set is deleted', () => {
+    const { past } = SPLIT_DAYS.Push[0];
+    const sets = [65, 67.5, 70].map((kg) => ({ kg, reps: 5 }));
+    expect([1, 2, 3].map((n) => prToday(past, sets.slice(0, n)))).toEqual([0, 1, 2]);
+    expect(prToday(past, [...sets, { kg: 60, reps: 5 }])).toBe(2);
+    expect(prToday(past, sets.slice(0, 2))).toBe(1);
   });
 
   it('has four lifts a day, named as in the app’s catalogue', () => {

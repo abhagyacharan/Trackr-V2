@@ -7,7 +7,7 @@
 
 export type IronFrame = { cx: number; cy: number; scale: number; yaw?: number; pitch?: number };
 export type IronOptions = {
-  /** Plates after the first that slide on (3: red, blue, yellow, green). */
+  /** Plates after the first that slide on (3: yellow, red, blue, green). */
   plates: number;
   /** How full this week's outline plate is (0..1). */
   fill: number;
@@ -26,7 +26,8 @@ export type Iron = {
   dispose: () => void;
 };
 
-const PLATE_VARS = ['--pr-fill', '--act-fill', '--accent', '--good', '--accent'];
+/** From the collar out, as the page loads them. */
+const PLATE_VARS = ['--accent', '--pr-fill', '--act-fill', '--good', '--accent'];
 const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const hex = (h: string): [number, number, number] => {
   const n = parseInt(h.slice(1), 16);

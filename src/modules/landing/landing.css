@@ -285,17 +285,18 @@ body:has(.lp) {
 .lp .links {
   display: none;
 }
-.lp .links a {
+.lp .tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
   padding-inline: var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
-.lp .links a::after {
+.lp .tab::after {
   content: '';
   position: absolute;
   inset: auto var(--space-3) 8px;
@@ -303,43 +304,18 @@ body:has(.lp) {
   border-radius: 2px;
   background: currentColor;
   transform: scaleX(0);
-  transform-origin: left;
+  transform-origin: right;
   transition: transform var(--duration-slow) var(--ease-out);
 }
-.lp .links a:hover::after,
-.lp .links a[aria-current]::after {
+.lp .tab[aria-current]::after {
   transform: scaleX(1);
+  transform-origin: left;
 }
-.lp .load {
-  display: none;
-  min-width: 9.5em;
-  margin-right: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.lp .load span {
-  font-family: var(--lp-display);
-  font-size: var(--text-lg);
-  font-weight: var(--heft);
-}
-.lp .snd {
-  display: none;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-[data-stage] .lp .snd {
-  display: grid;
-}
-.lp .snd:hover {
-  background: color-mix(in srgb, currentColor 14%, transparent);
+@media (hover: hover) {
+  .lp .tab:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
 }
 .lp .nav .signin {
   display: none;
@@ -377,12 +353,6 @@ body:has(.lp) {
     translate: -50% 0;
   }
 }
-@media (min-width: 1360px) {
-  [data-stage] .lp .load {
-    display: block;
-  }
-}
-
 /* what scrolls under the bar fades out behind it; only where words do (motion.tsx says when) */
 .lp .nav::before {
   content: '';
@@ -414,7 +384,7 @@ body:has(.lp) {
   display: grid;
   min-height: 100vh;
   min-height: 100svh;
-  padding-top: calc(84px + env(safe-area-inset-top));
+  padding-top: calc(98px + env(safe-area-inset-top));
   overflow: hidden;
 }
 /* room for the first plate to roll in over it */
@@ -527,11 +497,11 @@ body:has(.lp) {
     align-content: center;
     align-items: center;
     gap: 4vw;
-    padding-bottom: var(--space-12);
+    padding-bottom: var(--space-8);
   }
   .lp .hero h1 {
     /* the last one: three lines and the button always fit a low, wide window */
-    font-size: min(var(--site-hero-wide), 24.5vh, calc((100vh - 340px) / 2.5));
+    font-size: min(var(--site-hero-wide), 22.5vh, calc((100vh - 372px) / 2.5));
     line-height: 0.83;
     text-wrap: nowrap;
   }
@@ -540,7 +510,7 @@ body:has(.lp) {
   }
   .lp .phones .phone {
     flex: none;
-    width: min(21vw, 37vh, 360px);
+    width: min(20vw, 35vh, 350px);
   }
   .lp .phones .phone:first-child {
     display: block;
@@ -728,9 +698,12 @@ body:has(.lp) {
   }
 }
 
-/* red: the bench chart */
+/* red: the words and the bench chart, on one screen together */
+.lp .told-pr .copy {
+  margin-top: var(--space-4);
+}
 .lp .chart {
-  margin-top: var(--space-12);
+  margin-top: var(--space-5);
   padding-inline: var(--site-gutter);
 }
 .lp .bench {
@@ -772,8 +745,8 @@ body:has(.lp) {
   stroke-width: 4;
 }
 .lp .chart figcaption {
-  margin-top: var(--space-4);
-  max-width: 60ch;
+  margin-top: var(--space-3);
+  max-width: 100ch;
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -803,6 +776,18 @@ body:has(.lp) {
   transition: opacity 160ms linear calc(var(--i) * 95ms + 120ms);
 }
 
+@media (min-width: 1024px) {
+  .lp .told-pr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: end;
+    column-gap: 5vw;
+  }
+  .lp .chart {
+    margin-top: var(--space-8);
+  }
+}
+
 /* blue: Fitbit */
 .lp .gate {
   max-width: 34rem;
@@ -827,7 +812,7 @@ body:has(.lp) {
   width: min(74vw, 330px);
   padding: 9px;
   border-radius: 46px;
-  background: var(--led-housing);
+  background: var(--phone-case);
   box-shadow: var(--shadow-float);
 }
 .lp .phone img {
@@ -945,12 +930,15 @@ body:has(.lp) {
 }
 .lp .sheet {
   width: 100%;
-  padding: var(--space-5) var(--space-4) var(--space-4);
   border-radius: 28px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-float);
   overflow: hidden;
+  transition: height 380ms var(--ease-out);
+}
+.lp .sheet-in {
+  padding: var(--space-5) var(--space-4) var(--space-4);
 }
 .lp .sheet :focus-visible,
 .lp .week-cards :focus-visible {
@@ -1191,8 +1179,8 @@ body:has(.lp) {
   font-weight: 700;
 }
 [data-stage] .lp .runway {
-  height: 200vh;
-  height: 200lvh;
+  height: 215vh;
+  height: 215lvh;
 }
 /* nothing rolls in over these two: the bar leaves with them */
 [data-stage] .lp .runway:is([data-runway='0'], [data-runway='3']) {
@@ -1249,7 +1237,7 @@ body:has(.lp) {
   text-transform: uppercase;
 }
 .lp .tile p {
-  max-width: 34ch;
+  max-width: 52ch;
   font-weight: 600;
 }
 .lp .tile h3 + p {
@@ -1267,7 +1255,7 @@ body:has(.lp) {
   --on: var(--background);
 }
 .lp .vow .disp {
-  font-size: clamp(2.75rem, 5.2vw, 5.5rem);
+  font-size: clamp(2.75rem, 4.9vw, 5.25rem);
   line-height: 0.88;
 }
 .lp .unfit {
@@ -1280,15 +1268,8 @@ body:has(.lp) {
 }
 @media (min-width: 900px) {
   .lp .tiles {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-  .lp .take,
-  .lp .clean {
-    grid-column: span 7;
-  }
-  .lp .vow,
-  .lp .unfit {
-    grid-column: span 5;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 1fr;
   }
 }
 .lp .file {
@@ -1307,7 +1288,6 @@ body:has(.lp) {
   background: var(--surface);
 }
 .lp .file pre {
-  min-height: 9.5em;
   margin: 0;
   padding: var(--space-2) var(--space-5) var(--space-5);
   font: 600 var(--text-base) / 1.75 var(--lp-body);
@@ -1348,9 +1328,9 @@ body:has(.lp) {
 }
 .lp .leave ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
-  gap: var(--space-2) var(--space-6);
-  font-size: clamp(1.75rem, 2.9vw, 3rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.4em), 1fr));
+  gap: var(--space-3) var(--space-6);
+  font-size: clamp(1.75rem, 2.5vw, 2.625rem);
 }
 .lp .leave li {
   font: 900 1em / 1.15 var(--lp-display);
@@ -1510,36 +1490,9 @@ body:has(.lp) {
   gap: var(--space-12);
 }
 .lp .floor .say {
-  font-size: var(--text-xl);
-  line-height: 1;
-  max-width: 16ch;
-}
-.lp .floor .gc {
-  margin-top: var(--space-6);
-  display: inline-grid;
-  gap: var(--space-2);
-  background: var(--led-housing);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  box-shadow: inset 0 0 0 2px var(--led-edge);
-}
-.lp .floor .gc span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--led-label);
-}
-.lp .seg7 {
-  display: block;
-  height: 44px;
-  width: auto;
-}
-.lp .seg7 .off {
-  fill: var(--led-off);
-}
-.lp .seg7 .lit {
-  fill: var(--pr-fill);
+  max-width: 11ch;
+  font-size: clamp(3rem, 5.1vw, 5.25rem);
+  line-height: 0.9;
 }
 .lp .floor .cols {
   display: grid;

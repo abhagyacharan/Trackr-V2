@@ -25,9 +25,9 @@ function page(section = 1200): PageLayout {
   const r0 = put(1.65 * V);
   const climb = put(2.5 * V);
   put(section);
-  const r1 = put(2 * V);
+  const r1 = put(2.15 * V);
   put(section);
-  const r2 = put(2 * V);
+  const r2 = put(2.15 * V);
   put(section);
   const r3 = put(1.65 * V);
   return { view: V, enters: [hero, climb, r1, r2], runways: [r0, r1, r2, r3] };

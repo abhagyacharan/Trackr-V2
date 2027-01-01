@@ -3,17 +3,8 @@
 import * as React from 'react';
 import { createIron } from './iron';
 import { startReveal } from './reveal';
-import { clockMarkup } from './seg7';
-import * as sound from './stage/sound';
 import type { Stage } from './stage/stage';
-import {
-  clamp01,
-  coveredAt,
-  coveringPlate,
-  seatedCount,
-  type PageLayout,
-  type Span,
-} from './stage/timeline';
+import { clamp01, coveringPlate, seatedCount, type PageLayout, type Span } from './stage/timeline';
 import { loadedKg } from './story';
 
 const FIELDS = ['yellow', 'red', 'blue', 'green'] as const;
@@ -26,22 +17,9 @@ type On = <K extends keyof WindowEventMap>(
   opts?: AddEventListenerOptions,
 ) => void;
 
-/** The footer: the gym clock, the halftone bar that loads as it comes up, and the page lifting off it. */
+/** The footer: the halftone bar that loads as it comes up, and the page lifting off it. */
 function startFooter(root: HTMLElement, reduce: boolean, on: On): () => void {
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const clock = $<SVGSVGElement>('#gclock');
-  const tick = () => {
-    const d = new Date();
-    const two = (n: number) => String(n).padStart(2, '0');
-    clock.innerHTML = clockMarkup(
-      two(d.getHours()),
-      two(d.getMinutes()),
-      reduce || d.getSeconds() % 2 === 0,
-    );
-  };
-  tick();
-  const ticking = reduce ? 0 : window.setInterval(tick, 1000);
-
   const floor = $('.floor'),
     giant = $('.giant');
   const bar = createIron($<HTMLCanvasElement>('#floorbar'), {
@@ -102,7 +80,6 @@ function startFooter(root: HTMLElement, reduce: boolean, on: On): () => void {
   });
   io.observe(giant);
   return () => {
-    window.clearInterval(ticking);
     cancelAnimationFrame(raf);
     io.disconnect();
     bar.dispose();
@@ -216,15 +193,7 @@ export function LandingMotion() {
       const { createStage } = await import('./stage/stage');
       if (gone) return;
       const canvas = $<HTMLCanvasElement>('.stage');
-      stage = createStage(
-        canvas,
-        {
-          onSeat: (i, seated) => {
-            if (seated) sound.plate(i, 0.9);
-          },
-        },
-        gl === '1',
-      );
+      stage = createStage(canvas, gl === '1');
       await stage.ready;
       if (gone) return;
       tall.addEventListener('change', still, { once: true });
@@ -263,7 +232,6 @@ export function LandingMotion() {
       /* what the page mirrors */
       const nums = [0, 1, 2].map((i) => $$(`[data-num="${i}"]`));
       const copy = $('.on-plate');
-      const load = $('[data-load]');
       const kgs = $$('[data-kg]');
       let step = -1,
         shownKg = loadedKg(0),
@@ -287,7 +255,6 @@ export function LandingMotion() {
         const text = String(Math.round(shownKg));
         if (wrote !== text) {
           wrote = text;
-          load.textContent = text;
           kgs.forEach((k, i) => {
             const lo = loadedKg(i),
               hi = loadedKg(i + 1);
@@ -298,11 +265,10 @@ export function LandingMotion() {
         }
         const c = coveringPlate(y, layout);
         const edge = stage?.edge ?? null;
-        const coming = edge ? FIELDS.findIndex((_, i) => y < coveredAt(i, layout)) : -1;
         // the nav turns with whatever is behind it
         const inside =
           edge !== null && Math.hypot(edge.x - window.innerWidth / 2, edge.y - 36) < edge.r;
-        const behind = inside ? coming : c;
+        const behind = inside ? edge.i : c;
         const last = layout.runways[3]!;
         nav.classList.toggle('cover', c >= 0 || y > last.top + last.height - layout.view * 0.5);
         if (behind !== covered) {
@@ -310,7 +276,7 @@ export function LandingMotion() {
           nav.dataset.on = behind < 0 ? '' : FIELDS[behind]!;
         }
         copy.style.clipPath =
-          edge && coming === RED
+          edge?.i === RED
             ? `circle(${edge.r}px at ${edge.x}px ${edge.y}px)`
             : c === RED
               ? 'none'

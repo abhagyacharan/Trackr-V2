@@ -95,13 +95,18 @@ export const SPLIT_DAYS = {
 } as const satisfies Record<string, readonly DemoLift[]>;
 export type DemoDay = keyof typeof SPLIT_DAYS;
 
-/** Is the last of today's sets a PR against what came before (and today's earlier sets)? */
-export function isPr(
+/**
+ * Which of today's sets holds the record, or -1. The app's rules flag every set that beat the ones
+ * before it; here only the newest keeps the red, so a beaten record hands it on.
+ */
+export function prToday(
   past: readonly Demo[],
   today: readonly { kg: number; reps: number }[],
-): boolean {
-  const all = [...past, ...today.map((s) => ({ ...s, date: '2026-12-13' }))];
-  return prKinds(all).at(-1) != null;
+): number {
+  const all = [...past, ...today.map((s) => ({ kg: s.kg, reps: s.reps, date: '2026-12-13' }))];
+  return prKinds(all)
+    .slice(past.length)
+    .findLastIndex((k) => k != null);
 }
 
 export type ChartPoint = Demo & { x: number; y: number; pr: boolean };

@@ -7,7 +7,6 @@ import {
   CanvasTexture,
   Color,
   DirectionalLight,
-  Euler,
   FrontSide,
   Group,
   Matrix4,
@@ -66,26 +65,22 @@ import {
 const FILL = ['--accent', '--pr-fill', '--act-fill', '--good'] as const;
 const ON = ['--on-accent', '--on-pr', '--on-act', '--on-good'] as const;
 
-export type StageEvents = {
-  /** Plate i slid home (or left the bar when scrolling back). */
-  onSeat?: (i: number, on: boolean) => void;
-};
-
 export type Stage = {
   /** Draws if anything changed. `y` is the eased scroll. */
   frame: (y: number, dt: number) => void;
   layout: (l: PageLayout) => void;
   recolour: () => void;
-  /** The covering plate's edge as a circle in the view, while one rolls in. */
-  readonly edge: { x: number; y: number; r: number } | null;
+  /** The covering plate's edge as a circle in the view, and which plate, while one rolls in or off. */
+  readonly edge: { i: number; x: number; y: number; r: number } | null;
   /** Everything is compiled and on the graphics card: the first frame will not hang the page. */
   ready: Promise<void>;
   dispose: () => void;
 };
 
 const FOV = 30;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+/** Shares of a plate's `seat`: rolled off the screen by OFF, its pair in motion from PAIR on. */
+const OFF = 0.6;
+const PAIR = 0.3;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const token = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -125,6 +120,7 @@ function studio(renderer: WebGLRenderer) {
 
 type Plate = {
   root: Group;
+  word: Mesh;
   body: MeshStandardMaterial;
   letters: MeshStandardMaterial;
   hub: MeshStandardMaterial;
@@ -135,7 +131,6 @@ type Plate = {
 
 export function createStage(
   canvas: HTMLCanvasElement,
-  events: StageEvents = {},
   /** Draw even without a graphics card (tests); otherwise a slow software GL throws here. */
   anyGL = false,
 ): Stage {
@@ -165,6 +160,12 @@ export function createStage(
   sun.shadow.normalBias = 2;
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target, new AmbientLight(0xffffff, 0.45));
+  // seen straight on, a plate shows the middle of the bar its inner face: one soft light for each
+  for (const x of [-1, 1]) {
+    const fill = new DirectionalLight(0xfffaf0, 0.95);
+    fill.position.set(x, 0.25, 0.5);
+    scene.add(fill);
+  }
 
   let W = 1,
     H = 1,
@@ -186,22 +187,23 @@ export function createStage(
   });
   const black = new MeshStandardMaterial({ color: 0x1b1a19, metalness: 0.4, roughness: 0.5 });
 
-  const makePlate = (i: number, letters: BufferGeometry): Plate => {
+  const makePlate = (letters: BufferGeometry, shadow = true): Plate => {
     const body = new MeshStandardMaterial({ roughness: 0.52, metalness: 0, envMap: light });
     const ink = new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMap: light });
     const hub = new MeshStandardMaterial({ metalness: 1, roughness: 0.3, envMap: light });
     const root = new Group();
-    for (const m of [new Mesh(gBody, body), new Mesh(gHub, hub), new Mesh(letters, ink)]) {
-      m.castShadow = m.receiveShadow = true;
+    const word = new Mesh(letters, ink);
+    for (const m of [new Mesh(gBody, body), new Mesh(gHub, hub), word]) {
+      m.castShadow = m.receiveShadow = shadow;
       // by default the back casts, and a thin plate then shades its own face
       m.material.shadowSide = FrontSide;
       root.add(m);
     }
     root.visible = false;
-    root.userData.i = i;
     scene.add(root);
     return {
       root,
+      word,
       body,
       letters: ink,
       hub,
@@ -211,13 +213,14 @@ export function createStage(
     };
   };
   const gLetters = PLATE_KG.map(plateLetters);
-  const plates = PLATE_KG.map((_, i) => makePlate(i, gLetters[i]!));
-  /** The same four on the bar's far end. */
-  const twins = PLATE_KG.map((_, i) => makePlate(i, gLetters[i]!));
+  /** Four on the bar's right end, and the same four on its left. */
+  const plates = gLetters.map((g) => makePlate(g));
+  const twins = gLetters.map((g) => makePlate(g));
+  /** The one that covers the screen: in front of the bar, so it never touches it or shades it. */
+  const big = makePlate(gLetters[0]!, false);
 
   const bar = new Group();
   const gShaft = shaft();
-  const shaftRest = (gShaft.attributes.position!.array as Float32Array).slice();
   const shaftMesh = new Mesh(gShaft, shaftMat);
   shaftMesh.frustumCulled = false;
   const gSleeve = sleeve(),
@@ -231,7 +234,7 @@ export function createStage(
     if (dir < 0) g.rotation.y = Math.PI;
     bar.add(g);
     s.castShadow = s.receiveShadow = c.castShadow = c.receiveShadow = true;
-    return { g, c, dir };
+    return { g, s, c };
   };
   const right = end(1),
     left = end(-1);
@@ -339,7 +342,12 @@ export function createStage(
     dirty = true;
   };
   /** `flat` 1 paints the whole plate in its token, so words on it keep their contrast. */
-  const paint = (p: Plate, flat: number) => {
+  const paint = (p: Plate, flat: number, i = -1) => {
+    if (i >= 0) {
+      p.fill.copy(plates[i]!.fill);
+      p.on.copy(plates[i]!.on);
+      p.word.geometry = gLetters[i]!;
+    }
     p.body.color.copy(p.fill).multiplyScalar(1 - flat * 0.94);
     p.body.emissive.copy(p.fill);
     p.body.emissiveIntensity = flat * 0.94;
@@ -380,7 +388,8 @@ export function createStage(
     camera.position.set(0, 0, camZ);
     camera.updateProjectionMatrix();
     const reach = Math.max(W, H) * 0.85;
-    sun.position.set(-W * 0.32, H * 1.05, camZ * 0.62);
+    // high and central: both ends of the bar are lit and shaded alike, the shadow under each plate
+    sun.position.set(0, H * 1.5, camZ * 0.34);
     sun.shadow.camera.left = -reach;
     sun.shadow.camera.right = reach;
     sun.shadow.camera.top = reach;
@@ -396,9 +405,7 @@ export function createStage(
 
   /* ---------- poses ---------- */
   const q = new Quaternion(),
-    q2 = new Quaternion(),
     v = new Vector3(),
-    v2 = new Vector3(),
     s = new Vector3(),
     m = new Matrix4(),
     Z = new Vector3(0, 0, 1),
@@ -412,101 +419,60 @@ export function createStage(
   };
   let edge: Stage['edge'] = null;
 
-  const coverPose = (enter: number, turnedPx: number) => {
+  /** The covering plate rolled to centre x; it has also turned a little with the section's scroll. */
+  const showCover = (i: number, x: number, turnedPx: number) => {
     const c = cover();
-    const from = -c.r * 1.02;
-    const x = mix(from, c.cx, enter);
-    const angle = (c.cx - x) / c.r - turnedPx / c.r + 0.5;
-    return { x, y: c.cy, r: c.r, angle };
+    big.root.position.copy(world(x, c.cy, -c.r * HALF * 0.35));
+    big.root.scale.set(c.r, c.r, c.r * 0.35);
+    big.root.quaternion.setFromAxisAngle(Z, (c.cx - x - turnedPx) / c.r + 0.5);
+    big.root.visible = true;
+    paint(big, 1, i);
+    return { i, x, y: c.cy, r: c.r };
   };
 
-  const kick = { y: 0, v: 0 };
+  /** The bar's own measures, in plate radii: shorter on a narrow screen, so the plates stay big. */
+  let half = SHAFT_HALF,
+    short = 1,
+    radius = 1;
+  /** Room for plate i on a sleeve, from its inner end. */
+  const seatAt = (i: number) => SHOULDER * short + SLOT * (i + 0.5);
 
   /**
-   * The whole bar, end to end, as large as the screen takes: the near end looks bigger than the
-   * far one, so its size and its middle are found from where the two ends land on the screen.
+   * The bar seen straight on, level, in the middle of the screen, `up` px above its place as it
+   * scrolls away. The floor is exactly one plate radius under it: every plate stands on it.
    */
-  const fitWhole = (yaw: number, pitch: number, z: number) => {
-    const turn = new Euler(pitch, yaw, 0);
-    const tip = SHAFT_HALF + SLEEVE;
-    const plate = SHAFT_HALF + SHOULDER + SLOT * PLATES;
-    // the tips, and the edges of the outermost plates, which stick out further once it is turned
-    const side = (e: number) =>
-      [new Vector3(e * tip, 0, 0), new Vector3(e * plate, 0, -1), new Vector3(e * plate, 0, 1)].map(
-        (p) => p.applyEuler(turn),
-      );
-    const far = side(-1),
-      near = side(1);
-    const max = H * 0.17 * ((camZ - z) / camZ);
-    const span = W * (phone() ? 0.94 : 0.84);
-    let lo = 0,
-      hi = max,
-      x = 0;
-    for (let i = 0; i < 18; i++) {
-      const r = i ? (lo + hi) / 2 : max;
-      const at = (p: Vector3) => ((x + r * p.x) * camZ) / (camZ - z - r * p.z);
-      let wide = 0;
-      for (let n = 0; n < 6; n++) {
-        const l = Math.min(...far.map(at)),
-          m = Math.max(...near.map(at));
-        wide = m - l;
-        x -= ((l + m) / 2) * ((camZ - z) / camZ);
-      }
-      if (wide > span) hi = r;
-      else lo = r;
-      if (!i && wide <= span) break;
-    }
-    return { r: lo, x };
-  };
-
-  let base = 0;
-  /** The whole bar across the screen, `up` px above its place as it scrolls away. */
   const placeBar = (up: number) => {
-    const small = phone();
     const z = -H * 0.75;
     const k = (camZ - z) / camZ;
-    // the narrower the screen, the more the bar turns towards you
-    const yaw = small ? -0.86 : W < H ? -0.62 : -0.34;
-    const pitch = small ? 0.16 : 0.12;
-    const { r, x } = fitWhole(yaw, pitch, z);
-    bar.rotation.set(pitch, yaw, 0);
-    bar.scale.setScalar(r);
-    bar.position.copy(world(W / 2 + x / k, H * (small ? 0.66 : 0.68) - up, z));
-    base = bar.position.y;
-    bar.position.y += kick.y * r;
-    bendBar(kick.y * 0.5);
-    for (const e of [right, left]) e.c.position.x = SHOULDER + SLOT * PLATES + 0.004;
-    floor.position.set(0, base - r, z);
+    const wide = clamp01((W / H - 0.5) / 0.8);
+    half = mix(1.15, 2.3, wide);
+    short = mix(0.7, 1, wide);
+    const tip = half + SLEEVE * short;
+    radius = Math.min(H * 0.17, (W * mix(0.92, 0.84, wide)) / (2 * tip));
+    bar.scale.setScalar(radius * k);
+    bar.position.copy(world(W / 2, H * 0.67 - up, z));
+    shaftMesh.scale.x = half / SHAFT_HALF;
+    for (const [e, dir] of [
+      [right, 1],
+      [left, -1],
+    ] as const) {
+      e.g.position.x = half * dir;
+      e.s.scale.x = short;
+    }
+    floor.position.set(0, bar.position.y - radius * k, z);
     bar.updateMatrixWorld(true);
   };
 
-  let bent = NaN;
-  function bendBar(b: number) {
-    const HANDS = 0.9;
-    const span = SHAFT_HALF - HANDS;
-    const sag = (x: number) => {
-      const t = Math.max(0, (Math.abs(x) - HANDS) / span);
-      return -b * t * t;
-    };
-    if (b !== bent) {
-      bent = b;
-      const p = gShaft.attributes.position!;
-      for (let k = 0; k < p.count; k++) p.setY(k, shaftRest[k * 3 + 1]! + sag(shaftRest[k * 3]!));
-      p.needsUpdate = true;
-    }
-    const slope = (2 * b) / span;
-    right.g.position.set(SHAFT_HALF, -b, 0);
-    right.g.rotation.set(0, 0, -slope);
-    left.g.position.set(-SHAFT_HALF, -b, 0);
-    left.g.rotation.set(0, Math.PI, -slope);
-  }
-
-  /** A slot on a sleeve as a world matrix; `out` slides it off the end. */
-  const slot = (e: typeof right, i: number, out: number, spin: number) => {
+  /** Plate i on an end of the bar, `out` from its seat along the sleeve. */
+  const hang = (p: Plate, e: typeof right, i: number, out: number) => {
     m.makeRotationAxis(Y, Math.PI / 2);
-    m.multiply(new Matrix4().makeRotationAxis(Z, spin));
-    m.setPosition(SHOULDER + SLOT * (i + 0.5) + out, 0, 0);
-    return m.premultiply(e.g.matrixWorld);
+    m.setPosition(seatAt(i) + out, 0, 0);
+    m.premultiply(e.g.matrixWorld).decompose(v, q, s);
+    p.root.position.copy(v);
+    p.root.quaternion.copy(q);
+    p.root.scale.copy(s);
+    p.root.visible = true;
+    paint(p, 0);
   };
 
   /* ---------- a frame ---------- */
@@ -518,11 +484,6 @@ export function createStage(
     const cut = Math.abs(y - lastY) > H * 0.5; // a jump, not a scroll
     lastY = y;
 
-    /* moving parts that need time, not scroll */
-    kick.v += (-kick.y * 420 - kick.v * 15) * dt;
-    kick.y += kick.v * dt;
-    if (Math.abs(kick.y) > 0.0005 || Math.abs(kick.v) > 0.01) dirty = true;
-    else kick.y = kick.v = 0;
     stepDust(dt);
 
     const key = y.toFixed(1);
@@ -536,74 +497,50 @@ export function createStage(
     bar.visible = floor.visible = up !== null;
     if (up !== null) placeBar(up);
 
+    big.root.visible = false;
+    for (const e of [right, left]) e.c.visible = false;
     for (let i = 0; i < PLATES; i++) {
-      const near = plates[i]!,
-        far = twins[i]!;
-      near.root.visible = far.root.visible = false;
+      const pair = [plates[i]!, twins[i]!] as const;
+      for (const p of pair) p.root.visible = false;
       const st = plateState(i, y, l);
       if (st.enter <= 0) continue;
-      if (st.seat <= 0) {
-        // rolling in, or covering the screen while its section scrolls by
-        if (st.enter >= 1 && covering !== i) continue;
-        const c = coverPose(
-          easeOut(st.enter) * 0.35 + st.enter * 0.65,
-          Math.max(0, y - coveredAt(i, l)) * 0.55,
-        );
-        near.root.position.copy(world(c.x, c.y, -c.r * HALF * 0.35));
-        near.root.scale.set(c.r, c.r, c.r * 0.35);
-        near.root.quaternion.setFromAxisAngle(Z, c.angle);
-        near.root.visible = true;
-        paint(near, 1);
-        if (st.enter < 1) edge = { x: c.x, y: c.y, r: c.r };
-        continue;
+      const c = cover();
+      if (st.seat < OFF && (st.enter < 1 || covering === i || st.seat > 0)) {
+        // one roll from left to right: in over the page, still while its section scrolls by, and
+        // off the other side, uncovering the bar
+        const x =
+          st.seat > 0 ? mix(c.cx, W + c.r * 1.02, st.seat / OFF) : mix(-c.r * 1.02, c.cx, st.enter);
+        const read = Math.min(y, leavesAt(i, l)) - coveredAt(i, l);
+        const at = showCover(i, x, Math.max(0, read) * 0.55);
+        if (st.enter < 1 || st.seat > 0) edge = at;
       }
-      if (!bar.visible) continue;
+      if (!bar.visible || st.seat <= 0) continue;
 
-      // leaving for the bar: the one plate splits into a pair, each half turns to its own end of
-      // the bar and both slide home together
-      const c = coverPose(1, (leavesAt(i, l) - coveredAt(i, l)) * 0.55);
-      const go = clamp01(st.seat / 0.66),
-        slide = clamp01((st.seat - 0.66) / 0.34);
-      const out = (1 - slide * slide) * 1.9;
-      const g = ease(go);
-      for (const [p, e] of [
-        [near, right],
-        [far, left],
-      ] as const) {
-        slot(e, i, out, c.angle).decompose(v, q, s);
-        if (go < 1) {
-          v2.copy(world(c.x, c.y, -c.r * HALF * 0.35));
-          q2.setFromAxisAngle(Z, c.angle);
-          p.root.position.lerpVectors(v2, v, g);
-          p.root.quaternion.slerpQuaternions(q2, q, g);
-          // the size falls by the same share at every step, so the retreat looks even
-          const r = c.r * Math.pow(s.x / c.r, g);
-          p.root.scale.set(r, r, r * mix(0.35, 1, g));
-        } else {
-          p.root.position.copy(v);
-          p.root.quaternion.copy(q);
-          p.root.scale.copy(s);
+      // the pair slides in from both sides of the screen, along the bar, and comes to rest on it
+      const t = clamp01((st.seat - PAIR) / (1 - PAIR));
+      const far = W / 2 / radius - half - seatAt(0) + 0.6;
+      const out = far * Math.pow(1 - t, 2.4);
+      hang(pair[0], right, i, out);
+      hang(pair[1], left, i, out);
+      // the clamps go on last, behind the last plates
+      if (i === PLATES - 1)
+        for (const e of [right, left]) {
+          e.c.visible = true;
+          e.c.position.x = seatAt(PLATES - 0.5) + 0.004 + out * 1.25;
         }
-        p.root.visible = true;
-        paint(p, 1 - easeOut(clamp01(go * 1.5)));
-      }
     }
 
-    // a pair landing: once each way
+    // a pair landing: a breath of chalk, once each way
     for (let i = 0; i < PLATES; i++) {
       const on = y > leavesAt(i, l) && plateState(i, y, l).seat >= 1;
       const p = plates[i]!;
       if (on === p.seated) continue;
       p.seated = on;
-      if (cut) continue;
-      if (on && bar.visible) {
-        kick.v = -1.5;
-        for (const e of [right, left]) {
-          const at = e.g.localToWorld(v.set(SHOULDER + SLOT * i, 0.4, 0));
-          chalk(at.x, at.y, at.z + 60, 20, H * 0.4, 30);
-        }
+      if (cut || !on || !bar.visible) continue;
+      for (const e of [right, left]) {
+        const at = e.g.localToWorld(v.set(seatAt(i), 0.4, 0));
+        chalk(at.x, at.y, at.z + 60, 14, H * 0.3, 30);
       }
-      events.onSeat?.(i, on);
     }
 
     renderer.render(scene, camera);
@@ -617,7 +554,7 @@ export function createStage(
   // of a scroll; the compiling itself runs beside the page where the browser can do that
   const show = (on: boolean) => {
     bar.visible = dustPoints.visible = on;
-    for (const p of [...plates, ...twins]) p.root.visible = on;
+    for (const p of [...plates, ...twins, big]) p.root.visible = on;
   };
   scene.traverse((o) => {
     o.frustumCulled = false;
@@ -641,7 +578,9 @@ export function createStage(
     frame,
     layout: (l) => {
       page = l;
-      size();
+      dirty = true;
+      // a new drawing buffer is a dropped frame: only when the window changed, not when a card grew
+      if (canvas.clientWidth !== W || canvas.clientHeight !== H) size();
     },
     recolour,
     get edge() {

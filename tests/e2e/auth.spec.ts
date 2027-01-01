@@ -201,6 +201,11 @@ test.describe('auth screens 0a-0g', () => {
     await expect(page.getByRole('heading', { name: /No signal/ })).toBeVisible();
     await signal.click();
     await expect(sheet.getByRole('button', { name: '65 × 5, PR', exact: true })).toBeVisible();
+    // beaten again: the new set takes the PR, the old one gives it up
+    await sheet.getByRole('button', { name: '2.5 kg more' }).click();
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '67.5 × 5, PR', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '65 × 5', exact: true })).toBeVisible();
     await sheet.getByRole('button', { name: 'Back to Push' }).click();
     await expect(sheet.getByRole('button', { name: /Bench press/ })).toBeFocused();
   });
@@ -210,8 +215,8 @@ test.describe('auth screens 0a-0g', () => {
     await page.setViewportSize({ width: 1100, height: 640 });
     await page.goto('/?gl=1');
     await expect(page.locator('html')).toHaveAttribute('data-stage', 'on', { timeout: 60_000 });
-    const onBar = page.locator('.nav .load');
-    await expect(onBar).toContainText('20');
+    const kg = (i: number) => page.locator(`[data-kg="${i}"]`);
+    await expect(kg(0)).toHaveText('20');
     const to = (selector: string, screens: number) =>
       page.evaluate(
         ([s, n]) => {
@@ -221,7 +226,7 @@ test.describe('auth screens 0a-0g', () => {
         [selector, screens] as const,
       );
     await to('[data-runway="0"]', 0.5);
-    await expect(onBar).toContainText('50', { timeout: 30_000 });
+    await expect(kg(0)).toHaveText('50', { timeout: 30_000 });
     // PRs starts at the first set, before anything turns red
     await to('.climb', 0.05);
     await expect(page.locator('.nav').getByRole('link', { name: 'PRs' })).toHaveAttribute(
@@ -229,7 +234,7 @@ test.describe('auth screens 0a-0g', () => {
       'true',
     );
     await to('[data-runway="3"]', 0.5);
-    await expect(onBar).toContainText('160', { timeout: 30_000 });
+    await expect(kg(3)).toHaveText('160', { timeout: 30_000 });
   });
 
   test('0a Home on a phone: nothing overflows and Start free lands on the sign-up buttons', async ({

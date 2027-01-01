@@ -95,10 +95,7 @@
   --site-gap: clamp(5rem, 11vw, 10rem);          /* above and below a section */
   --site-drop: cubic-bezier(0.5, 0, 0.1, 1);     /* something heavy put down */
   --site-drop-time: 620ms;
-  --led-housing: #0B0A09;  /* black cases: the footer's gym clock, the phones */
-  --led-edge: #26221F;     /* the clock's 2 px inner edge */
-  --led-label: #8A8379;    /* small caps on the case (5.3:1 on the case) */
-  --led-off: #160F0E;      /* unlit segments */
+  --phone-case: #0B0A09;   /* the phones that show the app's screens */
 }
 
 [data-theme="light"] {

@@ -16,8 +16,6 @@ import {
   ShieldCheck as LucideShieldCheck,
   Trash2 as LucideTrash2,
   Vibrate as LucideVibrate,
-  Volume2 as LucideVolume2,
-  VolumeX as LucideVolumeX,
   Eye as LucideEye,
   EyeOff as LucideEyeOff,
   Mail as LucideMail,
@@ -73,5 +71,3 @@ export const ShieldCheck = token(LucideShieldCheck); // 4a Privacy policy
 export const Trash2 = token(LucideTrash2); // 4a, 4i Delete
 export const Vibrate = token(LucideVibrate); // 4a Haptics
 export const SunMoon = token(LucideSunMoon); // 4a Theme
-export const Volume2 = token(LucideVolume2); // the website's sound switch, on
-export const VolumeX = token(LucideVolumeX); // and off
