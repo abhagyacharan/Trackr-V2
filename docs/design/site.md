@@ -1,6 +1,6 @@
 # The website (0a Home): design system
 
-> **Status:** built 2026-12-29 on `feat/site-calibrated`, revised 2027-01-01 after the maker's first look. It replaces "Chalk & Iron". What the page contains and links to: `docs/specs/landing.md`. The app's own system stays `DESIGN.md`; the website uses the same tokens and adds only what is listed here. There is no prototype: the maker gave free rein, so the code is the reference.
+> **Status:** built 2026-12-29 on `feat/site-calibrated`, revised twice on 2027-01-01 from the maker's notes. It replaces "Chalk & Iron". What the page contains and links to: `docs/specs/landing.md`. The app's own system stays `DESIGN.md`; the website uses the same tokens and adds only what is listed here. There is no prototype: the maker gave free rein, so the code is the reference.
 
 ## The idea
 
@@ -13,7 +13,7 @@
 | 20 kg blue | → 140 kg | Activity | sleep and activity next to your lifts |
 | 10 kg green | → 160 kg | Streak | rest days do not cost you |
 
-Each plate rolls in until its face is the screen and holds while you read. Then it splits in two and **one slides onto each end of the bar**, as you load a real one.
+Each plate rolls in from the left until its face is the screen, holds while you read, and rolls off to the right. Behind it is the bar, and **a pair of that plate slides in from both sides of the screen onto its two ends**.
 
 The hero stands still: the headline and two screens of the app. The plates start with the first scroll.
 
@@ -22,13 +22,13 @@ The hero stands still: the headline and two screens of the app. The plates start
 ## Rules
 
 - **Colour:** a section is flooded with one plate colour. Yellow over a large area is allowed here only; in the app it stays for the one primary action. Text on a plate uses that plate's `--on-*` token.
-- **Type:** Big Shoulders at `--site-mega`, `--site-hero`, `--site-title`; the nav's kilos gain weight as the bar does. Body text is `--site-lede`.
-- **Motion:** things are heavy. They roll and land with `--site-drop`, and only the scroll moves the stage. Nothing moves on its own. Nav links jump without a scroll animation.
+- **Type:** Big Shoulders at `--site-mega`, `--site-hero`, `--site-title`; the kilos gain weight as the bar does. Body text is `--site-lede`.
+- **Motion:** things are heavy. They roll and land with `--site-drop`, and only the scroll moves the stage. Nothing moves on its own, and nothing passes through anything else. A card that changes size grows or shrinks to fit (`Sheet` in `demos.tsx`). Nav links jump without a scroll animation.
 - **Text reads in** (`read.tsx`, `reveal.ts`): headings and lines fill in word by word as they scroll up, tied to the scroll with a top speed, and finish by themselves when the scrolling stops. Words never un-read, and text on screen at load is never hidden.
-- **Links** in the nav, under Your data and in the footer underline from left to right on hover (`.ul`).
-- **Sound:** off until the visitor turns it on; made in code (WebAudio), no files.
-- **Light:** one sun and shadows on the floor. A plate's face must match its token at rest (tune the light, not the colour).
-- **The gym clock:** `--led-*`, the same in both themes. `--led-housing` is also the phones' case.
+- **Links** in the nav (Sign in too), under Your data and in the footer underline from left to right on hover (`.ul`).
+- **The bar** is seen straight on and level, in the middle of the screen; on a narrow screen it is a shorter bar, so the plates stay big. The floor is one plate radius under it, so every plate stands on it.
+- **Light:** one high, central sun, so both ends are lit and shaded alike, and the shadow lies under each plate. A plate's face must match its token at rest (tune the light, not the colour).
+- **Phones:** the case is `--phone-case`, the same in both themes.
 
 ## The stage
 
@@ -39,13 +39,12 @@ The hero stands still: the headline and two screens of the app. The plates start
 | `timeline.ts` | pure: scroll position → where each plate is |
 | `geometry.ts`, `glyphs.ts` | plates, bar and lettering as geometry; no model or font files. `scripts/make-glyphs.py` writes the glyphs |
 | `stage.ts` | the scene |
-| `sound.ts` | the sounds |
 
 `../motion.tsx` joins the stage to the page.
 
 ## The footer
 
-From 1024 px the page is a sheet that lifts off the footer (`.reveal-foot`, only when the footer fits the window). Under it: the links, a gym clock in the visitor's own time (`seg7.ts`) and a dotted barbell that loads as the sheet lifts (`iron.ts`). On a phone it follows the page as usual.
+From 1024 px the page is a sheet that lifts off the footer (`.reveal-foot`, only when the footer fits the window). Under it: one big line, the links and a dotted barbell that loads as the sheet lifts (`iron.ts`), its plates in the page's order: yellow, red, blue, green from the collar out. On a phone it follows the page as usual.
 
 ## Sign up and sign in (0b, 0d)
 

@@ -28,5 +28,5 @@
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Activity on the website shows today's app; swap it when M8's Activity screen is built. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
+- **Open:** should the app, like the website's demo, keep the PR badge only on the newest record of a day (decisions 2027-01-01)? `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Activity on the website shows today's app; swap it when M8's Activity screen is built. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
 - **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.
