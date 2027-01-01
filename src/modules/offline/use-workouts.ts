@@ -23,6 +23,8 @@ export type UseWorkout = {
   title: string | null;
   /** The last set logged inside it (ISO). */
   lastSetAt: string | null;
+  /** The last set it can end at (24 hours at most, ISO): what "Still going?" offers. */
+  endAt: string | null;
   /** The last "Keep going" for it (ISO): pass it to needsStillGoing. */
   keptAt: string | null;
   /**
@@ -76,6 +78,7 @@ const NONE: WorkoutView = {
   running: null,
   title: null,
   lastSetAt: null,
+  endAt: null,
   keptAt: null,
   refused: null,
   status: 'loading',
@@ -153,8 +156,8 @@ export function useWorkout(): UseWorkout {
     };
   }, [engine]);
 
-  const { title, lastSetAt, keptAt, refused, status } = view;
-  return { running, title, lastSetAt, keptAt, refused, status, ...actions };
+  const { title, lastSetAt, endAt, keptAt, refused, status } = view;
+  return { running, title, lastSetAt, endAt, keptAt, refused, status, ...actions };
 }
 
 /** Follows a read and the engine's queue. */

@@ -860,6 +860,7 @@ export class OfflineEngine {
   /** Sends the queue batch by batch; true when anything was applied (or a workout refused). */
   private async drainLocked(): Promise<boolean> {
     let appliedAny = false;
+    let most = MAX_MUTATIONS;
     for (;;) {
       if (this.signedOut || this.closed) return appliedAny;
       const wait = Math.max(this.retryAt, this.hardUntil) - this.now().getTime();
@@ -871,7 +872,7 @@ export class OfflineEngine {
       await this.reloadQueue();
       if (this.queue.length === 0) return appliedAny;
 
-      const batch = this.queue.slice(0, MAX_MUTATIONS);
+      const batch = this.queue.slice(0, most);
       for (const b of batch) this.inFlight.add(b.mid);
       let res: Response;
       try {
@@ -903,6 +904,11 @@ export class OfflineEngine {
         }
       }
       this.clearInFlight(batch);
+      if (res.status === 413 && batch.length > 1) {
+        // Too much at once (a workout with many pauses is sent whole each time): in smaller parts.
+        most = Math.ceil(batch.length / 2);
+        continue;
+      }
       if (!data) {
         this.failBatch(batch, res.status === 429 ? retryAfterMs(res) : null);
         return appliedAny;

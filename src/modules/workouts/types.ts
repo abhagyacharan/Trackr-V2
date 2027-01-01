@@ -47,8 +47,9 @@ export type WorkoutRow = WorkoutDto & {
 /**
  * none: no Google connection. denied: no heart scope. full / sparse: readings (heart-state.ts).
  * waiting: none yet, and it runs or ended under 48 hours ago. missing: none came.
+ * expired: not read yet, and Google ended the connection, so it needs a reconnect.
  */
-export type HeartState = 'full' | 'sparse' | 'waiting' | 'missing' | 'none' | 'denied';
+export type HeartState = 'full' | 'sparse' | 'waiting' | 'missing' | 'expired' | 'none' | 'denied';
 
 export type WorkoutHeart = {
   state: HeartState;

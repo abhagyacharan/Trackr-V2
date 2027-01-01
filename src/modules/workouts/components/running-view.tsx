@@ -119,6 +119,7 @@ export function RunningView({ initialDate, timeZone }: { initialDate: string; ti
         offline={workout.status === 'offline'}
         leaving={leaving !== null}
         lastSetAt={workout.lastSetAt}
+        endAt={workout.endAt}
         keptAt={workout.keptAt}
         notes={
           day.signedOut ? (
@@ -152,6 +153,7 @@ function Running({
   offline,
   leaving,
   lastSetAt,
+  endAt,
   keptAt,
   notes,
   onPause,
@@ -169,6 +171,7 @@ function Running({
   offline: boolean;
   leaving: boolean;
   lastSetAt: string | null;
+  endAt: string | null;
   keptAt: string | null;
   notes: React.ReactNode;
   onPause: () => void;
@@ -304,6 +307,7 @@ function Running({
         workout={w}
         title={title}
         lastSetAt={lastSetAt}
+        endAt={endAt}
         keptAt={keptAt}
         timeZone={timeZone}
         quiet={leaving || deleting || logging.isOpen}

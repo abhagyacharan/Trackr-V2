@@ -302,7 +302,8 @@ function localHeart(w: WorkoutDto, src: LocalSource): WorkoutHeart {
       ? 'none'
       : heartGranted === false
         ? 'denied'
-        : heartGranted === undefined && (before === 'none' || before === 'denied')
+        : heartGranted === undefined &&
+            (before === 'none' || before === 'denied' || before === 'expired')
           ? before
           : 'waiting';
   return { state, avg: null, max: null, caloriesKcal: null, stepS: HEART_STEP_S, series: [] };

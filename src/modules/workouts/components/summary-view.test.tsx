@@ -153,6 +153,7 @@ beforeEach(() => {
     running: null,
     title: null,
     lastSetAt: null,
+    endAt: null,
     keptAt: null,
     refused: null,
     status: 'ready',
@@ -245,6 +246,7 @@ describe('3d other heart states', () => {
 
   it.each([
     ['missing', 'No heart rate for this time', null],
+    ['expired', 'Fitbit needs reconnecting', 'Reconnect Fitbit'],
     ['none', 'See your heart rate on each set', 'Connect Fitbit'],
     ['denied', "Heart rate isn't allowed yet", 'Allow on Google'],
   ] as const)('%s', (state, title, link) => {

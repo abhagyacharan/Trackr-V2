@@ -45,8 +45,18 @@ describe('heartCoverage', () => {
 
 describe('heartState', () => {
   const now = new Date(START + 3 * 3_600_000);
-  const base = { heartGranted: true as boolean | null, workout: workout(10), readings: null, now };
-  const stored = (s: (number | null)[], avg: number | null = 120) => ({ avg, series: s });
+  const base = {
+    heartGranted: true as boolean | null,
+    expired: false,
+    workout: workout(10),
+    readings: null,
+    now,
+  };
+  const stored = (s: (number | null)[], avg: number | null = 120, complete = true) => ({
+    avg,
+    series: s,
+    complete,
+  });
 
   it('no connection is none, no heart scope is denied, whatever is stored', () => {
     const readings = stored(first(10, 10));
@@ -67,6 +77,22 @@ describe('heartState', () => {
   it('pauses do not count against it', () => {
     const w = workout(10, [{ from: at(75), to: at(150) }]);
     expect(heartState({ ...base, workout: w, readings: stored(first(3, 10)) })).toBe('full');
+  });
+
+  it('new times emptied what was stored: it waits again, however old', () => {
+    const late = new Date(START + 30 * 86_400_000);
+    expect(heartState({ ...base, readings: stored([], null, false), now: late })).toBe('waiting');
+  });
+
+  it('an ended connection: what can still be read needs a reconnect, what was read shows', () => {
+    const state = (readings: ReturnType<typeof stored> | null, days: number) =>
+      heartState({ ...base, expired: true, readings, now: new Date(START + days * 86_400_000) });
+    expect(state(null, 1)).toBe('expired');
+    expect(state(null, 2.5)).toBe('expired');
+    expect(state(stored([], null, false), 30)).toBe('expired');
+    expect(state(stored(first(10, 10)), 1)).toBe('full');
+    expect(state(null, 4)).toBe('missing');
+    expect(state(stored([], null), 2.5)).toBe('missing');
   });
 
   it('waits under 48 hours after the end, then is missing; an empty row is no reading', () => {

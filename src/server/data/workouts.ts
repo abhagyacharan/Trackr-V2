@@ -37,7 +37,7 @@ import type {
 } from '@/modules/workouts/types';
 import { db } from '../db';
 import { exercise, liftSet, splitDay, workout, workoutDay, workoutHeart } from '../db/schema';
-import { getGrants, healthPoints } from './insights';
+import { getGrants, healthPoints, isExpired } from './insights';
 import {
   exerciseColumns,
   exerciseHistory,
@@ -165,7 +165,8 @@ export async function upsertWorkout(
     .returning({ id: workout.id });
   if (written.length === 0) return 'not_found';
 
-  // Its stored heart rate covers the old times: gone, so the next sync reads it again.
+  // Its stored heart rate covers the old times: emptied, so the next sync reads it again. The row
+  // stays, not complete: that is what asks for it however long ago the activity ended.
   if (
     old &&
     !(
@@ -175,7 +176,8 @@ export async function upsertWorkout(
     )
   ) {
     await q
-      .delete(workoutHeart)
+      .update(workoutHeart)
+      .set({ avgBpm: null, maxBpm: null, caloriesKcal: null, series: [], complete: false })
       .where(and(eq(workoutHeart.workoutId, id), eq(workoutHeart.userId, userId)));
   }
   return null;
@@ -350,7 +352,7 @@ export async function getWorkoutSummary(
     .limit(1);
   if (!w) return null;
 
-  const [[prev], setRows, [heart], grants, health] = await Promise.all([
+  const [[prev], setRows, [heart], grants, expired, health] = await Promise.all([
     selectRows()
       .where(
         and(
@@ -380,10 +382,15 @@ export async function getWorkoutSummary(
       )
       .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
     db
-      .select({ caloriesKcal: workoutHeart.caloriesKcal, series: workoutHeart.series })
+      .select({
+        caloriesKcal: workoutHeart.caloriesKcal,
+        series: workoutHeart.series,
+        complete: workoutHeart.complete,
+      })
       .from(workoutHeart)
       .where(and(eq(workoutHeart.workoutId, id), eq(workoutHeart.userId, userId))),
     getGrants(userId),
+    isExpired(userId),
     // As on Today: the 31 dates ending the workout's; the grants decide which values count.
     healthPoints(userId, { sleep: true, heart: true }, addDays(w.date, -30), w.date),
   ]);
@@ -407,20 +414,21 @@ export async function getWorkoutSummary(
     ready: grants && (grants.sleep || grants.heart) ? computeReady(health, w.date, grants) : null,
     sets: setRows.map(toSetDto),
     exercises: exerciseRows.map((e) => toExerciseDto(e, history)),
-    heart: toHeart(w, heart ?? null, grants?.heart ?? null, now),
+    heart: toHeart(w, heart ?? null, { granted: grants?.heart ?? null, expired }, now),
   };
 }
 
 function toHeart(
   w: Joined & { maxBpm: number | null },
-  stored: { caloriesKcal: number | null; series: (number | null)[] } | null,
-  heartGranted: boolean | null,
+  stored: { caloriesKcal: number | null; series: (number | null)[]; complete: boolean } | null,
+  google: { granted: boolean | null; expired: boolean },
   now: Date,
 ): WorkoutHeart {
   const state = heartState({
-    heartGranted,
+    heartGranted: google.granted,
+    expired: google.expired,
     workout: toWorkoutDto(w),
-    readings: stored && { avg: w.avgBpm, series: stored.series },
+    readings: stored && { avg: w.avgBpm, series: stored.series, complete: stored.complete },
     now,
   });
   const read = state === 'full' || state === 'sparse';
@@ -428,7 +436,7 @@ function toHeart(
     state,
     avg: read ? w.avgBpm : null,
     max: read ? w.maxBpm : null,
-    caloriesKcal: heartGranted ? (stored?.caloriesKcal ?? null) : null,
+    caloriesKcal: google.granted ? (stored?.caloriesKcal ?? null) : null,
     stepS: HEART_STEP_S,
     series: state === 'full' ? stored!.series : [],
   };

@@ -9,6 +9,8 @@ export const HEART_STEP_S = 15;
 export const FULL_SHARE = 0.6;
 /** After this long without readings they are `missing`, no longer `waiting`. */
 export const HEART_WAIT_MS = 48 * 3_600_000;
+/** Only workouts that ended this recently are first read; a stored one that is not complete always. */
+export const HEART_READ_DAYS = 3;
 
 const STEP_MS = HEART_STEP_S * 1000;
 
@@ -41,12 +43,14 @@ export function heartCoverage(w: Times, series: readonly (number | null)[]): num
 export function heartState(input: {
   /** The heart grant; null without a Google connection. */
   heartGranted: boolean | null;
+  /** Google ended the connection: what is not read yet waits for a reconnect. */
+  expired: boolean;
   workout: { startedAt: string; endedAt: string | null; pauses: readonly Pause[] };
-  /** What is stored for the workout; null when nothing is. */
-  readings: { avg: number | null; series: readonly (number | null)[] } | null;
+  /** What is stored for the workout; null when nothing is. Not complete: it will be read again. */
+  readings: { avg: number | null; series: readonly (number | null)[]; complete: boolean } | null;
   now: Date;
 }): HeartState {
-  const { heartGranted, workout, readings, now } = input;
+  const { heartGranted, expired, workout, readings, now } = input;
   if (heartGranted === null) return 'none';
   if (!heartGranted) return 'denied';
   const { startedAt, endedAt, pauses } = workout;
@@ -55,5 +59,9 @@ export function heartState(input: {
     const share = heartCoverage({ startedAt, endedAt, pauses }, readings.series);
     return share >= FULL_SHARE ? 'full' : 'sparse';
   }
-  return now.getTime() - Date.parse(endedAt) < HEART_WAIT_MS ? 'waiting' : 'missing';
+  const age = now.getTime() - Date.parse(endedAt);
+  const toRead = readings ? !readings.complete : age < HEART_READ_DAYS * 86_400_000;
+  if (expired && toRead) return 'expired';
+  // Stored and not complete: its times were changed, so it is read again whatever its age.
+  return (readings && toRead) || age < HEART_WAIT_MS ? 'waiting' : 'missing';
 }

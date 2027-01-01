@@ -76,22 +76,29 @@ export function SummaryHeart({
       <Empty>
         <EmptyTitle>No heart rate for this time</EmptyTitle>
         <EmptyDescription>
-          Your Fitbit synced but recorded none. It may have been off your wrist.
+          Nothing came from your Fitbit. It may have been off your wrist, or not connected yet.
         </EmptyDescription>
       </Empty>
     );
   } else {
     const none = state === 'none';
-    const label = none ? 'Connect Fitbit' : 'Allow on Google';
+    const expired = state === 'expired';
+    const label = none ? 'Connect Fitbit' : expired ? 'Reconnect Fitbit' : 'Allow on Google';
     body = (
       <Empty>
         <EmptyTitle>
-          {none ? 'See your heart rate on each set' : "Heart rate isn't allowed yet"}
+          {none
+            ? 'See your heart rate on each set'
+            : expired
+              ? 'Fitbit needs reconnecting'
+              : "Heart rate isn't allowed yet"}
         </EmptyTitle>
         <EmptyDescription>
           {none
             ? 'Connect your Fitbit and Trackr adds it to your next activities.'
-            : "You left it out on Google's page. You can allow it without losing anything."}
+            : expired
+              ? "Google ended Trackr's access. Reconnect and this activity's heart rate comes in."
+              : "You left it out on Google's page. You can allow it without losing anything."}
         </EmptyDescription>
         {offline ? (
           <Button variant="act" size="sm" className="mt-3" disabled>

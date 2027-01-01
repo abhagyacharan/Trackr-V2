@@ -85,6 +85,8 @@ export type WorkoutView = {
   title: string | null;
   /** The last set logged inside the running one. */
   lastSetAt: string | null;
+  /** Its last set it can end at: no later than 24 hours after the start. */
+  endAt: string | null;
   /** The last "Keep going" for the running one. */
   keptAt: string | null;
   refused: RefusedWorkout | null;
@@ -205,6 +207,7 @@ export class WorkoutBook {
       running,
       title: running && this.titleOf(running),
       lastSetAt: running && this.lastSetAt(running),
+      endAt: running && this.lastSetAt(running, ms(running.startedAt) + MAX_WORKOUT_MS),
       keptAt: running && this.kept?.id === running.id ? this.kept.at : null,
       refused: this.refusedOne,
       // Another day's copy says what runs while today's is on its way.
@@ -226,9 +229,9 @@ export class WorkoutBook {
     return workoutTitle(w, recordedDay(day) ?? planned?.name ?? null);
   }
 
-  private lastSetAt(w: WorkoutDto): string | null {
+  private lastSetAt(w: WorkoutDto, until = Infinity): string | null {
     const sets = knownSets(this.engine.cachedDays(), this.engine.overlay());
-    return sets.findLast((s) => setIsInside(w, s))?.loggedAt ?? null;
+    return sets.findLast((s) => setIsInside(w, s) && ms(s.loggedAt) <= until)?.loggedAt ?? null;
   }
 
   /** Whether a change to this workout still waits in the queue. */
@@ -330,8 +333,8 @@ export class WorkoutBook {
   private endNow(w: WorkoutDto, nowMs: number): number {
     const start = ms(w.startedAt);
     const moments = w.pauses.flatMap((p) => (p.to === null ? [ms(p.from)] : [ms(p.to)]));
-    const lastSet = this.lastSetAt(w);
-    if (lastSet !== null && ms(lastSet) <= start + MAX_WORKOUT_MS) moments.push(ms(lastSet));
+    const lastSet = this.lastSetAt(w, start + MAX_WORKOUT_MS);
+    if (lastSet !== null) moments.push(ms(lastSet));
     return clampEnd(start, Math.max(nowMs, ...moments));
   }
 

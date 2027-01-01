@@ -51,7 +51,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
 | hairline | #36332F | #C7C3BA | outlines of empty states, dashed plate | decorative | decorative |
 | accent (plate yellow) | #F4C430 | #F4C430 | Log set, +, Add exercise, this week's plate | on-accent text 11.3 | on-accent 10.8; 1 px #B88A00 edge in light |
 | accent-ink | #F6CF55 | #7A5800 | yellow as text, active tab icon, "Show all" | 12.3 / 11.3 / 9.9 | 5.2 / 6.0 / 4.5 |
-| pr (plate red text) | #FF5A52 | #B52521 | PR as text | 6.0 / 5.5 / 4.8 | 5.2 / 5.9 / 4.5 |
+| pr (plate red text) | #FF5A52 | #B32420 | PR as text | 6.0 / 5.5 / 4.8 | 5.2 / 5.9 / 4.5 |
 | pr-fill | #D8322C | #D8322C | PR disc, PR set chip | white text 4.8 | 4.8 |
 | act / act-fill (plate blue) | #5B8EF0 / #2F67D8 | #1F57C4 / #2F67D8 | activity, Fitbit numbers | 5.8 / 5.3 / 4.7 | 5.2 / 6.0 / 4.5 |
 | good (plate green) | #4FC174 | #1D6B37 | ticked habit, synced | 8.1 / 7.5 / 6.5 | 5.2 / 6.0 / 4.6 |
@@ -326,7 +326,7 @@ Fixed after the test: B1's PR row used red three times (now only the disc), B1's
 
 **B1 · Calibrated**, confirmed by the maker 2026-12-14 after comparing it with D (Interval) and E (Pictogram). Values were adjusted at freeze for contrast:
 - dark pr-fill #E23B35 → #D8322C;
-- light pr #C42B26 → #B52521;
+- light pr #C42B26 → #B52521 → #B32420 (2027-01-01: PR on a well was 4.49, just under AA);
 - light good #22783E → #1D6B37;
 - light warning #8F5600 → #845000;
 - light yellow fills get a 1 px #B88A00 edge.

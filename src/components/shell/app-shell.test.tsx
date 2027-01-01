@@ -136,24 +136,24 @@ describe('the running bar', () => {
   it('leads back to it, ticks once a second, and leaves room under the page', () => {
     running();
     render(<AppShell>x</AppShell>);
-    const link = screen.getByRole('link', { name: 'Back to Push, running for 38:12' });
+    const link = screen.getByRole('link', { name: 'Back to Push, Last set 1:24 ago, 38:12' });
     expect(link.getAttribute('href')).toBe('/activity/now');
     expect(link.textContent).toContain('Last set 1:24 ago');
     expect(screen.getByRole('main').className).toContain('var(--row)');
     // the fade is plain: no blur
     expect(document.querySelector('[data-run-fade]')!.className).not.toContain('blur');
     act(() => vi.advanceTimersByTime(1000));
-    expect(link.getAttribute('aria-label')).toBe('Back to Push, running for 38:13');
+    expect(link.getAttribute('aria-label')).toBe('Back to Push, Last set 1:25 ago, 38:13');
     expect(link.textContent).toContain('Last set 1:25 ago');
   });
 
   it('paused: said in words, and the clock waits', () => {
     running([{ from: ago(60), to: null }]);
     render(<AppShell>x</AppShell>);
-    const link = screen.getByRole('link', { name: 'Back to Push, paused at 37:12' });
+    const link = screen.getByRole('link', { name: 'Back to Push, Paused, 37:12' });
     expect(link.textContent).toContain('Paused');
     act(() => vi.advanceTimersByTime(5000));
-    expect(link.getAttribute('aria-label')).toBe('Back to Push, paused at 37:12');
+    expect(link.getAttribute('aria-label')).toBe('Back to Push, Paused, 37:12');
   });
 
   it('another kind has no rest clock', () => {

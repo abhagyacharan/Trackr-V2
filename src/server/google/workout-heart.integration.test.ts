@@ -451,6 +451,49 @@ describe('workout heart rate: changes while Google answers', () => {
     expect(await heartOf(w.id)).toMatchObject(fakeHeart(startedAt, w.endedAt));
   });
 
+  it('times edited long after: read again for the new ones, after the recent workouts', async () => {
+    const u = await connected();
+    const w = await addWorkout(u.userId);
+    await syncOk(u);
+    // Ten days later in effect: the same workout, moved back.
+    const days10 = 10 * 24 * HOUR;
+    const old = {
+      startedAt: new Date(w.startedAt.getTime() - days10),
+      endedAt: new Date(w.endedAt.getTime() - days10),
+    };
+    await db.update(workout).set(old).where(eq(workout.id, w.id));
+    await syncOk(u);
+    expect(heartCalls()).toHaveLength(1); // complete: not asked again
+
+    const startedAt = new Date(old.startedAt.getTime() + 10 * MIN);
+    await sync(u, [
+      m.workout({
+        id: w.id,
+        startedAt: startedAt.toISOString(),
+        endedAt: old.endedAt.toISOString(),
+      }),
+    ]);
+    expect((await getWorkoutSummary(u.userId, w.id))!.heart).toMatchObject({
+      state: 'waiting',
+      avg: null,
+    });
+    await db
+      .update(googleConnection)
+      .set({ status: 'expired' })
+      .where(eq(googleConnection.userId, u.userId));
+    expect((await getWorkoutSummary(u.userId, w.id))!.heart.state).toBe('expired');
+    await db
+      .update(googleConnection)
+      .set({ status: 'active' })
+      .where(eq(googleConnection.userId, u.userId));
+    await syncOk(u);
+    expect(await heartOf(w.id)).toMatchObject({
+      ...fakeHeart(startedAt, old.endedAt),
+      complete: true,
+    });
+    expect((await getWorkoutSummary(u.userId, w.id))!.heart.state).toBe('full');
+  });
+
   it('a pause edited: nothing is stored either', async () => {
     const u = await connected();
     const w = await addWorkout(u.userId);

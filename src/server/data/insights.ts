@@ -18,6 +18,16 @@ export async function getGrants(userId: string): Promise<HealthGrants | null> {
   return row ? grantsOf(row.scopes) : null;
 }
 
+/** Whether Google ended the connection: nothing is read until the user reconnects. */
+export async function isExpired(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ status: googleConnection.status })
+    .from(googleConnection)
+    .where(eq(googleConnection.userId, userId))
+    .limit(1);
+  return row?.status === 'expired';
+}
+
 /**
  * `health_day` as HealthPoints for the dates from `from` to `to` (inclusive) plus the extra
  * `dates`; sleep from the sleep grant only, resting heart rate and HRV from the heart grant only.

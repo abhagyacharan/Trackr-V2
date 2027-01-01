@@ -64,7 +64,8 @@ export function RunBar({
       <Link
         href="/activity/now"
         data-run-bar=""
-        aria-label={`Back to ${title}, ${paused ? 'paused at' : 'running for'} ${time}`}
+        // what is read on it, in the same words, after where it goes
+        aria-label={`Back to ${title}, ${sub}, ${time}`}
         className={cn(
           'fixed inset-x-3 z-[var(--z-dock)] flex min-h-row items-center gap-3 rounded-md bg-act-fill px-3 py-2 text-on-act no-underline',
           'bottom-[calc(max(var(--space-6),env(safe-area-inset-bottom))+var(--dock)+var(--space-2))]',
@@ -75,9 +76,9 @@ export function RunBar({
       >
         <Icon className="shrink-0" />
         <span className="grid min-w-0 flex-1 text-sm">
-          <b className="truncate">{title}</b>
-          <span className="truncate">{sub}</span>
-        </span>
+          {/* the spaces keep the words apart for what reads the text, not the layout */}
+          <b className="truncate">{title}</b> <span className="truncate">{sub}</span>
+        </span>{' '}
         <span className="font-display text-num-row leading-none font-extrabold whitespace-nowrap tabular-nums">
           {time}
         </span>

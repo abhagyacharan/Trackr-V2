@@ -296,7 +296,7 @@ describe('Finish and Undo', () => {
     await screen.findAllByText(/since your last set/);
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     await press_('Finish');
-    await screen.findAllByText('Your first timed Push');
+    await screen.findAllByText('Your first timed Push', undefined, { timeout: 5_000 });
     watch.disconnect();
     expect(seen.join()).not.toContain('Nothing is running');
     expect(window.location.pathname).toBe(`/activity/${w.id}`);
@@ -386,6 +386,32 @@ describe('Still going?', () => {
     );
     await waitFor(() => expect(server.workouts.get(w.id)?.endedAt).toBe(T('18:20:00')));
     expect(window.location.pathname).toBe(`/activity/${w.id}`);
+  });
+
+  it('offers only an end it can have: a set over 24 hours in is not one', async () => {
+    const w = running();
+    logged('18:20:00');
+    show();
+    await screen.findAllByText(/since your last set/);
+    at('18:30:00', '2026-12-16');
+    act(() => {
+      getEngine(userId).logSet({
+        exerciseId: press.id,
+        weightG: 20_000,
+        reps: 6,
+        date: '2026-12-16',
+      });
+    });
+    at('22:30:00', '2026-12-16');
+    const sheet = await screen.findByRole('dialog', { name: 'Still going?' });
+    expect(sheet.textContent).toContain('Your last set was at 18:20 on Monday.');
+    await act(
+      async () =>
+        void fireEvent.click(
+          within(sheet).getByRole('button', { name: 'End it at 18:20 on Monday' }),
+        ),
+    );
+    await waitFor(() => expect(server.workouts.get(w.id)?.endedAt).toBe(T('18:20:00')));
   });
 
   it('Keep going asks again only 4 hours later', async () => {

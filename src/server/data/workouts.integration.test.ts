@@ -311,7 +311,7 @@ describe('workout.delete and the stored heart rate', () => {
     expect(await db.$count(liftSet, eq(liftSet.userId, u))).toBe(1);
   });
 
-  it('new times drop the heart rate; an upsert that changes nothing keeps it', async () => {
+  it('new times empty the heart rate, to be read again; the same times keep it', async () => {
     const u = await user();
     const w = m.workout({
       startedAt: at('10:00'),
@@ -324,7 +324,9 @@ describe('workout.delete and the stored heart rate', () => {
     await apply(u, [
       m.workout({ ...w.workout, startedAt: '2026-12-20T15:30:00+05:30' }), // the same instant
     ]);
-    expect((await workoutCounts(u)).hearts).toBe(1);
+    const heart = async () =>
+      (await db.select().from(workoutHeart).where(eq(workoutHeart.userId, u)))[0];
+    expect((await heart()).series.length).toBeGreaterThan(0);
 
     for (const change of [
       { startedAt: at('10:01') },
@@ -336,7 +338,13 @@ describe('workout.delete and the stored heart rate', () => {
       await db.delete(workoutHeart).where(eq(workoutHeart.userId, u));
       await addHeart(u, w.workout.id);
       await apply(u, [m.workout({ ...w.workout, ...change })]);
-      expect((await workoutCounts(u)).hearts, JSON.stringify(change)).toBe(0);
+      expect(await heart(), JSON.stringify(change)).toMatchObject({
+        avgBpm: null,
+        maxBpm: null,
+        caloriesKcal: null,
+        series: [],
+        complete: false,
+      });
     }
   });
 });

@@ -1,11 +1,11 @@
-import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   HealthParseError,
   parseActiveCalories,
   parseHeartRate,
   type HeartReading,
 } from '@/modules/activity/health';
-import { HEART_STEP_S, HEART_WAIT_MS } from '@/modules/workouts/heart-state';
+import { HEART_READ_DAYS, HEART_STEP_S, HEART_WAIT_MS } from '@/modules/workouts/heart-state';
 import type { Pause, WorkoutKind } from '@/modules/workouts/types';
 import { db } from '../db';
 import { workout, workoutHeart } from '../db/schema';
@@ -24,8 +24,6 @@ import {
 const STEP_MS = HEART_STEP_S * 1000;
 /** Readings this close to the end mean the watch has synced the whole workout. */
 const LAST_MINUTE_MS = 60_000;
-/** Only workouts that ended this recently are read. */
-export const HEART_READ_DAYS = 3;
 /** The most workouts read in one sync; the rest wait for the next. */
 export const HEART_WORKOUTS_PER_SYNC = 10;
 /** No further workout is started after this long, so a sync stays well inside its claim. */
@@ -107,8 +105,12 @@ export function heartCollector(w: { startedAt: Date; endedAt: Date; pauses: read
 
 type Target = { id: string; kind: WorkoutKind; startedAt: Date; endedAt: Date; pauses: Pause[] };
 
-/** The user's workouts that ended in the last 3 days and are not read completely, oldest first. */
+/**
+ * The user's finished workouts to read: those that ended in the last 3 days, oldest first, then
+ * older ones whose stored reading is not complete (their times were changed).
+ */
 async function workoutsToRead(userId: string, now: Date): Promise<Target[]> {
+  const recent = gt(workout.endedAt, new Date(now.getTime() - HEART_READ_DAYS * 86_400_000));
   const rows = await db
     .select({
       id: workout.id,
@@ -125,12 +127,11 @@ async function workoutsToRead(userId: string, now: Date): Promise<Target[]> {
     .where(
       and(
         eq(workout.userId, userId),
-        gt(workout.endedAt, new Date(now.getTime() - HEART_READ_DAYS * 86_400_000)),
         lte(workout.endedAt, now),
-        or(isNull(workoutHeart.workoutId), eq(workoutHeart.complete, false)),
+        or(and(recent, isNull(workoutHeart.workoutId)), eq(workoutHeart.complete, false)),
       ),
     )
-    .orderBy(asc(workout.startedAt), asc(workout.id))
+    .orderBy(desc(sql`${recent}`), asc(workout.startedAt), asc(workout.id))
     .limit(HEART_WORKOUTS_PER_SYNC);
   return rows.flatMap((r) => (r.endedAt ? [{ ...r, endedAt: r.endedAt }] : []));
 }
