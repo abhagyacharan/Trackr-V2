@@ -17,9 +17,9 @@
 | 7 | Ship | started 2026-12-18 (checklist written; outside steps with the maker) | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
-## Handoff (2026-12-29, the website rebuilt)
+## Handoff (2027-01-01, the website revised)
 
-- **Done:** M0–M7 merged and live; the portfolio entry is live. 0a Home rebuilt on `feat/site-calibrated` (spec `docs/specs/landing.md`, design `docs/design/site.md`, decisions 2026-12-29), checked in emulated Chrome from 360 to 1920 px, both themes, with and without the 3D stage. **Not pushed, no PR yet.** Not seen on a real phone.
+- **Done:** M0–M7 merged and live; the portfolio entry is live. 0a Home rebuilt on `feat/site-calibrated` and revised from the maker's notes, with new sign-up and sign-in pages (spec `docs/specs/landing.md`, design `docs/design/site.md`, decisions 2026-12-29 and 2027-01-01), checked in emulated Chrome from 360 to 1920 px, both themes, with and without the 3D stage. **Not pushed, no PR yet.** Not seen on a real phone. The M8 workouts draft (spec, screens, heart rate spike) is on the local branch `feat/m8-workouts`, not pushed.
 - **Next, the maker** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
   1. Google sign-in for everyone: a second Cloud project `Trackr Sign-in`, published, its client in the VM's `.env` (1.2, 1.3). Until then only test users can sign in with Google.
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).
@@ -28,5 +28,5 @@
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** `public/landing/{split,today,log,lift}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
+- **Open:** `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Activity on the website shows today's app; swap it when M8's Activity screen is built. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
 - **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.

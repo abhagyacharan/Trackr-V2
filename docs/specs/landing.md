@@ -1,6 +1,6 @@
 # Landing page (0a Home) and the welcome step (0w Hi)
 
-Status: 0w Hi and the first 0a Home merged 2026-12-18 (PR #37). 0a Home rebuilt 2026-12-29 on `feat/site-calibrated` (the maker gave free rein on the design); design system `docs/design/site.md`. Launch checklist 4.1.
+Status: 0w Hi and the first 0a Home merged 2026-12-18 (PR #37). 0a Home rebuilt 2026-12-29 on `feat/site-calibrated` (the maker gave free rein on the design), revised 2027-01-01 from the maker's notes; design system `docs/design/site.md`. Launch checklist 4.1.
 
 ## What
 
@@ -9,13 +9,13 @@ Status: 0w Hi and the first 0a Home merged 2026-12-18 (PR #37). 0a Home rebuilt 
 
 ## 0a Home
 
-Sections, top to bottom: nav (logo, section links with a scroll spy, kilos on the bar, sound, Sign in, Start free) · hero (four plates you can roll) · the climb (three sets, each beating the last number) · PRs, red (a bench press chart marked by the app's PR rules) · Fitbit, blue (a night you can scrub, one screen, the invite-only note) · logging, yellow (a log sheet that works, with a gym signal switch) · streak, green (a week you can tap, habits) · your data · the lift (hold the button) · join card · footer. Between the coloured sections the plate slides onto the bar.
+Sections, top to bottom: nav (logo, section links with a scroll spy, kilos on the bar, sound, Sign in, Start free) · hero (the headline, two screens) · Logging, yellow (pick Push, Pull or Legs, then one of four lifts, then the log sheet; a gym signal switch; the words beside it say what the sheet is showing) · PRs (three sets, each beating the last number, then red: a bench press chart marked by the app's PR rules) · Activity, blue (a night you can scrub, one screen, the invite-only note) · Streak, green (a week you can tap, habits) · Your data (four coloured tiles: export, no ads, unplug Fitbit, delete) · join panel · footer. Between the coloured sections the plates slide onto both ends of the bar. The Activity screen is the one in the app today; it is replaced when M8's is built.
 
 - **Demos** run on made-up data in the browser and save nothing. They use the app's components and PR rules, so they cannot promise what the app does not do.
 - **Join card** keeps what the old 0a did: Continue with Google when Google is configured (else Sign up with email is the primary), Sign up with email (`/signup`), Sign in (`/signin`), `?next=` passed on, a Google error from `?error=` and the "account deleted" note from `?deleted=1` shown in the hero (once; no connection shows above the buttons), and the install hint (`InstallHint`: Chrome's prompt, iPhone steps, desktop "open it on your phone").
 - **Links:** `/privacy`, `/terms`, Request access = `mailto:` the contact address /privacy shows (`contactEmail()`: `CONTACT_EMAIL`, else `FITBIT_ACCESS_CONTACT` when it is an email); hidden when there is none, portfolio `https://abhagyacharan.xyz`, source `https://github.com/abhagyacharan/Trackr-V2`.
 - **Link previews:** `public/landing/preview.jpg` (1200 × 630, the hero in dark). Take it again when the hero changes. Its address comes from `BETTER_AUTH_URL` at request time.
-- **Keyboard:** every demo works by keyboard; Space or Enter holds the bar and scrolls it into view.
+- **Keyboard:** every demo works by keyboard; going back from the log sheet returns to the lift it was opened from.
 - **Motion, sound, the still page:** `docs/design/site.md`.
 
 ## 0w Hi
