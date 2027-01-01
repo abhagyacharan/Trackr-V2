@@ -36,9 +36,9 @@ Notes (M8, spec docs/specs/m8-workouts.md section 1):
   .panel .clock { text-align: left; }
   .panel .acts { display: grid; gap: var(--space-2); }
   [data-theme="light"] .panel .btn-secondary { background: var(--surface); }
-  /* the lifts scroll on under the buttons: they blur, then fade out, and are gone at Log next set */
+  /* the lifts scroll on under the buttons and fade out into the background; gone at Log next set. No blur (the maker). */
   .scr .footbar { position: absolute; left: 0; right: 0; bottom: 0; background: none; z-index: var(--z-sticky); }
-  .scr .footbar .pblur { top: -38px; z-index: -1; }
+  .scr .footbar::before { content: ""; position: absolute; left: 0; right: 0; top: -40px; bottom: 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, var(--background) 52px); }
   .scr .body.no-dock { padding-bottom: 194px; }
   .ask { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
 </style>
@@ -64,7 +64,7 @@ const over = (o, v) => o.ask === 'delete'
   ? W.overlay(v, 'Delete this activity?', `<div class="sh-head"><div class="grow"><h2>Delete this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-delete btn-block">${I('trash')}Delete activity</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
   : o.ask === 'still'
     ? W.overlay(v, 'Still going?', `<div class="sh-head"><div class="grow"><h2>Still going?</h2><p>Push has run for 4 hours. Your last set was at 19:08.</p></div></div><div class="ask"><button class="btn btn-primary btn-block">End it at 19:08</button><button class="btn btn-secondary btn-block">Keep going</button></div>`) : '';
-const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${o.lift ? W.pblur() : ''}${log(o)}${pair(o)}`, after: over(o, 'phone') });
+const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${log(o)}${pair(o)}`, after: over(o, 'phone') });
 const desk = (o) => A.desk({ active: 'Activity', off: o.off ?? null,
   panel: `<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="pt">${o.kind}</h1>${bin}</div>${clock(o)}${facts(o)}<div class="acts">${log(o)}${pair(o)}</div>`,
   main: o.lift ? `<div class="main-head"><h2>Workout</h2></div><div class="col">${list(o)}</div>` : `<div class="col"><div class="empty"><p class="t-base">${o.kind} is being timed</p><p class="t-sm muted">Finish when you are done. Heart rate arrives after your Fitbit syncs.</p></div></div>`, after: over(o, 'desktop') });

@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, waiting for the maker's go-ahead. No code yet. Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; building. Live heart rate is out (decisions 2027-01-01).
 
 ## Goal
 
@@ -121,7 +121,7 @@ Tables (migration `0006`):
 
 ## Build plan
 
-Order: wp1 alone; then wp2 and wp3 at the same time; then wp4 and wp5 at the same time. The orchestrator does the shared pieces first (button shape, the `.pblur` layer, the milestone row) and last (e2e `tests/e2e/m8-workouts.spec.ts`, `/privacy` text, components.md rows, kit page, docs, browser check next to the prototypes).
+Order: wp1 alone; then wp2 and wp3 at the same time; then wp4 and wp5 at the same time. The orchestrator does the shared pieces first (button shape, the milestone row) and last (e2e `tests/e2e/m8-workouts.spec.ts`, `/privacy` text, components.md rows, kit page, docs, browser check next to the prototypes).
 
 ### wp1: data and sync
 
