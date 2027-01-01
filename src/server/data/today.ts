@@ -1,11 +1,11 @@
-import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, or } from 'drizzle-orm';
 import { DEFAULT_TARGET, weekOf, weekStart } from '@/modules/progress/streak';
 import type { WeekDto } from '@/modules/progress/types';
 import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { grantsOf } from '@/modules/activity/scopes';
 import { computeReady } from '@/modules/insights/ready';
 import { nextUp } from '@/modules/today/next-up';
-import type { ExerciseDto, TodayBootstrap } from '@/modules/today/types';
+import type { TodayBootstrap } from '@/modules/today/types';
 import { db } from '../db';
 import {
   exercise,
@@ -18,7 +18,17 @@ import {
 import { getHabitsOn } from './habits';
 import { healthPoints } from './insights';
 import { getProfile } from './profile';
-import { lastTrainedByDay, lastTrainingBefore, setColumns, splitDaysOf, toSetDto } from './lifts';
+import {
+  exerciseColumns,
+  exerciseHistory,
+  lastTrainedByDay,
+  lastTrainingBefore,
+  setColumns,
+  splitDaysOf,
+  toExerciseDto,
+  toSetDto,
+} from './lifts';
+import { getRunningWorkout } from './workouts';
 
 /** Weeks of gym dates read first for TodayBootstrap.week; widened only for a longer streak. */
 export const STREAK_WINDOW_WEEKS = 12;
@@ -66,16 +76,6 @@ export async function getTodayBootstrap(
   const profile = await getProfile(userId);
   if (!isAcceptedDate(date, profile.timeZone, now)) throw new InvalidDateError();
 
-  const lastDates = db
-    .select({
-      exerciseId: liftSet.exerciseId,
-      lastDate: sql<string>`max(${liftSet.date})`.as('last_date'),
-    })
-    .from(liftSet)
-    .where(and(eq(liftSet.userId, userId), lt(liftSet.date, date)))
-    .groupBy(liftSet.exerciseId)
-    .as('ld');
-
   const [
     [account],
     [fitbit],
@@ -85,12 +85,11 @@ export async function getTodayBootstrap(
     todayRows,
     last,
     lastTrained,
-    bestRows,
-    e1rmRows,
-    lastSessionRows,
+    history,
     habits,
     week,
     health,
+    running,
   ] = await Promise.all([
     db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)),
     db
@@ -114,37 +113,13 @@ export async function getTodayBootstrap(
       .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
     lastTrainingBefore(db, userId, date),
     lastTrainedByDay(db, userId, date),
-    db
-      .select({
-        exerciseId: liftSet.exerciseId,
-        reps: liftSet.reps,
-        best: sql<number>`max(${liftSet.weightG})`.mapWith(Number),
-      })
-      .from(liftSet)
-      .where(and(eq(liftSet.userId, userId), sql`${liftSet.date} <= ${date}`))
-      .groupBy(liftSet.exerciseId, liftSet.reps),
-    db
-      .select({
-        exerciseId: liftSet.exerciseId,
-        best: sql<number | null>`max(${liftSet.e1rmG})`,
-      })
-      .from(liftSet)
-      .where(and(eq(liftSet.userId, userId), sql`${liftSet.date} <= ${date}`))
-      .groupBy(liftSet.exerciseId),
-    db
-      .select(setColumns)
-      .from(liftSet)
-      .innerJoin(
-        lastDates,
-        and(eq(liftSet.exerciseId, lastDates.exerciseId), eq(liftSet.date, lastDates.lastDate)),
-      )
-      .where(eq(liftSet.userId, userId))
-      .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
+    exerciseHistory(db, userId, date),
     getHabitsOn(userId, date),
     currentWeek(userId, todayIn(profile.timeZone, now), profile.daysPerWeek ?? DEFAULT_TARGET),
     // Ready (M7): the 31 dates ending `date`, read alongside the rest (no extra round trip);
     // the grants below decide which values count.
     healthPoints(userId, { sleep: true, heart: true }, addDays(date, -30), date),
+    getRunningWorkout(userId),
   ]);
 
   // Ready only with a sleep or heart grant, from the granted metrics alone.
@@ -157,16 +132,7 @@ export async function getTodayBootstrap(
 
   // Active exercises, plus archived ones that have sets on this date.
   const exerciseRows = await db
-    .select({
-      id: exercise.id,
-      name: exercise.name,
-      kind: exercise.kind,
-      perDumbbell: exercise.perDumbbell,
-      muscle: exercise.muscle,
-      subgroup: exercise.subgroup,
-      catalogKey: exercise.catalogKey,
-      archivedAt: exercise.archivedAt,
-    })
+    .select(exerciseColumns)
     .from(exercise)
     .where(
       and(
@@ -178,36 +144,7 @@ export async function getTodayBootstrap(
     )
     .orderBy(asc(exercise.nameKey));
 
-  const bestByReps = new Map<string, Record<number, number>>();
-  for (const r of bestRows) {
-    const m = bestByReps.get(r.exerciseId) ?? {};
-    m[r.reps] = r.best;
-    bestByReps.set(r.exerciseId, m);
-  }
-  const bestE1rm = new Map(
-    e1rmRows.map((r) => [r.exerciseId, r.best == null ? null : Number(r.best)]),
-  );
-  const lastSession = new Map<string, { date: string; sets: ReturnType<typeof toSetDto>[] }>();
-  for (const r of lastSessionRows) {
-    const s = toSetDto(r);
-    const entry = lastSession.get(s.exerciseId) ?? { date: s.date, sets: [] };
-    entry.sets.push(s);
-    lastSession.set(s.exerciseId, entry);
-  }
-
-  const exercises: ExerciseDto[] = exerciseRows.map((e) => ({
-    id: e.id,
-    name: e.name,
-    kind: e.kind,
-    perDumbbell: e.perDumbbell,
-    muscle: e.muscle,
-    subgroup: e.subgroup,
-    catalogKey: e.catalogKey,
-    lastSession: lastSession.get(e.id) ?? null,
-    bestByReps: bestByReps.get(e.id) ?? {},
-    bestE1rmG: bestE1rm.get(e.id) ?? null,
-    archived: e.archivedAt != null,
-  }));
+  const exercises = exerciseRows.map((e) => toExerciseDto(e, history));
 
   const exercisesByDay = new Map<string, string[]>();
   for (const r of dayExercises) {
@@ -244,5 +181,6 @@ export async function getTodayBootstrap(
     },
     habits,
     week,
+    workout: running,
   };
 }

@@ -14,7 +14,9 @@ import {
   splitDay,
   splitDayExercise,
   user,
+  workout,
   workoutDay,
+  workoutHeart,
 } from '../db/schema';
 import { getAccount, type SettingsDto } from './settings';
 
@@ -43,6 +45,10 @@ export type ExportData = {
   activityDays: Row[];
   /** Sleep, resting heart rate and HRV by date (M6); sleepStart / sleepEnd as ISO instants. */
   healthDays: Row[];
+  /** Workouts (M8), oldest first; `pauses` as [{ from, to }]. */
+  workouts: Row[];
+  /** Heart rate per workout (M8): `series` is one value per 15 s from its start, null for none. */
+  workoutHeart: Row[];
   googleConnection: {
     status: string;
     connectedAt: string;
@@ -81,6 +87,8 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
     ticks,
     activity,
     health,
+    workouts,
+    hearts,
   ] = await Promise.all([
     getAccount(userId),
     db.select(columnsOf(profile)).from(profile).where(eq(profile.userId, userId)).limit(1),
@@ -133,6 +141,16 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
       .from(healthDay)
       .where(eq(healthDay.userId, userId))
       .orderBy(asc(healthDay.date)),
+    db
+      .select(columnsOf(workout))
+      .from(workout)
+      .where(eq(workout.userId, userId))
+      .orderBy(asc(workout.startedAt), asc(workout.id)),
+    db
+      .select(columnsOf(workoutHeart))
+      .from(workoutHeart)
+      .where(eq(workoutHeart.userId, userId))
+      .orderBy(asc(workoutHeart.workoutId)),
   ]);
   const [image] = await db
     .select({ image: user.image })
@@ -178,6 +196,8 @@ export async function buildExport(userId: string, now: Date = new Date()): Promi
     habits: habits.map((h) => ({ ...plain(h), ticks: ticksOf.get(h.id) ?? [] })),
     activityDays: activity.map(plain),
     healthDays: health.map(plain),
+    workouts: workouts.map(plain),
+    workoutHeart: hearts.map(plain),
     googleConnection: connection
       ? {
           status: connection.status,
@@ -222,6 +242,10 @@ export function toCsv(columns: string[], rows: Row[]): string {
 const ACCOUNT_COLUMNS = ['email', 'name', 'emailVerified', 'image', 'methods', 'createdAt'];
 const CONNECTION_COLUMNS = ['status', 'connectedAt', 'lastSyncedAt', 'googleEmail'];
 
+/** The rows with `key` as JSON text: a list with objects or nulls in it, kept readable in a cell. */
+const withJson = (rows: Row[], key: string): Row[] =>
+  rows.map((r) => ({ ...r, [key]: JSON.stringify(r[key]) }));
+
 /** The CSV files of the zip, by entry name (spec "Frozen contracts"). */
 export function exportCsvFiles(data: ExportData): Record<string, string> {
   return {
@@ -244,6 +268,8 @@ export function exportCsvFiles(data: ExportData): Record<string, string> {
     ),
     'activity_days.csv': toCsv(keysOf(activityDay), data.activityDays),
     'health_days.csv': toCsv(keysOf(healthDay), data.healthDays),
+    'workouts.csv': toCsv(keysOf(workout), withJson(data.workouts, 'pauses')),
+    'workout_heart.csv': toCsv(keysOf(workoutHeart), withJson(data.workoutHeart, 'series')),
     'google_connection.csv': toCsv(
       CONNECTION_COLUMNS,
       data.googleConnection ? [data.googleConnection] : [],

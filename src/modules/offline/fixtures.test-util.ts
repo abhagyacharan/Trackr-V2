@@ -47,6 +47,7 @@ export function bootstrap(over: Partial<TodayBootstrap> = {}): TodayBootstrap {
     profile: { units: 'kg', timeZone: 'Europe/London', daysPerWeek: 3 },
     splitDays: [],
     ready: null,
+    workout: null,
     chosenDayId: null,
     nextUp: { dayId: null, isRest: false, trainAnyway: null },
     trainedToday: false,

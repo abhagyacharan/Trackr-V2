@@ -43,6 +43,13 @@
       "when": 1797535589096,
       "tag": "0005_m6_sleep_heart",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798806065914,
+      "tag": "0006_m8_workouts",
+      "breakpoints": true
     }
   ]
 }

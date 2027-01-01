@@ -5,6 +5,7 @@ import type { ExerciseKind, Muscle, Subgroup } from '@/modules/exercises/catalog
 import type { PrKind } from '@/modules/lifts/pr';
 import type { Units } from '@/modules/lifts/units';
 import type { HabitTodayDto, WeekDto } from '@/modules/progress/types';
+import type { WorkoutDto } from '@/modules/workouts/types';
 
 export type { PrKind } from '@/modules/lifts/pr';
 
@@ -87,4 +88,6 @@ export type TodayBootstrap = {
   week: WeekDto;
   /** M7 Ready to train (spec m7-insights §1); null when neither sleep nor heart is granted: no card. */
   ready: ReadyDto | null;
+  /** M8: the running workout, whatever its date; null when none runs (absent in older cached copies). */
+  workout: WorkoutDto | null;
 };

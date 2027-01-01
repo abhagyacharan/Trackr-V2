@@ -298,6 +298,89 @@ describe('migration 0005 on an M5 database', () => {
   });
 });
 
+describe('migration 0006 on an M7 database', () => {
+  it('keeps what is there and adds usable workout tables', async () => {
+    const { sql, entry } = await scratchDb('m7');
+    const m7Folder = folderBefore('0006', 6);
+    Object.assign(entry, { folder: m7Folder });
+
+    await migrate(drizzle(sql), { migrationsFolder: m7Folder });
+    const [before] = await sql`select to_regclass('public.workout') as w`;
+    expect(before).toEqual({ w: null });
+
+    const userId = 'm7-user';
+    const exerciseId = '0193b1c4-0000-7000-8000-000000000201';
+    const setId = '0193b1c4-0000-7000-8000-000000000202';
+    for (const [id, email] of [
+      [userId, 'm7@example.com'],
+      ['m7-other', 'm7-other@example.com'],
+    ]) {
+      await sql`insert into "user" (id, name, email) values (${id}, 'Sam', ${email})`;
+    }
+    await sql`insert into exercise (id, user_id, name, name_key, kind)
+      values (${exerciseId}, ${userId}, 'Bench press', 'bench press', 'weights')`;
+    await sql`insert into lift_set (id, user_id, exercise_id, date, weight_g, reps, logged_at)
+      values (${setId}, ${userId}, ${exerciseId}, '2026-12-20', 60000, 5, '2026-12-20T10:10:00Z')`;
+    await sql`insert into health_day (user_id, date, resting_hr, synced_at)
+      values (${userId}, '2026-12-20', 58, now())`;
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+
+    const [kept] = await sql`select (select weight_g from lift_set where id = ${setId}) as g,
+      (select resting_hr from health_day where user_id = ${userId}) as hr`;
+    expect(kept).toEqual({ g: 60000, hr: 58 });
+
+    const w = (n: number) => `0193b1c4-0000-7000-8000-00000000030${n}`;
+    const add = (id: string, kind: string, start: string, end: string | null, owner = userId) =>
+      sql`insert into workout (id, user_id, kind, date, started_at, ended_at)
+        values (${id}, ${owner}, ${kind}, '2026-12-20', ${start}, ${end})`;
+    await add(w(1), 'weights', '2026-12-20T10:00:00Z', '2026-12-20T11:00:00Z');
+    await add(w(2), 'running', '2026-12-21T10:00:00Z', null);
+    const [d] = await sql`select pauses, ended_at from workout where id = ${w(2)}`;
+    expect(d).toEqual({ pauses: [], ended_at: null });
+    // one running per user; another user may have their own
+    await expect(add(w(3), 'weights', '2026-12-21T12:00:00Z', null)).rejects.toThrow(
+      /workout_one_running_idx/,
+    );
+    await add(w(3), 'weights', '2026-12-21T12:00:00Z', null, 'm7-other');
+    // the kind, and an end after the start and at most 24 hours later
+    await expect(add(w(4), 'yoga', '2026-12-20T10:00:00Z', '2026-12-20T11:00:00Z')).rejects.toThrow(
+      /workout_kind_check/,
+    );
+    for (const end of ['2026-12-20T10:00:00Z', '2026-12-20T09:00:00Z', '2026-12-21T10:00:01Z']) {
+      await expect(add(w(4), 'other', '2026-12-20T10:00:00Z', end), end).rejects.toThrow(
+        /workout_ended_at_check/,
+      );
+    }
+    await add(w(4), 'other', '2026-12-20T10:00:00Z', '2026-12-21T10:00:00Z');
+
+    const heart = (id: string, owner: string, series: string, avg: number | null = 110) =>
+      sql`insert into workout_heart (workout_id, user_id, avg_bpm, series, synced_at)
+        values (${id}, ${owner}, ${avg}, ${series}::text::smallint[], now())`;
+    // not under another user, no negative values
+    await expect(heart(w(1), 'm7-other', '{}')).rejects.toThrow(/workout_heart_workout_fk/);
+    await expect(heart(w(1), userId, '{null,-1}')).rejects.toThrow(/workout_heart_series_check/);
+    await expect(heart(w(1), userId, '{}', -1)).rejects.toThrow(/workout_heart_avg_bpm_check/);
+    await heart(w(1), userId, '{null,101,null}');
+    const [h] = await sql`select series, complete from workout_heart where workout_id = ${w(1)}`;
+    expect(h).toEqual({ series: [null, 101, null], complete: false });
+
+    // deleting a workout removes its heart rate and keeps the sets; deleting the user, the rest
+    await sql`delete from workout where id = ${w(1)}`;
+    const count = async () =>
+      (
+        await sql`select (select count(*)::int from workout_heart) as hearts,
+          (select count(*)::int from workout where user_id = ${userId}) as workouts,
+          (select count(*)::int from lift_set) as sets`
+      )[0];
+    expect(await count()).toEqual({ hearts: 0, workouts: 2, sets: 1 });
+    await sql`delete from "user" where id = ${userId}`;
+    expect(await count()).toEqual({ hearts: 0, workouts: 0, sets: 0 });
+
+    await migrate(drizzle(sql), { migrationsFolder: 'drizzle' });
+  });
+});
+
 describe('all migrations on an empty database', () => {
   it('apply in order and create every table', async () => {
     const { sql } = await scratchDb('fresh');
@@ -316,6 +399,8 @@ describe('all migrations on an empty database', () => {
         'activity_day',
         'app_meta',
         'health_day',
+        'workout',
+        'workout_heart',
       ]),
     );
     const applied = await sql`select count(*)::int as n from drizzle.__drizzle_migrations`;

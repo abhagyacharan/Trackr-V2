@@ -63,6 +63,7 @@ describe('GET /api/today: the bootstrap', () => {
     expect(res.body.data).toEqual({
       date: today(),
       ready: null,
+      workout: null,
       profile: { units: 'kg', timeZone: 'UTC', daysPerWeek: 3 },
       splitDays: [],
       chosenDayId: null,

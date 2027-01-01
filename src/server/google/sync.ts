@@ -545,9 +545,9 @@ export async function claimManualSync(userId: string): Promise<boolean> {
 
 /**
  * Stores a new connection after consent (callback). A different `healthUserId` than the stored
- * one deletes the old account's activity_day and health_day rows first and revokes the old
- * grant; the same account keeps its days, except a sleep or heart group it no longer granted
- * (and a group it newly granted resets last_synced_at, for a 30-day first fetch); a new or
+ * one deletes the old account's activity_day, health_day and workout_heart rows first and
+ * revokes the old grant; the same account keeps its days, except a sleep or heart group it no
+ * longer granted (and a group it newly granted resets last_synced_at, for a 30-day first fetch); a new or
  * changed account starts with last_synced_at null (so the next sync fetches 30 days).
  * claimed_until is cleared so POST /api/activity/sync can claim the row at once, and
  * next_sync_at is 5 minutes on so the tick does not take the first sync from it.
@@ -660,8 +660,9 @@ export async function revokeGrant(userId: string): Promise<void> {
 
 /**
  * Disconnects the user's Google account: revokes the grant at Google (best effort), then in one
- * transaction deletes the connection and every activity_day and health_day row of the user.
- * Idempotent. `deletedDays` counts activity_day rows.
+ * transaction deletes the connection, every activity_day and health_day row and the heart rate of
+ * every workout of the user (the workouts stay). Idempotent. `deletedDays` counts activity_day
+ * rows.
  */
 export async function disconnect(userId: string): Promise<{ deletedDays: number }> {
   await revokeGrant(userId);

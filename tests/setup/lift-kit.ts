@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { GET as todayGET } from '@/app/api/today/route';
 import { POST as syncPOST } from '@/app/api/sync/route';
 import { nameKey } from '@/modules/exercises/catalog';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import type { TodayBootstrap } from '@/modules/today/types';
 import { db } from '@/server/db';
-import { exercise, habit, habitTick, splitDay, splitDayExercise } from '@/server/db/schema';
+import {
+  exercise,
+  habit,
+  habitTick,
+  splitDay,
+  splitDayExercise,
+  workout,
+  workoutHeart,
+} from '@/server/db/schema';
 import { appUrl, newEmail, newIp, signUp } from './auth-kit';
 import { uuidv7 } from './uuidv7';
 
@@ -26,7 +35,7 @@ export async function makeUser(ips: string[], userIds: string[]): Promise<TestUs
 export async function addExercise(
   userId: string,
   name: string,
-  opts: { kind?: 'weights' | 'bodyweight'; archived?: boolean } = {},
+  opts: { kind?: 'weights' | 'bodyweight'; archived?: boolean; perDumbbell?: boolean } = {},
 ): Promise<string> {
   const id = randomUUID();
   await db.insert(exercise).values({
@@ -35,6 +44,7 @@ export async function addExercise(
     name,
     nameKey: nameKey(name),
     kind: opts.kind ?? 'weights',
+    perDumbbell: opts.perDumbbell ?? false,
     archivedAt: opts.archived ? new Date() : null,
   });
   return id;
@@ -61,6 +71,50 @@ export async function addHabit(
 export async function addTicks(userId: string, habitId: string, dates: string[]): Promise<void> {
   if (dates.length === 0) return;
   await db.insert(habitTick).values(dates.map((date) => ({ habitId, userId, date })));
+}
+
+/** A finished one-hour workout with stored heart rate, written directly. Returns its id. */
+export async function addWorkoutWithHeart(
+  userId: string,
+  startedAt: Date = new Date('2026-01-01T10:00:00Z'),
+): Promise<string> {
+  const id = uuidv7();
+  await db.insert(workout).values({
+    id,
+    userId,
+    kind: 'weights',
+    date: startedAt.toISOString().slice(0, 10),
+    startedAt,
+    endedAt: new Date(startedAt.getTime() + 3_600_000),
+  });
+  await addHeart(userId, id);
+  return id;
+}
+
+/** Stored heart rate for a workout: by default a reading for every step of an hour but one. */
+export async function addHeart(
+  userId: string,
+  workoutId: string,
+  over: Partial<typeof workoutHeart.$inferInsert> = {},
+): Promise<void> {
+  await db.insert(workoutHeart).values({
+    workoutId,
+    userId,
+    avgBpm: 118,
+    maxBpm: 151,
+    series: [null, ...Array.from({ length: 239 }, (_, i) => 100 + (i % 50))],
+    complete: true,
+    syncedAt: new Date('2026-01-01T12:00:00Z'),
+    ...over,
+  });
+}
+
+/** How many workouts, and workouts with heart rate, the user has stored. */
+export async function workoutCounts(userId: string): Promise<{ workouts: number; hearts: number }> {
+  return {
+    workouts: await db.$count(workout, eq(workout.userId, userId)),
+    hearts: await db.$count(workoutHeart, eq(workoutHeart.userId, userId)),
+  };
 }
 
 /** Split days in order, each with its exercise ids. Returns the day ids. */
@@ -117,6 +171,8 @@ export async function sync(u: TestUser, mutations: unknown[]): Promise<SyncRespo
   return res.body.data;
 }
 
+type WorkoutUpsert = Extract<Mutation, { type: 'workout.upsert' }>;
+
 let clock = Date.parse('2026-01-01T00:00:00Z');
 const tick = () => new Date((clock += 1000)).toISOString();
 
@@ -158,5 +214,17 @@ export const m = {
     habitId,
     date,
     done,
+  }),
+  workout: (
+    w: Partial<WorkoutUpsert['workout']> & { startedAt: string },
+  ): Extract<Mutation, { type: 'workout.upsert' }> => ({
+    mid: uuidv7(),
+    type: 'workout.upsert',
+    workout: { id: uuidv7(), kind: 'weights', endedAt: null, pauses: [], ...w },
+  }),
+  delWorkout: (id: string): Extract<Mutation, { type: 'workout.delete' }> => ({
+    mid: uuidv7(),
+    type: 'workout.delete',
+    id,
   }),
 };

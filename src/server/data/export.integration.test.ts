@@ -12,6 +12,7 @@ import {
   addHabit,
   addSplit,
   addTicks,
+  addWorkoutWithHeart,
   m,
   makeUser,
   sync,
@@ -68,6 +69,15 @@ async function filledUser(tag: string) {
     },
     new Date('2026-01-02T03:00:00Z'),
   );
+  const session = await addWorkoutWithHeart(u.userId);
+  await db
+    .update(schema.workout)
+    .set({ pauses: [{ from: '2026-01-01T10:10:00.000Z', to: '2026-01-01T10:12:00.000Z' }] })
+    .where(eq(schema.workout.id, session));
+  await db
+    .update(schema.workoutHeart)
+    .set({ series: [null, 96, 101], caloriesKcal: 310 })
+    .where(eq(schema.workoutHeart.workoutId, session));
   await db.insert(googleConnection).values({
     userId: u.userId,
     healthUserId: `${tag}-health-user`,
@@ -82,7 +92,7 @@ async function filledUser(tag: string) {
     .update(schema.user)
     .set({ image: `https://lh3.example.com/${tag}-picture` })
     .where(eq(schema.user.id, u.userId));
-  return { u, bench, old, push, rest, water, gone };
+  return { u, bench, old, push, rest, water, gone, session };
 }
 
 let a: Awaited<ReturnType<typeof filledUser>>;
@@ -115,6 +125,8 @@ const EXPORTED_AS: Record<string, string> = {
   habit_tick: 'habits[].ticks',
   activity_day: 'activityDays',
   health_day: 'healthDays',
+  workout: 'workouts',
+  workout_heart: 'workoutHeart',
   google_connection: 'googleConnection (status and dates only)',
   account: 'account.methods (never tokens or the password hash)',
   session: 'never exported',
@@ -146,6 +158,8 @@ describe('buildExport', () => {
         'habits',
         'activityDays',
         'healthDays',
+        'workouts',
+        'workoutHeart',
         'googleConnection',
       ].sort(),
     );
@@ -202,6 +216,30 @@ describe('buildExport', () => {
         syncedAt: '2026-01-02T03:00:00.000Z',
       },
       expect.objectContaining({ date: '2026-01-02', sleepMin: null, restingHr: 60, hrvMs: null }),
+    ]);
+  });
+
+  it('gives every workout and its heart rate, without the user id', () => {
+    expect(data.workouts).toEqual([
+      {
+        id: a.session,
+        kind: 'weights',
+        date: '2026-01-01',
+        startedAt: '2026-01-01T10:00:00.000Z',
+        endedAt: '2026-01-01T11:00:00.000Z',
+        pauses: [{ from: '2026-01-01T10:10:00.000Z', to: '2026-01-01T10:12:00.000Z' }],
+      },
+    ]);
+    expect(data.workoutHeart).toEqual([
+      {
+        workoutId: a.session,
+        avgBpm: 118,
+        maxBpm: 151,
+        caloriesKcal: 310,
+        series: [null, 96, 101],
+        complete: true,
+        syncedAt: '2026-01-01T12:00:00.000Z',
+      },
     ]);
   });
 
@@ -268,7 +306,7 @@ describe('buildExport', () => {
   it('never holds another user’s rows', async () => {
     const json = JSON.stringify(data);
     expect(json).not.toMatch(/userb/);
-    for (const id of [b.bench, b.old, b.push, b.rest, b.water, b.gone, b.u.userId]) {
+    for (const id of [b.bench, b.old, b.push, b.rest, b.water, b.gone, b.session, b.u.userId]) {
       expect(json).not.toContain(id);
     }
     for (const s of await secrets(b.u)) expect(json).not.toContain(s);
@@ -297,6 +335,8 @@ describe('buildExport', () => {
       habits: [],
       activityDays: [],
       healthDays: [],
+      workouts: [],
+      workoutHeart: [],
       googleConnection: null,
     });
     const sets = unzipSync(exportCsvZip(empty))['sets.csv']!;
@@ -321,6 +361,8 @@ describe('exportCsvZip', () => {
     'habit_ticks.csv',
     'activity_days.csv',
     'health_days.csv',
+    'workouts.csv',
+    'workout_heart.csv',
     'google_connection.csv',
   ];
 
@@ -397,6 +439,22 @@ describe('exportCsvZip', () => {
         '2026-01-02T03:00:00.000Z',
       ],
       ['2026-01-02', '', '', '', '', '', '', '', '', '60', '', '2026-01-02T03:00:00.000Z'],
+    ]);
+    expect(files['workouts.csv']).toEqual([
+      ['id', 'kind', 'date', 'started_at', 'ended_at', 'pauses'],
+      [
+        a.session,
+        'weights',
+        '2026-01-01',
+        '2026-01-01T10:00:00.000Z',
+        '2026-01-01T11:00:00.000Z',
+        expect.any(String),
+      ],
+    ]);
+    expect(JSON.parse(files['workouts.csv']![1]![5]!)).toEqual(data.workouts[0]!.pauses);
+    expect(files['workout_heart.csv']).toEqual([
+      ['workout_id', 'avg_bpm', 'max_bpm', 'calories_kcal', 'series', 'complete', 'synced_at'],
+      [a.session, '118', '151', '310', '[null,96,101]', 'true', '2026-01-01T12:00:00.000Z'],
     ]);
     for (const [name, rows] of Object.entries(files)) {
       for (const h of rows[0]!) expect(h, name).toMatch(/^[a-z0-9_]+$/);

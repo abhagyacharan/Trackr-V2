@@ -26,7 +26,8 @@ const { activityDay, googleConnection, healthDay } = await import('@/server/db/s
 const { syncUser } = await import('@/server/google/sync');
 const { acting } = await import('../../../tests/setup/action-kit');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
-const { makeUser } = await import('../../../tests/setup/lift-kit');
+const { addWorkoutWithHeart, makeUser, workoutCounts } =
+  await import('../../../tests/setup/lift-kit');
 const { disconnectGoogle } = await import('./actions');
 
 const userIds: string[] = [];
@@ -72,6 +73,8 @@ describe('disconnectGoogle', () => {
     expect(await healthCount(a.u.userId)).toBeGreaterThan(0);
     const healthB = await healthCount(b.u.userId);
     expect(healthB).toBeGreaterThan(0);
+    await addWorkoutWithHeart(a.u.userId);
+    await addWorkoutWithHeart(b.u.userId);
 
     acting.user = a.u;
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
@@ -79,6 +82,8 @@ describe('disconnectGoogle', () => {
     expect(await connectionOf(a.u.userId)).toBeUndefined();
     expect(await dayCount(a.u.userId)).toBe(0);
     expect(await healthCount(a.u.userId)).toBe(0);
+    // The workout stays; its heart rate came from Google.
+    expect(await workoutCounts(a.u.userId)).toEqual({ workouts: 1, hearts: 0 });
     expect(revalidatePath).toHaveBeenCalledWith('/settings/google');
 
     // B untouched.
@@ -86,6 +91,7 @@ describe('disconnectGoogle', () => {
     expect((await connectionOf(b.u.userId)).status).toBe('active');
     expect(await dayCount(b.u.userId)).toBe(fakeRowCount('fake-health-user-b'));
     expect(await healthCount(b.u.userId)).toBe(healthB);
+    expect(await workoutCounts(b.u.userId)).toEqual({ workouts: 1, hearts: 1 });
 
     // Idempotent.
     expect(await disconnectGoogle({})).toEqual({ ok: true, data: {} });
