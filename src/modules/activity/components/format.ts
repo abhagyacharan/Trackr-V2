@@ -25,14 +25,14 @@ export const CHART_METRICS: readonly {
   grant?: keyof HealthGrants;
 }[] = [
   { key: 'steps', label: 'Steps', unit: 'steps' },
-  { key: 'activeMinutes', label: 'Active min', unit: 'active min' },
+  { key: 'activeMinutes', label: 'Active minutes', unit: 'active min' },
   { key: 'caloriesKcal', label: 'Calories', unit: 'kcal' },
   { key: 'sleepMin', label: 'Sleep', unit: 'asleep', grant: 'sleep' },
-  { key: 'restingHr', label: 'Resting HR', unit: 'bpm resting', grant: 'heart' },
+  { key: 'restingHr', label: 'Resting heart rate', unit: 'bpm resting', grant: 'heart' },
   { key: 'hrvMs', label: 'HRV', unit: 'ms HRV', grant: 'heart' },
 ];
 
-/** The chart's metric chips: activity's three, then the granted sleep and heart ones. */
+/** The chart's metric menu: activity's three, then the granted sleep and heart ones. */
 export function metricsFor(grants: HealthGrants): typeof CHART_METRICS {
   return CHART_METRICS.filter((m) => !m.grant || grants[m.grant]);
 }

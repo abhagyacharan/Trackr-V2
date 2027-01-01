@@ -218,18 +218,18 @@ describe('sleep and heart (M6)', () => {
 
   it('offers only the granted metrics, activity first', () => {
     const keys = (g: { sleep: boolean; heart: boolean }) => metricsFor(g).map((m) => m.label);
-    expect(keys({ sleep: false, heart: false })).toEqual(['Steps', 'Active min', 'Calories']);
+    expect(keys({ sleep: false, heart: false })).toEqual(['Steps', 'Active minutes', 'Calories']);
     expect(keys({ sleep: true, heart: false })).toEqual([
       'Steps',
-      'Active min',
+      'Active minutes',
       'Calories',
       'Sleep',
     ]);
     expect(keys({ sleep: false, heart: true })).toEqual([
       'Steps',
-      'Active min',
+      'Active minutes',
       'Calories',
-      'Resting HR',
+      'Resting heart rate',
       'HRV',
     ]);
     expect(keys({ sleep: true, heart: true })).toHaveLength(6);

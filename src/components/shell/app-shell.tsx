@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Plus } from '@/components/icons';
 import { TrackrMotion } from '@/components/motion';
+import { toast } from '@/components/ui/sonner';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
+import { useWorkout } from '@/modules/offline/use-workouts';
+import { RunBar } from '@/modules/workouts/components/run-bar';
 import { Wordmark } from './wordmark';
 import { TabNav, tabFromPath, type TabKey } from './tabs';
 
@@ -14,6 +17,12 @@ export { LogoMark, Wordmark } from './wordmark';
 
 /** Where the + goes: Today opens 1d "Log an exercise" on `?add=1` (frozen contract, wp6). */
 export const LOG_HREF = '/today?add=1';
+
+/** 3c: no running bar (it is the activity) and, on the phone, no tab island. */
+const NOW_PATH = '/activity/now';
+
+export const REFUSED_MESSAGE =
+  "An activity change couldn't be saved. What you see now is what the server has; any sets you logged are safe.";
 
 // The rubber floor: faint flecks, behind content only (two gradients of different size).
 const RUBBER: React.CSSProperties = {
@@ -29,10 +38,23 @@ const RUBBER: React.CSSProperties = {
  * active tab comes from the path. Phone: the page scrolls, with the fade, the floating tab island
  * and the round + at the bottom. Desktop (1024 px up): a fixed 400 px panel on the left with the
  * wordmark and the tabs; each page puts its own title and panel content between them with
- * `<ShellPanel>` (shell-panel.tsx).
+ * `<ShellPanel>` (shell-panel.tsx). While an activity runs, every page but 3c has the bar that
+ * leads back to it, and room to scroll clear of it.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const active = tabFromPath(usePathname());
+  const pathname = usePathname();
+  const active = tabFromPath(pathname);
+  const onNow = pathname === NOW_PATH;
+  const { running, title, lastSetAt, refused, dismissRefused } = useWorkout();
+  const bar = onNow ? null : running;
+
+  // A change the server refused for good would otherwise go back without a word.
+  React.useEffect(() => {
+    if (!refused) return;
+    toast.error(REFUSED_MESSAGE, { id: 'workout-refused', duration: 10_000 });
+    dismissRefused();
+  }, [refused, dismissRefused]);
+
   return (
     <TrackrMotion>
       <div
@@ -40,7 +62,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className={cn(
           // the panel's slot for page content: below the wordmark, above the tabs
           '[--panel-top:calc(var(--space-8)*2+var(--text-xl))]',
-          '[--panel-bottom:calc(var(--space-6)+var(--space-4)+var(--tap)*4+var(--space-1)*3)]',
+          bar
+            ? '[--panel-bottom:calc(var(--space-6)+var(--space-4)+var(--tap)*4+var(--space-1)*3+var(--row)+var(--space-4))]'
+            : '[--panel-bottom:calc(var(--space-6)+var(--space-4)+var(--tap)*4+var(--space-1)*3)]',
+          // toasts clear the bar too (phone)
+          bar &&
+            'max-lg:[&_.toaster]:[--toast-bottom:calc(max(var(--space-6),env(safe-area-inset-bottom))+var(--dock)+var(--row)+var(--space-6))]',
         )}
       >
         <ShellAside active={active} />
@@ -49,14 +76,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           style={RUBBER}
           className={cn(
             'min-h-dvh px-4 pt-[calc(env(safe-area-inset-top)+var(--space-4))]',
-            'pb-[calc(var(--dock)*2+env(safe-area-inset-bottom))]',
+            bar
+              ? 'pb-[calc(var(--dock)*2+var(--row)+var(--space-4)+env(safe-area-inset-bottom))]'
+              : 'pb-[calc(var(--dock)*2+env(safe-area-inset-bottom))]',
             'lg:ml-[400px] lg:px-[calc(var(--space-12)+var(--space-2))] lg:py-[calc(var(--space-8)+var(--space-2))]',
           )}
         >
           {children}
         </main>
 
-        <Island active={active} />
+        {bar ? <RunBar workout={bar} title={title ?? ''} lastSetAt={lastSetAt} /> : null}
+        {onNow ? null : <Island active={active} />}
       </div>
     </TrackrMotion>
   );
