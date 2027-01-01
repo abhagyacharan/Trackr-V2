@@ -6,8 +6,10 @@ import { ActivityChart } from '@/modules/activity/components/activity-chart';
 import { ActivityTiles } from '@/modules/activity/components/activity-tiles';
 import { ConnectCard } from '@/modules/activity/components/connect-card';
 import { DayCard } from '@/modules/activity/components/day-card';
-import { HeartTiles, SleepHeart } from '@/modules/activity/components/sleep-heart';
+import { RestingTile, SleepHeart } from '@/modules/activity/components/sleep-heart';
 import type { ActivityDayDto, HealthGrants } from '@/modules/activity/types';
+import { BELOW, NO_HRV, WELL } from '@/modules/today/components/ready-fixtures';
+import { ReadyTile } from '@/modules/today/components/ready-tile';
 
 // The kit's M3 and M6 sections (screen 3a): the bar chart, today's tiles, sleep and heart in
 // its states, the chart card (with the sleep and heart chips) and the chosen day with its Night
@@ -134,10 +136,20 @@ export function ActivityKit({ H2 }: { H2: string }) {
         <h2 className={H2}>Activity tiles</h2>
         <Sub>Today (km)</Sub>
         <ActivityTiles today={DAYS[29]} avg7={AVG} units="kg" />
-        <Sub>With resting heart rate and HRV: six</Sub>
+        <Sub>With resting heart rate and Ready to train: six</Sub>
         <ActivityTiles today={DAYS[29]} avg7={AVG} units="kg">
-          <HeartTiles day={DAYS[29]} avg={AVG} />
+          <RestingTile value={DAYS[29].restingHr} avg={AVG.restingHr} />
+          <ReadyTile ready={BELOW} date={TODAY} />
         </ActivityTiles>
+        <Sub>Ready to train: its other states</Sub>
+        <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+          <ReadyTile ready={WELL} date={TODAY} />
+          <ReadyTile ready={NO_HRV} date={TODAY} />
+          <ReadyTile ready={{ state: 'history', nights: 9, need: 14 }} date={TODAY} />
+          <ReadyTile ready={{ state: 'waiting', keys: ['sleep'] }} date={TODAY} />
+          <ReadyTile ready={{ state: 'waiting', keys: ['sleep'] }} date={TODAY} stale />
+          <ReadyTile ready={null} date={TODAY} />
+        </ul>
         <Sub>Access ended (stale), miles, one value missing</Sub>
         <ActivityTiles today={{ ...DAYS[28], caloriesKcal: null }} avg7={AVG} units="lb" stale />
       </section>

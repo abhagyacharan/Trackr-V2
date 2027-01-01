@@ -33,6 +33,15 @@ const button = (page: Page, name: string | RegExp) =>
 const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { name }).locator('visible=true').first();
 
+/** Finish asks first; `axe` checks the question too. */
+async function finish(page: Page, axe = false) {
+  await button(page, 'Finish').click();
+  const sheet = page.getByRole('dialog', { name: 'Finish this activity?' });
+  await expect(sheet.getByRole('button', { name: 'Keep going' })).toBeVisible();
+  if (axe) await expectAxeClean(page);
+  await sheet.getByRole('button', { name: 'Finish activity' }).click();
+}
+
 async function start(page: Page, kind = 'Weight training') {
   await button(page, 'Start activity').click();
   const sheet = page.getByRole('dialog', { name: 'Start activity' });
@@ -98,12 +107,12 @@ test('start, log a set, finish, undo, edit the times, and heart rate lands on th
   await button(page, 'Resume').click();
 
   // Finish, Undo, finish again.
-  await button(page, 'Finish').click();
+  await finish(page, true);
   await expect(page).toHaveURL(SUMMARY_URL);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page).toHaveURL(/\/activity\/now$/);
   await expect(button(page, 'Log next set')).toBeVisible();
-  await button(page, 'Finish').click();
+  await finish(page);
   await expect(page).toHaveURL(SUMMARY_URL);
   await expect(page.getByText('Your first timed Push').locator('visible=true')).toBeVisible();
   const id = idIn(page);
@@ -176,7 +185,7 @@ test('offline: start, log, close the app, finish and read the summary; it syncs 
   await expect(heading(again, 'Push')).toBeVisible();
   await expect(button(again, 'Log next set')).toBeVisible();
 
-  await button(again, 'Finish').click();
+  await finish(again);
   await expect(again).toHaveURL(SUMMARY_URL);
   await expect(again.getByText('60 × 5').locator('visible=true').first()).toBeVisible();
   const id = idIn(again);
@@ -202,7 +211,7 @@ test('deleting keeps the sets; a missing or another user’s activity is the sam
   await page.goto('/activity');
   await start(page);
   await logSet(page, info.project.name === 'phone');
-  await button(page, 'Finish').click();
+  await finish(page);
   await expect(page).toHaveURL(SUMMARY_URL);
   const id = idIn(page);
   await expect.poll(async () => (await summary(page, id))?.workout.endedAt ?? null).not.toBeNull();

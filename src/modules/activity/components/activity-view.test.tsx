@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { UseActivity } from '@/modules/offline/use-activity';
 import type { UseWorkout, UseWorkouts } from '@/modules/offline/use-workouts';
 import type { WorkoutRow } from '@/modules/workouts/types';
+import { BELOW } from '@/modules/today/components/ready-fixtures';
 import type { ActivityDayDto, ActivityDto, GoogleConnectionDto } from '../types';
 
 vi.mock('next/link', () => ({
@@ -145,6 +146,7 @@ function data(
       hrvMs: null,
     },
     grants: { sleep: false, heart: false },
+    ready: null,
     accessContact: 'access@trackr.example',
     enabled: true,
     ...over,
@@ -479,6 +481,7 @@ function health(
     ...base,
     grants,
     days: healthDays(over),
+    ready: grants.heart ? BELOW : null,
     avg7: { ...base.avg7, sleepMin: 418, restingHr: 59, hrvMs: 40 },
   };
 }
@@ -508,7 +511,7 @@ describe('ActivityView sleep and heart', () => {
     show(health());
     expect(
       [...tileList().querySelectorAll('[data-tile]')].map((t) => t.getAttribute('data-tile')),
-    ).toEqual(['steps', 'activeMinutes', 'caloriesKcal', 'distanceM', 'restingHr', 'hrvMs']);
+    ).toEqual(['steps', 'activeMinutes', 'caloriesKcal', 'distanceM', 'restingHr', 'ready']);
     expect(screen.queryByRole('heading', { name: 'Sleep and heart' })).toBeNull();
     const row = sleepRow();
     // durations read as hours and minutes, the times in the profile's zone
@@ -529,9 +532,8 @@ describe('ActivityView sleep and heart', () => {
     expect(within(row).getByText('6 h 58 m')).toBeTruthy();
     expect(within(row).getByText('6 hours 58 minutes')).toBeTruthy();
     expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
-    expect(within(tileList()).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(within(tileList()).queryByText(/HRV: /)).toBeNull();
     expect(within(tileList()).getByText('avg 59 · 7 days')).toBeTruthy();
-    expect(within(tileList()).getByText('avg 40 · 7 days')).toBeTruthy();
     expect(screen.queryByText('Add sleep and heart rate')).toBeNull();
     expect(metrics()).toEqual([
       'Steps',
@@ -543,7 +545,7 @@ describe('ActivityView sleep and heart', () => {
     ]);
   });
 
-  it('missing values: a dash and no average in each of the six tiles', () => {
+  it('missing values: a dash in each of the six tiles, no averages', () => {
     const d = health();
     const none = {
       steps: null,
@@ -556,12 +558,13 @@ describe('ActivityView sleep and heart', () => {
     show({
       ...d,
       days: d.days.map((x) => (x.date === TODAY ? { ...x, ...none } : x)),
+      ready: null,
       avg7: { ...d.avg7, ...none },
     });
     const list = tileList();
-    expect(within(list).getAllByText(/: no data yet$/)).toHaveLength(6);
+    expect(within(list).getAllByText(/: no data yet$/)).toHaveLength(5);
     expect(within(list).getAllByText('–')).toHaveLength(6);
-    expect(within(list).getAllByText('No 7-day average yet')).toHaveLength(6);
+    expect(within(list).getAllByText('No 7-day average yet')).toHaveLength(5);
   });
 
   it('neither granted (a connection from before M6): the Add card, four tiles, no Night line', () => {
@@ -597,14 +600,16 @@ describe('ActivityView sleep and heart', () => {
     expect(night.textContent).toContain('42ms HRV');
   });
 
-  it('heart not allowed: four tiles, its Allow card, sleep still shows', () => {
+  it('heart not allowed: Ready to train on a row of its own, its Allow card, sleep still shows', () => {
     show(health({ sleep: true, heart: false }));
     const row = sleepRow();
     expect(within(row).getByText('Resting heart rate and HRV')).toBeTruthy();
     expect(
       within(row).getByRole('link', { name: 'Allow resting heart rate and HRV on Google' }),
     ).toBeTruthy();
-    expect(tileList().querySelectorAll('[data-tile]')).toHaveLength(4);
+    expect(tileList().querySelectorAll('[data-tile]')).toHaveLength(5);
+    expect(tileList().querySelector('[data-tile=restingHr]')).toBeNull();
+    expect(tileList().querySelector('[data-tile=ready]')!.className).toContain('col-span-2');
     expect(within(row).getByText(/^Sleep last night: 7 hours 12 minutes/)).toBeTruthy();
     expect(metrics()).toEqual(['Steps', 'Active minutes', 'Calories', 'Sleep']);
     const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
@@ -622,6 +627,17 @@ describe('ActivityView sleep and heart', () => {
     expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
     const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
     expect(night.textContent).toContain('No night recorded');
+  });
+
+  it('Ready to train opens its details, without a link back to this page', async () => {
+    show(health());
+    const tile = within(tileList()).getByRole('button', {
+      name: /^Ready to train\s*Below normal\s*Slept less, HRV down$/,
+    });
+    fireEvent.click(tile);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText('HRV')).toBeTruthy();
+    expect(within(sheet).queryByRole('link')).toBeNull();
   });
 
   it('offline: Allow is disabled', () => {
@@ -645,7 +661,7 @@ describe('ActivityView sleep and heart', () => {
   it('sync error: the tiles and the sleep row still show under the alert', () => {
     show(health(undefined, undefined, { status: 'error', lastError: 'rate_limited' }));
     expect(screen.getByText("Couldn't sync with Fitbit")).toBeTruthy();
-    expect(within(tileList()).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
     expect(sleepRow()).toBeTruthy();
   });
 

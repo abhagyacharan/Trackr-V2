@@ -6,8 +6,8 @@ import type { ActivityDayValues } from '../types';
 import { distanceIn, distanceUnit, formatValue, type Units } from './format';
 
 // 3a's numbers for today, each with its 7-day average (screen 3a .tiles): one grid, 2 across on
-// the phone and 3 on desktop. The four activity values here; resting heart rate and HRV (M8) come
-// in as children. Numbers are plate blue (activity's colour) and change in
+// the phone and 3 on desktop. The four activity values here; resting heart rate and Ready to
+// train come in as children. Numbers are plate blue (activity's colour) and change in
 // place with NumberFlow; `stale` (access ended) greys them, as the day may not be over.
 
 type TileKey = keyof ActivityDayValues;
@@ -47,7 +47,7 @@ export function ActivityTiles({
   /** Access ended: the numbers may be old, so they show muted. */
   stale?: boolean;
   className?: string;
-  /** The heart tiles (`li`s), when allowed. */
+  /** Resting heart rate and Ready to train (`li`s), when allowed. */
   children?: React.ReactNode;
 }) {
   return (

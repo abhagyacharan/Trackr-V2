@@ -1,6 +1,8 @@
 // M3 activity and M6 sleep and heart contracts (specs m3-activity, m6-sleep-heart "Frozen
 // contracts"). Client-safe.
 
+import type { ReadyDto } from '@/modules/insights/types';
+
 export type GoogleStatus = 'none' | 'active' | 'expired' | 'error';
 
 export type ActivityDayValues = {
@@ -59,6 +61,8 @@ export type ActivityDto = {
   };
   /** The optional scopes granted; both false when not connected. */
   grants: HealthGrants;
+  /** Ready to train, as on 1a; null when neither sleep nor heart is granted. */
+  ready: ReadyDto | null;
   /** FITBIT_ACCESS_CONTACT. */
   accessContact: string | null;
   /** features().health. */

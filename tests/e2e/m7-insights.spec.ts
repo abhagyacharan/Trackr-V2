@@ -130,6 +130,20 @@ test('insights: Ready card and 1g, then a stalled lift on 2a and 2b; axe', async
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
+  // 3a: the same answer on its tile, and the same sheet.
+  await page.goto('/activity');
+  const tile = page
+    .getByRole('button', { name: /^Ready to train\s*Below normal\s*HRV down$/ })
+    .locator('visible=true');
+  await expect(tile).toBeVisible({ timeout: 15_000 });
+  await expectAxeClean(page);
+  await tile.click();
+  await expect(sheet.getByText('Below your normal').first()).toBeVisible();
+  await expect(sheet.getByRole('link')).toHaveCount(0);
+  await expectAxeClean(page);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
   // 2a: the stalled mark on the lift's row.
   await page.goto('/progress');
   await expect(page.getByText('Stalled').locator('visible=true').first()).toBeVisible({

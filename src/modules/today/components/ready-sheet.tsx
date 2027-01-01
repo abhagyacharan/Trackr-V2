@@ -114,11 +114,14 @@ export function ReadySheet({
   onOpenChange,
   ready,
   date,
+  inActivity = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ready: Extract<ReadyDto, { state: 'ready' }>;
   date: string;
+  /** Opened from Activity: no link to where you are. */
+  inActivity?: boolean;
 }) {
   const word = READY_WORD[ready.word];
   return (
@@ -165,12 +168,14 @@ export function ReadySheet({
           </span>
         </p>
       </div>
-      <Button asChild variant="ghost" block className="mt-2">
-        <Link href="/activity">
-          <Activity />
-          Sleep and heart in Activity
-        </Link>
-      </Button>
+      {inActivity ? null : (
+        <Button asChild variant="ghost" block className="mt-2">
+          <Link href="/activity">
+            <Activity />
+            Sleep and heart in Activity
+          </Link>
+        </Button>
+      )}
     </ResponsiveSheet>
   );
 }

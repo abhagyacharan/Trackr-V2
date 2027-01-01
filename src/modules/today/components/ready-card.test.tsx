@@ -14,8 +14,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import { BELOW, NO_HRV, TODAY, WELL } from './ready-fixtures';
+import { BELOW, metric, NO_HRV, TODAY, WELL } from './ready-fixtures';
 import { noteReady, ReadyCard, ReadyCardSkeleton, readyExpected } from './ready-card';
+import { ReadyTile } from './ready-tile';
+import { tileReason } from './ready-text';
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
@@ -39,6 +41,53 @@ const card = (props: Partial<React.ComponentProps<typeof ReadyCard>> = {}) =>
   );
 
 const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
+
+describe('ReadyTile (3a)', () => {
+  const tile = (props: Partial<React.ComponentProps<typeof ReadyTile>> = {}) => {
+    render(<ReadyTile ready={BELOW} date={TODAY} {...props} />);
+    return screen.getByRole('listitem');
+  };
+
+  it.each([
+    [WELL, 'Ready to train Well rested Slept more, HRV up'],
+    [BELOW, 'Ready to train Below normal Slept less, HRV down'],
+    [NO_HRV, 'Ready to train Normal No HRV last night'],
+  ])('an answer is a button with the word and what moved it (%#)', (ready, name) => {
+    tile({ ready });
+    const btn = screen.getByRole('button');
+    expect([...btn.children].map((c) => text(c)).join(' ')).toBe(name);
+    expect(btn.querySelector('[data-level]')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it.each([
+    [{ state: 'history', nights: 9, need: 14 } as const, false, '9 of 14 nights', 'Learning'],
+    [{ state: 'waiting', keys: ['sleep'] as const }, false, 'Waiting', 'Last night isn’t synced'],
+    [{ state: 'waiting', keys: ['sleep'] as const }, true, '–', 'Reconnect to see it'],
+    [null, false, '–', 'Not synced yet'],
+  ])('no answer yet: says why and opens nothing (%#)', (ready, stale, value, why) => {
+    const li = tile({ ready: ready as never, stale });
+    expect(text(li)).toContain(value);
+    expect(text(li)).toContain(why);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('access ended with last night already in: the answer stays, muted', () => {
+    tile({ stale: true });
+    expect(screen.getByText('Below normal').className).toContain('text-muted');
+  });
+
+  it('says what it rests on when nothing moved', () => {
+    const at = (key: 'sleep' | 'hrv' | 'rhr', v: number) => metric(key, v, v, 'normal');
+    expect(tileReason([at('sleep', 430), at('hrv', 42), at('rhr', 57)])).toBe(
+      'All in your usual range',
+    );
+    expect(tileReason([at('sleep', 430)])).toBe('From your sleep alone');
+    expect(tileReason([at('hrv', 42), at('rhr', 57)])).toBe('From your heart alone');
+    expect(tileReason([metric('sleep', null, 430, null), at('rhr', 57)])).toBe('No sleep recorded');
+    expect(tileReason([metric('sleep', 400, null, null)])).toBe('Learning your normal');
+    expect(tileReason([metric('rhr', 64, 57, 'worse')])).toBe('Resting HR up');
+  });
+});
 
 describe('ReadyCard', () => {
   it('renders nothing without sleep or heart (ready null)', () => {

@@ -310,11 +310,27 @@ export function LandingPage({
             </div>
             <Phone
               screen="activity"
-              alt="The Activity screen: steps, calories, sleep, resting heart rate and heart rate variability"
+              alt="The Activity screen: a Start activity button, then steps, active minutes, calories, distance, resting heart rate, Ready to train (Normal, all in your usual range) and sleep"
             />
           </div>
           <div className="wrap" data-draw>
             <NightDemo />
+          </div>
+          <div className="wrap two after">
+            <div>
+              <Read as="h3" className="disp">
+                Every set, on your heart rate.
+              </Read>
+              <Read className="copy">
+                Tap Start activity when you walk in, log your sets as usual, and tap Finish. You see
+                how it went against last time. With a Fitbit, your heart rate is there too, with
+                every set marked on it.
+              </Read>
+            </div>
+            <Phone
+              screen="summary"
+              alt="The summary of a Push workout: stronger than the last one, 1:04 hours, 19 sets, one PR, and a heart rate line with every set marked under it"
+            />
           </div>
         </section>
         <Runway i={2}>Blue goes on. The last plate is for the days you don’t train.</Runway>

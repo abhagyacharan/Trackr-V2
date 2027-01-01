@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 15 kg yellow | 20 → 50 kg | Logging | pick a lift, two taps, also with no signal |
 | 25 kg red | → 100 kg | PRs | a record flags itself |
-| 20 kg blue | → 140 kg | Activity | sleep and activity next to your lifts |
+| 20 kg blue | → 140 kg | Activity | sleep and activity next to your lifts, and every set on your heart rate |
 | 10 kg green | → 160 kg | Streak | rest days do not cost you |
 
 Each plate rolls in from the left until its face is the screen, holds while you read, and rolls off to the right. Behind it is the bar, and **a pair of that plate slides in from both sides of the screen onto its two ends**.

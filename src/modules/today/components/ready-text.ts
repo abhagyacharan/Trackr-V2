@@ -13,6 +13,9 @@ export const READY_WORD: Record<ReadyWord, string> = {
   below: 'Below your normal',
 };
 
+/** The word on 3a's tile: shorter, so it fits half a phone. */
+export const READY_TILE_WORD: Record<ReadyWord, string> = { ...READY_WORD, below: 'Below normal' };
+
 /** How many of the mark's three steps are filled: the shape repeats the word. */
 export const READY_LEVEL: Record<ReadyWord, 1 | 2 | 3> = { well: 3, normal: 2, below: 1 };
 
@@ -91,6 +94,39 @@ export function reasonParts(metrics: readonly ReadyMetric[]): ReasonPart[] {
     }
   }
   return parts;
+}
+
+const MOVED: Record<ReadyKey, { up: string; down: string }> = {
+  sleep: { up: 'Slept more', down: 'Slept less' },
+  hrv: { up: 'HRV up', down: 'HRV down' },
+  rhr: { up: 'resting HR up', down: 'resting HR down' },
+};
+
+/**
+ * 3a's tile, one short line: the first two metrics away from their normal (the sheet has them
+ * all); when none is, what was missing last night, then what it rests on.
+ */
+export function tileReason(metrics: readonly ReadyMetric[]): string {
+  const moved = metrics.flatMap((m) => {
+    const dir = direction(m);
+    return dir === 'above' || dir === 'below'
+      ? [MOVED[m.key][dir === 'above' ? 'up' : 'down']]
+      : [];
+  });
+  if (moved.length) {
+    const s = moved.slice(0, 2).join(', ');
+    return s[0].toUpperCase() + s.slice(1);
+  }
+  const missing = metrics.find((m) => m.today === null && m.normal !== null);
+  if (missing)
+    return missing.key === 'sleep'
+      ? 'No sleep recorded'
+      : `No ${SHORT_NAME[missing.key]} last night`;
+  if (metrics.every((m) => m.side === null)) return 'Learning your normal';
+  const sleep = metrics.some((m) => m.key === 'sleep');
+  if (sleep && metrics.length === 1) return 'From your sleep alone';
+  if (!sleep) return 'From your heart alone';
+  return 'All in your usual range';
 }
 
 /** The direction of the number against your normal (not good or bad); null when not counted. */

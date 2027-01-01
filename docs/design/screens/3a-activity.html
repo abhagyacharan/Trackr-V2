@@ -37,6 +37,14 @@ M8 (added 2027-01-01, spec docs/specs/m8-workouts.md; replaces the layout notes 
 - The chart's metric is a drop-down (a menu of up to six, the chosen one ticked); 7 / 30 days stays a switch.
 - The consent copy changes: Trackr now reads heart rate for the time of an activity, and says so before Google's page.
 - Activities: the last three, then Show all (3e).
+
+Ready to train in HRV's place (drawn, approved and built 2027-01-02):
+- The sixth tile is Trackr's own Ready to train (M7), not Fitbit's readiness score, which Google does not share. One word and
+  the three-step mark of the 1a card, then what moved it (on phones under 390 px the word is a little smaller, so it stays on one line). No number score. "Below normal" is short for 1a's "Below your normal".
+- It is the one tile that opens something (the chevron says so): the 1g sheet, where HRV is with your normal. HRV also stays in
+  the chart's menu and in the day card.
+- Before 14 nights it counts them; before this morning's sync it waits; neither opens anything.
+- It uses what Google allows: heart only, or sleep only (then it takes a row of its own, as resting heart rate has no tile).
 -->
 <html lang="en-GB">
 <head>
@@ -45,7 +53,7 @@ M8 (added 2027-01-01, spec docs/specs/m8-workouts.md; replaces the layout notes 
 <title>3a Activity</title>
 <link rel="stylesheet" href="_base.css">
 <style>
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .tile { background: var(--surface); border-radius: var(--radius-md); padding: var(--space-3) 14px; }
   .tile .k { font-size: var(--text-sm); font-weight: 700; }
   .tile .num { display: block; font-size: 40px; line-height: 1.05; color: var(--act); margin-top: 2px; white-space: nowrap; }
@@ -86,6 +94,15 @@ M8 (added 2027-01-01, spec docs/specs/m8-workouts.md; replaces the layout notes 
   .metric-row .range { margin-left: auto; }
   .metric-row .range button { min-width: 0; padding: 0 10px; min-width: var(--tap); }
   .tiles + .tiles { margin-top: var(--space-2); }
+  .tile.rt { color: var(--ink); text-decoration: none; align-content: space-between; }
+  .rt .rt-h { display: flex; justify-content: space-between; align-items: center; }
+  .rt .rt-h .ico { width: 18px; height: 18px; color: var(--muted); margin-right: -4px; }
+  .rt .num { font-size: min(var(--text-num-row), calc((50vw - 3rem) / 5.3)); line-height: var(--leading-xl); margin-top: var(--space-1); }
+  .desk .rt .num { font-size: var(--text-head-desk); line-height: 1.05; }
+  .rt .num.wait { color: var(--muted); }
+  .rt .avg { display: flex; align-items: center; gap: 6px; }
+  .rt .rmark { flex: none; }
+  .desk .tile.rt.wide { grid-column: span 2; }
   .metric-row { position: relative; justify-content: space-between; }
   .pickm { min-height: var(--tap); padding: 0 var(--space-3) 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--well); display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; }
   .mmenu { left: 0; top: calc(var(--tap) + var(--space-1)); width: 220px; z-index: var(--z-sheet); }
@@ -109,18 +126,32 @@ const MONTH = Array.from({ length: 30 }, (_, i) => {
   const v = [6800, 8200, 5400, 9900, 7100, 4200, 6600, 10400, 7600, 5900, 8800, 6300, 3900, 7400, 9300, 6100, 8700, 5600, 4800, 7900, 9800, 6900, 9210, 6120, 7480, 11204, 5830, 4390, 8412, 0][i] || 8412;
   return { l: i % 7 === 0 || i === 29 ? `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}` : '', v, gym: [0, 3, 6].includes(d.getDay() === 0 ? 6 : d.getDay() - 1) && i % 2 === 0 };
 }).slice(0, 30);
-const tiles = (o) => `<div class="tiles acts">${[['Steps', '8,412', '', 'avg 7,521'], ['Active minutes', '46', 'min', 'avg 38'], ['Calories', '2,384', 'kcal', 'avg 2,290'], ['Distance', '6.1', 'km', 'avg 5.3']].map(([k, v, u, a]) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">${k}</span><span class="num">${o.stale ? { Steps: '3,108', 'Active minutes': '12', Calories: '1,640', Distance: '2.2' }[k] : v}${u ? `<small>${u}</small>` : ''}</span><span class="avg">${a} · 7 days</span></div>`).join('')}${o.addsh || o.noheart ? '' : heartTiles(o)}</div>`;
+const tiles = (o) => `<div class="tiles acts">${[['Steps', '8,412', '', 'avg 7,521'], ['Active minutes', '46', 'min', 'avg 38'], ['Calories', '2,384', 'kcal', 'avg 2,290'], ['Distance', '6.1', 'km', 'avg 5.3']].map(([k, v, u, a]) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">${k}</span><span class="num">${o.stale ? { Steps: '3,108', 'Active minutes': '12', Calories: '1,640', Distance: '2.2' }[k] : v}${u ? `<small>${u}</small>` : ''}</span><span class="avg">${a} · 7 days</span></div>`).join('')}${o.addsh ? '' : o.noheart ? readyTile(o) : heartTiles(o)}</div>`;
 const SLEEP_WEEK = [['M', 7.2, 1], ['T', 6.4], ['W', 7.6], ['T', 5.9, 1], ['F', 6.8], ['S', 8.1], ['S', 7.2, 1]].map(([l, v, gym]) => ({ l, v, gym: !!gym }));
 const sleepTile = (o) => o.nonight
   ? `<div class="tile wide none"><span class="k">Sleep last night</span><span class="num">No night recorded</span><span class="when">Wear your Fitbit to bed to see sleep here.</span><span class="avg" style="margin-top:4px">avg 6 h 58 m · 7 days</span></div>`
   : `<div class="tile wide${o.stale ? ' stale' : ''}"><span class="k">Sleep last night</span>
-  <span class="num">${o.stale ? '6<small>h</small> 40<small>m</small>' : '7<small>h</small> 12<small>m</small>'}</span>
-  <span class="when">${o.stale ? '00:05 → 07:10 · Fri 11 Dec' : '23:18 → 06:52'}</span>
+  <span class="num">${o.stale ? '6<small>h</small> 40<small>m</small>' : SLEPT[o.ready] ? SLEPT[o.ready][0] : '7<small>h</small> 12<small>m</small>'}</span>
+  <span class="when">${o.stale ? '00:05 → 07:10 · Fri 11 Dec' : SLEPT[o.ready] ? SLEPT[o.ready][1] : '23:18 → 06:52'}</span>
   <div class="stages" aria-hidden="true"><span class="deep" style="flex:84"></span><span class="rem" style="flex:98"></span><span class="light" style="flex:230"></span><span class="awake" style="flex:20"></span></div>
   <p class="stage-key"><span><b>Deep</b> 1 h 24</span><span><b>REM</b> 1 h 38</span><span><b>Light</b> 3 h 50</span><span><b>Awake</b> 20 m</span></p>
   <span class="avg" style="margin-top:4px">avg 6 h 58 m · 7 days</span></div>`;
-const heartTiles = (o) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">Resting heart rate</span><span class="num">${o.stale ? '61' : '58'}<small>bpm</small></span><span class="avg">avg 59 · 7 days</span></div>
-  <div class="tile${o.stale ? ' stale' : ''}"><span class="k">HRV</span><span class="num">${o.stale ? '36' : '42'}<small>ms</small></span><span class="avg">avg 40 · 7 days</span></div>`;
+const RT = {
+  normal: ['Normal', 2, 'All in your usual range'], well: ['Well rested', 3, 'Slept more, HRV up'], below: ['Below normal', 1, 'Slept less, HRV down'],
+  nosleep: ['Normal', 2, 'From your heart alone'], noheart: ['Normal', 2, 'From your sleep alone'], nonight: ['Normal', 2, 'No sleep recorded'],
+};
+const readyTile = (o) => {
+  const k = o.ready || (o.nosleep ? 'nosleep' : o.noheart ? 'noheart' : o.nonight ? 'nonight' : 'normal'), wide = o.noheart ? ' wide' : '';
+  const still = (num, why) => `<div class="tile rt${wide}"><span class="k">Ready to train</span><span class="num wait">${num}</span><span class="avg">${why}</span></div>`;
+  if (o.stale) return still('–', 'Reconnect to see it');
+  if (k === 'history') return still('9<small>of 14 nights</small>', `${A.readyMark(0, 18)}Learning your normal`);
+  if (k === 'waiting') return still('Waiting', 'Last night isn\u2019t synced');
+  const [word, level, why] = RT[k];
+  return `<a class="tile rt${wide}" href="1g-ready.html?state=${k === 'well' ? 'well' : k === 'below' ? 'filled' : 'nohrv'}" aria-haspopup="dialog"><span class="rt-h"><span class="k">Ready to train</span>${I('right')}</span><span class="num">${word}</span><span class="avg">${A.readyMark(level, 18)}${why}</span></a>`;
+};
+const SLEPT = { well: ['7<small>h</small> 55<small>m</small>', '22:41 → 06:56'], below: ['5<small>h</small> 40<small>m</small>', '00:48 → 06:48'] };
+const heartTiles = (o) => `<div class="tile${o.stale ? ' stale' : ''}"><span class="k">Resting heart rate</span><span class="num">${o.ready === 'waiting' ? '–' : `${o.stale ? '61' : '58'}<small>bpm</small>`}</span><span class="avg">avg 59 · 7 days</span></div>
+  ${readyTile(o)}`;
 const askTile = (what, wide) => `<div class="tile ask${wide ? ' wide' : ''}"><div><span class="k">${what}</span><p>Not allowed on Google's page.</p></div><button class="btn btn-secondary btn-sm">Allow</button></div>`;
 const addCard = () => `<div class="card add-sh" style="padding:var(--space-5) var(--space-4)"><div><p class="t-lg">Add sleep and heart rate</p>
   <p class="t-sm muted" style="margin-top:4px">Trackr can also read your sleep, resting heart rate and HRV, one value a day each, to show next to your gym days.</p></div>
@@ -175,6 +206,10 @@ K.mount({
   id: '3a', name: 'Activity', kind: 'page',
   states: [
     both('filled', 'Filled (7 days)', {}),
+    both('readywell', 'Ready: well rested', { ready: 'well' }),
+    both('readybelow', 'Ready: below normal', { ready: 'below' }),
+    both('readyhistory', 'Ready: not enough nights', { ready: 'history' }),
+    both('readywaiting', 'Ready: waiting for the night', { ready: 'waiting', nonight: true }),
     both('day', 'Day selected', { sel: 3 }),
     both('metricmenu', 'Metric menu open', { open: true }),
     both('running', 'Activity running', { running: true }),

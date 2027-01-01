@@ -62,6 +62,9 @@ const log = (o) => o.lift ? `<button class="btn btn-primary btn-big btn-block">$
 const bin = `<button class="icon-btn" aria-label="Delete activity">${I('trash')}</button>`;
 const over = (o, v) => o.ask === 'delete'
   ? W.overlay(v, 'Delete this activity?', `<div class="sh-head"><div class="grow"><h2>Delete this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-delete btn-block">${I('trash')}Delete activity</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
+  : o.ask === 'finish'
+    /* Finish asks first, so a stray touch never ends it (the maker, 2027-01-02). The clock runs on behind it; it ends when Finish activity is tapped. */
+    ? W.overlay(v, 'Finish this activity?', `<div class="sh-head"><div class="grow"><h2>Finish this activity?</h2><p>${o.kind} · ${o.t || (o.fresh ? '0:42' : '38:12')}${o.lift ? (o.fresh ? ' · no sets logged yet' : ' · 6 sets') : ''}</p></div></div><div class="ask"><button class="btn btn-primary btn-block">${I('stop')}Finish activity</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
   : o.ask === 'still'
     ? W.overlay(v, 'Still going?', `<div class="sh-head"><div class="grow"><h2>Still going?</h2><p>Push has run for 4 hours. Your last set was at 19:08.</p></div></div><div class="ask"><button class="btn btn-primary btn-block">End it at 19:08</button><button class="btn btn-secondary btn-block">Keep going</button></div>`) : '';
 const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${log(o)}${pair(o)}`, after: over(o, 'phone') });
@@ -76,7 +79,7 @@ K.mount({ id: '3c', name: 'Running', kind: 'page', states: [
   both('filled', 'Between sets', L), both('fresh', 'Just started', { ...L, fresh: true }), both('paused', 'Paused', { ...L, paused: true }),
   both('long', 'Over an hour', { ...L, t: '1:04:12', rest: '12:45' }),
   both('run', 'Running (no lifts)', { kind: 'Running', t: '24:08', from: '07:10' }), both('runpaused', 'Running, paused', { kind: 'Running', t: '24:08', paused: true }),
-  both('offline', 'Offline', { ...L, off: 6 }), both('delete', 'Delete', { ...L, ask: 'delete' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
+  both('offline', 'Offline', { ...L, off: 6 }), both('delete', 'Delete', { ...L, ask: 'delete' }), both('finish', 'Finish', { ...L, ask: 'finish' }), both('finishrun', 'Finish a run', { kind: 'Running', t: '24:08', from: '07:10', ask: 'finish' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
   bar('bar', 'The bar on other tabs', { trained: true }), bar('barpaused', 'The bar, paused', { trained: true }, true),
 ] });
 </script>

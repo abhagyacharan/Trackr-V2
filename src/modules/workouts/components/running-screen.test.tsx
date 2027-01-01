@@ -110,6 +110,15 @@ const button = (name: string | RegExp) => screen.getAllByRole('button', { name }
 const press_ = async (name: string | RegExp) => {
   await act(async () => void fireEvent.click(button(name)));
 };
+/** Finish, then yes to the question it asks. */
+async function finish() {
+  await press_('Finish');
+  const sheet = await screen.findByRole('dialog', { name: 'Finish this activity?' });
+  await act(
+    async () =>
+      void fireEvent.click(within(sheet).getByRole('button', { name: 'Finish activity' })),
+  );
+}
 const upserts = () => server.sent.flatMap((m) => (m.type === 'workout.upsert' ? [m.workout] : []));
 
 beforeEach(() => {
@@ -286,6 +295,45 @@ describe('3c nothing running', () => {
 });
 
 describe('Finish and Undo', () => {
+  it('asks first: Keep going changes nothing, and it ends at the yes, not at the first tap', async () => {
+    const w = running();
+    logged('18:30:00');
+    logged('18:36:48');
+    show();
+    await screen.findAllByText(/since your last set/);
+    await press_('Finish');
+    const sheet = await screen.findByRole('dialog', { name: 'Finish this activity?' });
+    expect(sheet.textContent).toContain('38:12');
+    expect(sheet.textContent).toContain('2 sets');
+    expect(server.sent).toEqual([]);
+    await act(
+      async () => void fireEvent.click(within(sheet).getByRole('button', { name: 'Keep going' })),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.workouts.get(w.id)?.endedAt).toBeNull();
+
+    await press_('Finish');
+    const again = await screen.findByRole('dialog', { name: 'Finish this activity?' });
+    at('18:50:00');
+    expect(again.textContent).toContain('50:00');
+    await act(
+      async () =>
+        void fireEvent.click(within(again).getByRole('button', { name: 'Finish activity' })),
+    );
+    await waitFor(() => expect(server.workouts.get(w.id)?.endedAt).toBe(T('18:50:00')));
+  });
+
+  it('a run is asked about by its time alone, and one question waits for the other', async () => {
+    running({ kind: 'running' });
+    show();
+    await screen.findAllByText('started 18:00');
+    await press_('Finish');
+    const sheet = await screen.findByRole('dialog', { name: 'Finish this activity?' });
+    expect(sheet.textContent).not.toContain('set');
+    at('22:20:00');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
   it('shows the summary in place, never an empty screen between, and Undo goes back', async () => {
     server.boot = { ...server.boot, chosenDayId: push.id }; // its first set recorded the day
     const w = running();
@@ -295,7 +343,7 @@ describe('Finish and Undo', () => {
     show();
     await screen.findAllByText(/since your last set/);
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
-    await press_('Finish');
+    await finish();
     await screen.findAllByText('Your first timed Push', undefined, { timeout: 5_000 });
     watch.disconnect();
     expect(seen.join()).not.toContain('Nothing is running');
@@ -325,7 +373,7 @@ describe('Finish and Undo', () => {
     await screen.findAllByText('Your rest clock starts with the first set');
     expect(screen.getAllByText(/Offline/).length).toBe(2);
     at('19:10:12');
-    await press_('Finish');
+    await finish();
     await screen.findAllByText(/32 minutes of weight training/);
     expect(server.workouts.size).toBe(0);
     const { pathname } = window.location;

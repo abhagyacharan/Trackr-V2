@@ -8,7 +8,7 @@
 // call while one runs shares it. Offline it does nothing.
 //
 // A copy cached before M6 has no `grants` and days without sleep and heart fields: the view
-// reads it as not granted, every value null (normaliseActivity).
+// reads it as not granted, every value null; one from before Ready to train has none (normaliseActivity).
 import { NO_HEALTH } from '@/modules/activity/empty';
 import type { ActivityDayDto, ActivityDto, HealthGrants } from '@/modules/activity/types';
 import type { OfflineEngine } from './engine';
@@ -35,6 +35,7 @@ export function normaliseActivity(d: ActivityDto): ActivityDto {
   const raw = d as Partial<ActivityDto> & ActivityDto;
   const complete =
     raw.grants != null &&
+    raw.ready !== undefined &&
     raw.connection?.grants != null &&
     raw.avg7 != null &&
     'sleepMin' in raw.avg7 &&
@@ -45,6 +46,7 @@ export function normaliseActivity(d: ActivityDto): ActivityDto {
     ...d,
     connection: { ...d.connection, grants: normaliseGrants(raw.connection?.grants ?? raw.grants) },
     grants,
+    ready: raw.ready ?? null,
     days: d.days.map(
       (day): ActivityDayDto =>
         ({ ...NO_HEALTH, ...(day as Partial<ActivityDayDto>) }) as ActivityDayDto,

@@ -29,7 +29,7 @@ Follows: specs `m1-core-loop.md` (sets, sync), `m3-activity.md` and `m6-sleep-he
 
 ### 3. Activity page tidy-up (3a)
 
-- Steps, active minutes, calories, distance, resting heart rate and HRV in one grid of six (2 across on the phone, 3 on desktop); sleep below on a row of its own.
+- Steps, active minutes, calories, distance, resting heart rate and Ready to train in one grid of six (2 across on the phone, 3 on desktop); sleep below on a row of its own. (Ready to train took HRV's tile on 2027-01-02; HRV stays in the chart, the day card and Ready's sheet.)
 - The chart's metric chips become a drop-down; 7 / 30 days stays a switch.
 
 ## Data (proposed)
@@ -62,6 +62,7 @@ Start, log sets, finish and see the summary, also offline; the timer survives a 
 - **One running activity per user is a database rule** (partial unique index on `user_id` where `ended_at is null`). If a second one arrives (another device, or an old queued write), nothing is rejected: the one started last keeps running and the other ends at its last set, or at the new one's start when it has none. Losing a timer at the gym is worse than a guessed end, which can be edited.
 - **Time** = end (or now) minus start minus pauses. Both are saved times, never a counter.
 - **Limits:** a start more than 5 minutes in the future is refused (`invalid_date`). A finish is capped at 24 hours after the start, by the client and the server, never refused. Pauses are in order, inside the activity and do not overlap; finishing closes an open pause.
+- **Finish asks first** ("Finish this activity?", 3c; the maker, 2027-01-02), every time, so a stray touch never ends an activity. The clock runs on behind the question; it ends when Finish activity is tapped. Undo stays.
 - **Undo finish** is the same `workout.upsert` with `endedAt: null`.
 - **Heart state** (server): no Google connection `none`; no heart scope `denied`; readings `full` or `sparse`; none yet and ended under 48 hours ago `waiting`; else `missing`.
 - **Sets belong by time:** `started_at <= logged_at <= ended_at`, own sets only. Editing the times changes which sets belong.

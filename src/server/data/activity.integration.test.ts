@@ -4,6 +4,7 @@ import { HEART_SCOPE, SLEEP_SCOPE } from '@/modules/activity/scopes';
 import type { ActivityDayValues, HealthDayValues } from '@/modules/activity/types';
 import { addDays } from '@/modules/today/dates';
 import { db } from '@/server/db';
+import { getTodayBootstrap } from '@/server/data/today';
 import { activityDay, googleConnection, healthDay, profile } from '@/server/db/schema';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import { addExercise, m, makeUser, sync } from '../../../tests/setup/lift-kit';
@@ -646,6 +647,51 @@ describe('getActivity: sleep and heart', () => {
     });
     // not connected: no grants, but stored days still read
     expect(a.grants).toEqual({ sleep: false, heart: false });
+  });
+
+  it('works out Ready to train from the 30 nights before today, and only what is allowed', async () => {
+    const u = await user();
+    await connect(u.userId, { scopes: `${ACTIVITY_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}` });
+    // The earliest night that counts is one day before the chart's first: 14 nights with it.
+    const nights = [
+      '2025-10-31',
+      ...Array.from({ length: 13 }, (_, i) => addDays('2025-11-17', i)),
+    ];
+    const days: Record<string, Partial<HealthDayValues>> = {
+      '2025-10-30': { sleepMin: 60, restingHr: 99, hrvMs: 5 }, // too old
+      '2025-11-30': { sleepMin: 340, restingHr: 57, hrvMs: 31 },
+    };
+    for (const d of nights) days[d] = { sleepMin: 430, restingHr: 57, hrvMs: 42 };
+    await upsertHealthDays(u.userId, days, SYNCED);
+
+    const a = await getActivity(u.userId, NOW);
+    expect(a.ready).toMatchObject({ state: 'ready', word: 'below', basedOn: 14 });
+    expect(a.days[0].date).toBe('2025-11-01');
+    // the same answer as Today's card
+    expect((await getTodayBootstrap(u.userId, '2025-11-30', NOW)).ready).toEqual(a.ready);
+
+    // another user with the same access sees none of these nights
+    const other = await user();
+    await connect(other.userId, { scopes: `${ACTIVITY_SCOPE} ${SLEEP_SCOPE} ${HEART_SCOPE}` });
+    expect((await getActivity(other.userId, NOW)).ready).toMatchObject({
+      state: 'history',
+      nights: 0,
+    });
+
+    // heart only: sleep is not looked at
+    await db
+      .update(googleConnection)
+      .set({ scopes: `${ACTIVITY_SCOPE} ${HEART_SCOPE}` })
+      .where(eq(googleConnection.userId, u.userId));
+    const heart = (await getActivity(u.userId, NOW)).ready;
+    expect(heart?.state === 'ready' && heart.metrics.map((x) => x.key)).toEqual(['hrv', 'rhr']);
+
+    // neither: none
+    await db
+      .update(googleConnection)
+      .set({ scopes: ACTIVITY_SCOPE })
+      .where(eq(googleConnection.userId, u.userId));
+    expect((await getActivity(u.userId, NOW)).ready).toBeNull();
   });
 
   it('never shows user B user A’s health days or grants', async () => {

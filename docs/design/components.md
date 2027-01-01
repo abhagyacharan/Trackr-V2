@@ -96,7 +96,7 @@
 | Activity row | 3a, 3e | ours (`workout-row.tsx`): links in a list, as 2a's rows | PRs in words as well as red |
 | Big clock and its totals | 3c | ours (`running-clock.tsx`): a `role="timer"` that re-renders alone once a second | time worked out from saved times, never counted up; NumberFlow would roll every second |
 | Training lists | 3c | 1a's `ExerciseRow` and the log sheet, in `running-view.tsx` | fades out under Log next set, plain fade |
-| Still going?, delete, edit times | 3c, 3d | `responsive-sheet` (`running-still-going.tsx`, `delete-sheet.tsx`, `edit-times-sheet.tsx`) | delete is the solid red button; times are native time fields |
+| Finish?, Still going?, delete, edit times | 3c, 3d | `responsive-sheet` (`finish-sheet.tsx`, `running-still-going.tsx`, `delete-sheet.tsx`, `edit-times-sheet.tsx`) | delete is the solid red button; times are native time fields; Finish always asks, its clock running on |
 | Summary cards | 3d | ours (`summary-view.tsx`), rows as 2b's | PRs in words as well as red |
 | Heart chart | 3d | ours (`heart-chart.tsx`), an SVG like the other charts | sets marked under the axis; Left / Right go through them; every state on `/dev/kit` |
 | Toast with Undo | 1b, habits | shadcn `sonner` | sits above the island |
@@ -113,6 +113,7 @@
 | BarChart (3a) | `src/components/charts/bar-chart.tsx`: one value per day as plate-blue bars with 4 px rounded tops, a dashed average line, an ink square under each gym day; tap or Left / Right (Home / End) choose a bar (the others dim); bars redraw in place (no grow-from-zero); a day without data draws no bar, a 0 a stub; viewBox follows the drawn width |
 | Muscle icons | six body-map figures, the trained muscle filled (DESIGN.md, redrawn 2026-12-17) |
 | Loaded bar | the signature loading indicator, already built |
+| Ready to train tile (3a) | `src/modules/today/components/ready-tile.tsx`: the 1a card's mark and word in a tile, opens the 1g sheet; ours, from the existing mark and sheet |
 | Ready strip (1g, M7) | `src/modules/today/components/ready-strip.tsx`: 14 days as dots on a zoomed scale, a shaded normal band, a dashed line at your normal, today labelled in text, a missing night as a dashed stub; a text summary for screen readers |
 | Sleep vs lift bars (2b, M7) | `src/modules/progress/components/sleep-lift.tsx`: two bars from a centre line (below / trend / above) in ink, each with its value and day count in text |
 | The website's stage and demos (0a Home) | `src/modules/landing/` (`site.md`): three.js for the plates and bar; the demos reuse Dial, SetChip, StreakCard, HabitTile, `toggle-group` and `switch` |
