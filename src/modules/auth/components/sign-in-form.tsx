@@ -12,7 +12,7 @@ import { useOnline } from '@/lib/use-online';
 import { attempt, type AuthFailure } from '../attempt';
 import { signInSchema } from '../schemas';
 import { useCountdown } from '../use-countdown';
-import { Alt, Announce, AuthFoot, FormBody, FormNote } from './chrome';
+import { Alt, Announce, AuthFoot, FormBody, FormNote, Or } from './chrome';
 import { GoogleButton } from './google-button';
 
 /** 0d: sign in with email and password (or Google). */
@@ -64,6 +64,12 @@ export function SignInForm({ google, next }: { google: boolean; next?: string })
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
       <FormBody>
+        {google ? (
+          <>
+            <GoogleButton next={next} disabled={!online || busy} onFail={(f) => setFailure(f)} />
+            <Or>or sign in with email</Or>
+          </>
+        ) : null}
         <TextField
           label="Email"
           id="email"
@@ -109,14 +115,6 @@ export function SignInForm({ google, next }: { google: boolean; next?: string })
         >
           {busy ? 'Signing in' : slowed ? `Try again in ${wait.left} s` : 'Sign in'}
         </Button>
-        {google ? (
-          <>
-            <div className="flex items-center gap-3 text-sm font-semibold text-muted before:h-[2px] before:flex-1 before:bg-hairline after:h-[2px] after:flex-1 after:bg-hairline">
-              or
-            </div>
-            <GoogleButton next={next} disabled={!online || busy} onFail={(f) => setFailure(f)} />
-          </>
-        ) : null}
         <Alt>
           New to Trackr? <Link href={`/signup${q}`}>Create an account</Link>
         </Alt>
