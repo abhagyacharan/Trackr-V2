@@ -34,7 +34,6 @@ import { EditTimesSheet } from './edit-times-sheet';
 import { ACTIVITY_HREF, HISTORY_HREF, showRunning } from './running-address';
 import { useUnits } from './running-data';
 import { Clock, Ellipsis, Trash } from './running-icons';
-import { RefusedNote } from './running-refused';
 import { SummaryHeart } from './summary-heart';
 import { fellText, lengthFact, restText, whenText } from './summary-text';
 
@@ -171,11 +170,6 @@ export function SummaryView({
               <p>Showing what this device last saved.</p>
             </Banner>
           ) : null}
-          <RefusedNote
-            refused={workout.refused}
-            onDismiss={workout.dismissRefused}
-            className="mb-[14px] lg:mb-5 lg:max-w-[680px]"
-          />
           <div className="lg:hidden">
             <p className="mx-1 mb-3 text-sm text-muted">{when}</p>
             {wentCard('')}

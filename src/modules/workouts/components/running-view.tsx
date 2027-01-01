@@ -32,7 +32,6 @@ import { BigClock, ClockText } from './running-clock';
 import { useTraining, useUnits, type Training } from './running-data';
 import { Pause, Play, Stop, Trash } from './running-icons';
 import { useLogging } from './running-log';
-import { RefusedNote } from './running-refused';
 import { StillGoing } from './running-still-going';
 
 const PANEL_H =
@@ -61,19 +60,10 @@ export function RunningView({ initialDate, timeZone }: { initialDate: string; ti
   const known = workout.running !== null || units !== null;
   const failed = useNoDataFailed(known, workout.status);
 
-  const refused = (
-    <RefusedNote
-      refused={workout.refused}
-      onDismiss={workout.dismissRefused}
-      className="mb-[14px] lg:mb-5 lg:max-w-[680px]"
-    />
-  );
-
   if (!w) {
     if (!known && !failed) return <RunningSkeleton />;
     return (
       <NotRunning offline={workout.status === 'offline'}>
-        {refused}
         {failed ? (
           <ErrorCard title="Couldn't load your activity" onRetry={day.retry} />
         ) : (
@@ -131,19 +121,16 @@ export function RunningView({ initialDate, timeZone }: { initialDate: string; ti
         lastSetAt={workout.lastSetAt}
         keptAt={workout.keptAt}
         notes={
-          <>
-            {day.signedOut ? (
-              <Banner
-                tone="warning"
-                action={{ label: 'Sign in', href: '/signin?next=%2Factivity%2Fnow' }}
-                className="mb-[14px] lg:mb-5 lg:max-w-[680px]"
-              >
-                <p>You&apos;re signed out</p>
-                <p>Sign in again to sync. This activity and its sets are kept on this phone.</p>
-              </Banner>
-            ) : null}
-            {refused}
-          </>
+          day.signedOut ? (
+            <Banner
+              tone="warning"
+              action={{ label: 'Sign in', href: '/signin?next=%2Factivity%2Fnow' }}
+              className="mb-[14px] lg:mb-5 lg:max-w-[680px]"
+            >
+              <p>You&apos;re signed out</p>
+              <p>Sign in again to sync. This activity and its sets are kept on this phone.</p>
+            </Banner>
+          ) : null
         }
         onPause={() => void workout.pause().catch(() => undefined)}
         onResume={() => void workout.resume().catch(() => undefined)}

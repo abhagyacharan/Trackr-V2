@@ -198,8 +198,12 @@ describe('3c the clocks', () => {
     show();
     await screen.findAllByText('Your rest clock starts with the first set');
     await waitFor(() => expect(getEngine(userId).view(DAY).status).toBe('ready'));
-    await act(() => new Promise((r) => setTimeout(r, 50)));
-    const before = rowRenders;
+    // The reads behind the page (list, sync) may still draw the rows once: count after they rest.
+    let before = -1;
+    while (before !== rowRenders) {
+      before = rowRenders;
+      await act(() => new Promise((r) => setTimeout(r, 250)));
+    }
     vi.setSystemTime(new Date(T('18:38:15')));
     await waitFor(() => expect(clock(/^Time/)).toBe('38:15'));
     expect(rowRenders).toBe(before);

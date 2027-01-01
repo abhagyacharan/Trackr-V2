@@ -24,7 +24,7 @@ vi.mock('@/components/ui/sonner', () => ({
   toast: { error: (...a: unknown[]) => toastError(...a) },
 }));
 
-import { AppShell, LOG_HREF, REFUSED_MESSAGE } from './app-shell';
+import { AppShell, CLOCK_MESSAGE, LOG_HREF, REFUSED_MESSAGE } from './app-shell';
 
 beforeAll(() => {
   // jsdom has no matchMedia; Motion asks it for reduced motion
@@ -174,11 +174,14 @@ describe('the running bar', () => {
 });
 
 describe('a refused activity change', () => {
-  it('is told in a toast, once, then dismissed', () => {
-    workout = { ...workout, refused: { id: 'w', error: 'invalid_date' } as UseWorkout['refused'] };
+  it.each([
+    ['invalid_date', CLOCK_MESSAGE],
+    ['not_found', REFUSED_MESSAGE],
+  ])('%s is told in a toast, once, then dismissed', (error, message) => {
+    workout = { ...workout, refused: { id: 'w', error } as UseWorkout['refused'] };
     render(<AppShell>x</AppShell>);
     expect(toastError).toHaveBeenCalledOnce();
-    expect(toastError.mock.calls[0][0]).toBe(REFUSED_MESSAGE);
+    expect(toastError.mock.calls[0][0]).toBe(message);
     expect(dismissRefused).toHaveBeenCalledOnce();
   });
 });

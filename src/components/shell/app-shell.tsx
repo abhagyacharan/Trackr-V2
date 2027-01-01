@@ -21,6 +21,9 @@ export const LOG_HREF = '/today?add=1';
 /** 3c: no running bar (it is the activity) and, on the phone, no tab island. */
 const NOW_PATH = '/activity/now';
 
+/** The likely one: a start from a phone whose clock runs ahead. */
+export const CLOCK_MESSAGE =
+  "Your activity couldn't be saved: this phone's clock seems to be ahead. Check its time, then try again.";
 export const REFUSED_MESSAGE =
   "A change to your activity couldn't be saved, so Trackr shows it as it was before. Your sets are safe.";
 
@@ -51,7 +54,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // A change the server refused for good would otherwise go back without a word.
   React.useEffect(() => {
     if (!refused) return;
-    toast.error(REFUSED_MESSAGE, { id: 'workout-refused', duration: 10_000 });
+    toast.error(refused.error === 'invalid_date' ? CLOCK_MESSAGE : REFUSED_MESSAGE, {
+      id: 'workout-refused',
+      duration: 10_000,
+    });
     dismissRefused();
   }, [refused, dismissRefused]);
 

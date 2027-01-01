@@ -316,17 +316,6 @@ describe('3d loading, errors and addresses', () => {
     show(summary());
     expect(screen.getByTestId('totals').textContent).toContain('970 lb in total');
   });
-
-  it('tells once that the server refused a change', async () => {
-    workout = {
-      ...workout,
-      refused: { id: ID, kind: 'weights', startedAt: T('17:31'), error: 'invalid_date' },
-    };
-    show(summary());
-    expect(screen.getByText(/clock seems to be ahead/)).toBeTruthy();
-    await click(screen.getByRole('button', { name: 'OK' }));
-    expect(workout.dismissRefused).toHaveBeenCalledOnce();
-  });
 });
 
 describe('3d menu', () => {
