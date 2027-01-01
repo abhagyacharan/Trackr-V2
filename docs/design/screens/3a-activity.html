@@ -87,8 +87,8 @@ M8 (added 2027-01-01, spec docs/specs/m8-workouts.md; replaces the layout notes 
   .metric-row .range button { min-width: 0; padding: 0 10px; min-width: var(--tap); }
   .tiles + .tiles { margin-top: var(--space-2); }
   .metric-row { position: relative; justify-content: space-between; }
-  .pickm { min-height: var(--tap); padding: 0 var(--space-3) 0 var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--well); display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; }
-  .mmenu { left: 0; top: calc(var(--tap) + var(--space-1)); width: 220px; z-index: var(--z-sticky); }
+  .pickm { min-height: var(--tap); padding: 0 var(--space-3) 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--well); display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; }
+  .mmenu { left: 0; top: calc(var(--tap) + var(--space-1)); width: 220px; z-index: var(--z-sheet); }
   .mmenu .row { min-height: var(--tap); border-radius: var(--radius-sm); font-weight: 700; }
   .mmenu .row .ico { color: var(--act); }
   .dayc .night { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 2px solid var(--background); }
@@ -165,8 +165,8 @@ const content = (o, w) => {
   return `${top}${tiles(o)}${sleepHeart(o)}<div style="margin-top:var(--space-3)">${chart(o, w)}</div>${day(o)}${recent(o)}`;
 };
 const title = (o) => `<div class="ptitle"><h1>Activity</h1><span class="meta">${meta(o)}</span></div>`;
-const phone = (o) => A.phoneTab({ active: 'Activity', dot: o.expired, off: o.off, after: o.running ? W.runBar() : '', body: `${title(o)}<div style="margin-top:16px">${o.loading ? '' : start(o)}${content(o, 334)}${o.connect || o.notlisted || o.nodata ? recent(o) : ''}</div>${o.connect || o.notlisted || o.loading || o.first ? '' : `<a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="4f-google-fitbit.html">${I('settings')}Manage Fitbit</a>`}` });
-const desk = (o) => A.desk({ active: 'Activity', dot: o.expired, off: o.off, after: o.running ? W.runBar() : '',
+const phone = (o) => A.phoneTab({ active: 'Activity', dot: o.expired, off: o.off, after: o.running ? W.runBar() : o.open ? '<div class="scrim blur-scrim"></div>' : '', body: `${title(o)}<div style="margin-top:16px">${o.loading ? '' : start(o)}${content(o, 334)}${o.connect || o.notlisted || o.nodata ? recent(o) : ''}</div>${o.connect || o.notlisted || o.loading || o.first ? '' : `<a class="btn btn-ghost btn-block" style="margin-top:var(--space-2)" href="4f-google-fitbit.html">${I('settings')}Manage Fitbit</a>`}` });
+const desk = (o) => A.desk({ active: 'Activity', dot: o.expired, off: o.off, after: o.running ? W.runBar() : o.open ? '<div class="scrim blur-scrim"></div>' : '',
   panel: `<h1 class="pt">Activity</h1><p class="date" style="margin-top:6px">${meta(o) || 'Fitbit not connected'}</p><p class="t-sm muted" style="margin-top:var(--space-5)">Steps, active minutes, calories, distance, sleep and heart from Fitbit, through Google. Gym days are marked.</p>${o.loading || o.running ? '' : `<div style="margin-top:var(--space-5)">${start(o)}</div>`}<a class="btn btn-secondary" style="margin-top:var(--space-1);align-self:flex-start" href="4f-google-fitbit.html?view=desktop">${I('settings')}Manage Fitbit</a>`,
   main: `<div class="col" style="max-width:${o.connect || o.notlisted || o.nodata ? '560px' : '960px'}">${content(o, 900)}${o.connect || o.notlisted || o.nodata ? recent(o) : ''}</div>` });
 const both = (key, label, o) => ({ key, label, phone: () => phone(o), desktop: () => desk(o) });

@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens drawn 2027-01-01 (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`), waiting for the maker's approval. No code yet. Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Next: the build plan. No code yet. Live heart rate is out (decisions 2027-01-01).
 
 ## Goal
 
@@ -13,7 +13,7 @@ Follows: specs `m1-core-loop.md` (sets, sync), `m3-activity.md` and `m6-sleep-he
 ### 1. Start and run
 
 - **Start activity** on Activity (3a). Presets: weight training (first, the default), running, walking, cycling, swimming, badminton, other.
-- **Running screen:** elapsed time, pause, finish, discard (asks first). One activity at a time.
+- **Running screen:** elapsed time, pause, finish, delete activity (asks first; the same words as on the summary). One activity at a time.
 - **Weight training** also shows the day's lifts with last time's numbers and opens the existing log sheet; time since the last set; sets done and total weight so far.
 - The timer is worked out from saved start and pause times, so closing the app, locking the phone or a restart never loses it. Starting, pausing and finishing work offline.
 - While one is running, every tab shows a small bar that leads back to it.

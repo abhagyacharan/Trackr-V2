@@ -30,7 +30,7 @@ Notes (M8, spec docs/specs/m8-workouts.md section 1):
 <script>
 const { I } = A;
 const kinds = (sel, sub) => `<div class="kinds" role="radiogroup" aria-label="Activity">${W.KINDS.map((k, i) => `<button class="choice" role="radio" aria-checked="${k === sel}"><span class="grow"><span class="nm">${k}</span>${i === 0 ? `<span class="sub" style="display:block">${sub}</span>` : ''}</span><span class="radio" aria-hidden="true"></span></button>`).join('')}</div>`;
-const sheet = (sel = 'Weight training', sub = 'Push · Day 1 of 6') => `<div class="sh-head"><div class="grow"><h2>Start activity</h2></div><button class="btn btn-ghost">Close</button></div>${kinds(sel, sub)}<button class="btn btn-primary btn-pill btn-block">${I('play')}Start</button>`;
+const sheet = (sel = 'Weight training', sub = 'Push · Day 1 of 6') => `<div class="sh-head"><div class="grow"><h2>Start activity</h2></div><button class="btn btn-ghost">Close</button></div>${kinds(sel, sub)}<button class="btn btn-primary btn-big btn-block">${I('play')}Start</button>`;
 const st = (key, label, sel, sub, back = 'filled') => ({ key, label, backdrop: { phone: () => A.back('3a-activity.html', back, 'phone'), desktop: () => A.back('3a-activity.html', back, 'desktop') }, content: () => sheet(sel, sub) });
 K.mount({ id: '3b', name: 'Start activity', kind: 'sheet', label: 'Start activity', states: [
   st('filled', 'Weight training'), st('other', 'Another activity', 'Badminton'), st('nosplit', 'Rest day or no split', undefined, 'Any lifts you log'), st('offline', 'Offline', undefined, undefined, 'offline'),

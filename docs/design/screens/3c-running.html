@@ -36,6 +36,10 @@ Notes (M8, spec docs/specs/m8-workouts.md section 1):
   .panel .clock { text-align: left; }
   .panel .acts { display: grid; gap: var(--space-2); }
   [data-theme="light"] .panel .btn-secondary { background: var(--surface); }
+  /* the lifts scroll on under the buttons: they blur, then fade out, and are gone at Log next set */
+  .scr .footbar { position: absolute; left: 0; right: 0; bottom: 0; background: none; z-index: var(--z-sticky); }
+  .scr .footbar .pblur { top: -76px; z-index: -1; }
+  .scr .body.no-dock { padding-bottom: 232px; }
   .ask { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
 </style>
 </head>
@@ -54,13 +58,13 @@ const clock = (o) => {
 const facts = (o) => o.lift ? `<div class="facts"><span><b class="num">${o.t || (o.fresh ? '0:42' : '38:12')}</b><br>time</span><span><b class="num">${o.fresh ? 0 : 6}</b><br>sets</span><span><b class="num">${o.fresh ? '0' : '960'}</b><br>kg in total</span></div>` : '';
 const list = (o) => o.lift ? A.exList(EX, { trained: !o.fresh, pending: o.off !== undefined }) : '';
 const pair = (o) => `<div class="pair"><button class="btn btn-secondary">${I(o.paused ? 'play' : 'pause')}${o.paused ? 'Resume' : 'Pause'}</button>${o.lift ? `<button class="btn btn-secondary">${I('stop')}Finish</button>` : `<button class="btn btn-primary">${I('stop')}Finish</button>`}</div>`;
-const log = (o) => o.lift ? `<button class="btn btn-primary btn-pill btn-block">${o.fresh ? 'Log first set' : 'Log next set'}</button>` : '';
-const bin = `<button class="icon-btn" aria-label="Discard this activity">${I('trash')}</button>`;
-const over = (o, v) => o.ask === 'discard'
-  ? W.overlay(v, 'Discard this activity?', `<div class="sh-head"><div class="grow"><h2>Discard this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-danger btn-block">Discard</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
+const log = (o) => o.lift ? `<button class="btn btn-primary btn-big btn-block">${o.fresh ? 'Log first set' : 'Log next set'}</button>` : '';
+const bin = `<button class="icon-btn" aria-label="Delete activity">${I('trash')}</button>`;
+const over = (o, v) => o.ask === 'delete'
+  ? W.overlay(v, 'Delete this activity?', `<div class="sh-head"><div class="grow"><h2>Delete this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-delete btn-block">${I('trash')}Delete activity</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
   : o.ask === 'still'
     ? W.overlay(v, 'Still going?', `<div class="sh-head"><div class="grow"><h2>Still going?</h2><p>Push has run for 4 hours. Your last set was at 19:08.</p></div></div><div class="ask"><button class="btn btn-primary btn-block">End it at 19:08</button><button class="btn btn-secondary btn-block">Keep going</button></div>`) : '';
-const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${log(o)}${pair(o)}`, after: over(o, 'phone') });
+const phone = (o) => A.phoneSub({ title: o.kind, back: 'Back, keeps running', actions: bin, off: o.off ?? null, body: `${clock(o)}${facts(o)}${list(o)}`, foot: `${o.lift ? W.pblur() : ''}${log(o)}${pair(o)}`, after: over(o, 'phone') });
 const desk = (o) => A.desk({ active: 'Activity', off: o.off ?? null,
   panel: `<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="pt">${o.kind}</h1>${bin}</div>${clock(o)}${facts(o)}<div class="acts">${log(o)}${pair(o)}</div>`,
   main: o.lift ? `<div class="main-head"><h2>Workout</h2></div><div class="col">${list(o)}</div>` : `<div class="col"><div class="empty"><p class="t-base">${o.kind} is being timed</p><p class="t-sm muted">Finish when you are done. Heart rate arrives after your Fitbit syncs.</p></div></div>`, after: over(o, 'desktop') });
@@ -72,7 +76,7 @@ K.mount({ id: '3c', name: 'Running', kind: 'page', states: [
   both('filled', 'Between sets', L), both('fresh', 'Just started', { ...L, fresh: true }), both('paused', 'Paused', { ...L, paused: true }),
   both('long', 'Over an hour', { ...L, t: '1:04:12', rest: '12:45' }),
   both('run', 'Running (no lifts)', { kind: 'Running', t: '24:08', from: '07:10' }), both('runpaused', 'Running, paused', { kind: 'Running', t: '24:08', paused: true }),
-  both('offline', 'Offline', { ...L, off: 6 }), both('discard', 'Discard', { ...L, ask: 'discard' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
+  both('offline', 'Offline', { ...L, off: 6 }), both('delete', 'Delete', { ...L, ask: 'delete' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
   bar('bar', 'The bar on other tabs', { trained: true }), bar('barpaused', 'The bar, paused', { trained: true }, true),
 ] });
 </script>

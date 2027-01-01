@@ -58,7 +58,8 @@ window.W = (() => {
   };
 
   /* every tab while an activity runs: above the island on the phone, at the bottom of the panel on desktop */
-  const runBar = (kind = 'Push', time = '38:12', rest = '1:24', paused = false) => `<a class="runbar" href="3c-running.html" aria-label="Back to ${kind}, ${paused ? 'paused at' : 'running for'} ${time}"><span class="live${paused ? ' off' : ''}" aria-hidden="true">${I(paused ? 'pause' : 'clock')}</span><span class="grow"><b>${kind}</b><span>${paused ? 'Paused' : rest ? `Last set ${rest} ago` : 'Running'}</span></span><span class="num">${time}</span>${I('right')}</a>`;
+  const pblur = (cls = '') => `<div class="pblur ${cls}" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`;
+  const runBar = (kind = 'Push', time = '38:12', rest = '1:24', paused = false) => `${pblur('runblur')}<a class="runbar" href="3c-running.html" aria-label="Back to ${kind}, ${paused ? 'paused at' : 'running for'} ${time}"><span class="live${paused ? ' off' : ''}" aria-hidden="true">${I(paused ? 'pause' : 'clock')}</span><span class="grow"><b>${kind}</b><span>${paused ? 'Paused' : rest ? `Last set ${rest} ago` : 'Running'}</span></span><span class="num">${time}</span>${I('right')}</a>`;
 
   const PAST = [
     { k: 'Push', d: 'Today, 17:31', t: '1 h 04', m: '19 sets · 3,605 kg', pr: 1 },
@@ -73,5 +74,5 @@ window.W = (() => {
   const pastRow = (p) => `<a class="row wk" href="3d-summary.html${p.run ? '?state=run' : ''}"><span class="grow"><span class="nm">${p.k}</span><span class="sub">${p.d}</span></span><span class="wv"><span class="num">${p.t}</span><small>${p.m}${p.pr ? ` · <b>${p.pr} PR${p.pr > 1 ? 's' : ''}</b>` : ''}</small></span>${I('right')}</a>`;
 
   const overlay = (v, label, html) => `<div class="scrim"></div><section class="${v === 'desktop' ? 'dialog' : 'sheet'}" role="dialog" aria-modal="true" aria-label="${label}"><div class="grab" aria-hidden="true"></div>${html}</section>`;
-  return { KINDS, LIFTS, SETS, HR, RUN, stats, runStats, hrChart, runBar, PAST, pastRow, overlay };
+  return { KINDS, LIFTS, SETS, HR, RUN, stats, runStats, hrChart, pblur, runBar, PAST, pastRow, overlay };
 })();

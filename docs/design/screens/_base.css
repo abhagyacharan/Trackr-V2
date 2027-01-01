@@ -480,6 +480,24 @@ html.bare *, html.bare *::before, html.bare *::after { animation-duration: 0s !i
 
 /* ---------- M8 workouts (added 2027-01-01) ---------- */
 .chart .ln.hr { stroke: var(--act); stroke-width: 2; }
+.btn-big { min-height: 58px; font-size: var(--text-lg); font-weight: 800; }   /* the one main action, square with soft corners like every other button (the maker, 2027-01-01) */
+.btn-delete { background: var(--pr-fill); color: var(--on-pr); }   /* solid red, white text */
+/* a menu is open: the page behind it dims and blurs, tab bar included; a tap on it closes the menu */
+.blur-scrim { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* progressive blur, the soft edge phone apps put behind floating bars: six layers, each stronger than the last and starting lower,
+   so the page goes from sharp to gone with no line and no ghost of the sharp text. --ramp is how far it takes. */
+.pblur { --ramp: 88px; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.pblur i { position: absolute; inset: 0; }
+.pblur i:nth-child(1) { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0), #000 calc(var(--ramp) * 0.2)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0), #000 calc(var(--ramp) * 0.2)); }
+.pblur i:nth-child(2) { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0.12), #000 calc(var(--ramp) * 0.34)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0.12), #000 calc(var(--ramp) * 0.34)); }
+.pblur i:nth-child(3) { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0.26), #000 calc(var(--ramp) * 0.5)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0.26), #000 calc(var(--ramp) * 0.5)); }
+.pblur i:nth-child(4) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0.42), #000 calc(var(--ramp) * 0.66)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0.42), #000 calc(var(--ramp) * 0.66)); }
+.pblur i:nth-child(5) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0.56), #000 calc(var(--ramp) * 0.82)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0.56), #000 calc(var(--ramp) * 0.82)); }
+.pblur i:nth-child(6) { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); -webkit-mask-image: linear-gradient(transparent calc(var(--ramp) * 0.7), #000 calc(var(--ramp) * 1)); mask-image: linear-gradient(transparent calc(var(--ramp) * 0.7), #000 calc(var(--ramp) * 1)); }
+.pblur::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, color-mix(in srgb, var(--background) 70%, transparent) var(--ramp)); }
+/* behind the running bar: starts above it, full by its top edge, and runs on under the tab bar (which stays sharp) */
+.runblur { height: calc(100px + var(--row) + 72px); z-index: calc(var(--z-dock) - 1); }
+.desk .runblur { display: none; }   /* the desktop panel has nothing behind the bar */
 /* an activity is running: the way back to it, on every tab */
 .runbar { position: absolute; left: 14px; right: 14px; bottom: 100px; z-index: var(--z-dock); display: flex; align-items: center; gap: var(--space-3); min-height: var(--row); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--act-fill); color: var(--on-act); text-decoration: none; }
 .runbar .grow { flex: 1; min-width: 0; display: grid; font-size: var(--text-sm); line-height: var(--leading-sm); }
