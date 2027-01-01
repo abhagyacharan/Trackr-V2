@@ -109,8 +109,8 @@ export function ConnectCard({
         Connect Fitbit
       </h2>
       <p className="mt-1 text-sm text-muted">
-        See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day
-        through Google, and nothing else.
+        See your steps, sleep and heart next to your gym days. Trackr reads only what is listed
+        here, through Google.
       </p>
       <ul className="mt-3 grid gap-2 text-sm">
         <li className="flex items-center gap-2">

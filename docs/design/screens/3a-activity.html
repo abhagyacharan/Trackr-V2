@@ -140,7 +140,7 @@ const day = (o) => o.sel === 3
   : `<div class="dayc"><p class="b">Today so far</p><div class="vals"><span><b>8,412</b>steps</span><span><b>46</b>active min</span><span><b>2,384</b>kcal</span><span><b>6.1</b>km</span></div>${night(o, false)}<p class="lifts"><b>Gym day: Push</b><span class="muted"> · Push-ups, Incline dumbbell press</span></p></div>`;
 const connect = (o) => `<div class="card" style="padding:var(--space-5) var(--space-4)">
   <p class="t-lg">Connect Fitbit</p>
-  <p class="t-sm muted" style="margin-top:4px">See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day through Google, and nothing else.</p>
+  <p class="t-sm muted" style="margin-top:4px">See your steps, sleep and heart next to your gym days. Trackr reads only what is listed here, through Google.</p>
   <ul class="reads"><li class="yes">${I('check')}Steps, active minutes, calories, distance</li><li class="yes">${I('check')}Sleep, resting heart rate, HRV (you can untick these on Google's page)</li><li class="no">${I('x')}Heart rate only while you time an activity; never location, weight or anything else</li><li class="no">${I('trash')}Disconnect any time; it deletes the synced data</li></ul>
   ${o.err || ''}
   <button class="btn btn-act btn-block" style="margin-top:var(--space-5)"${o.off ? ' disabled' : ''}>${o.retry ? 'Try again' : 'Connect Fitbit'}</button>
