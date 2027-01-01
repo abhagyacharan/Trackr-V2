@@ -159,6 +159,8 @@ erDiagram
 | `google_connection` | `user_id` (PK) | `user_id` | yes (token revoked after the delete commits, best effort) | status and dates only, never tokens | tokens encrypted with `TOKEN_ENC_KEY`; separate from Better Auth's sign-in `account` row |
 | `activity_day` | `user_id` | `(user_id, date)` | yes; also on Google disconnect | yes | values as Google returns them, rounded to integers |
 | `health_day` (M6) | `user_id` | `(user_id, date)` | yes; also on Google disconnect, and a group's columns when its scope is withdrawn | yes (`healthDays`, `health_days.csv`) | the main night keyed by its wake date (asleep, in bed, deep, light, REM, awake minutes; bed and wake instants), resting heart rate (bpm) and HRV (ms, rounded); all nullable |
+| `workout` (M8) | `user_id` | `id` (client-made), `(id, user_id)`; one running per user (partial unique index where `ended_at is null`) | yes | yes (`workouts`, `workouts.csv`) | kind, start, end, pauses (jsonb), floating `date`; its sets are the `lift_set` rows logged inside it, no column on them |
+| `workout_heart` (M8) | `user_id` | `workout_id` (PK), composite FK `(workout_id, user_id)` | yes (cascade from `workout`); also on Google disconnect and when the heart scope is withdrawn | yes (`workoutHeart`, `workout_heart.csv`) | average, highest, active calories, one value per 15 s; only for the time of an activity |
 | Better Auth tables | `userId` | per the library | yes (cascade from `user`) | email, name, created date, sign-in methods | sessions in the DB; passwords hashed by Better Auth (see decisions: argon2id) |
 
 Derived, not stored: next-up day, streak, gym days per week, bests by rep count, charts. They are computed on read from `lift_set` and `workout_day` (a user has hundreds of rows, not millions).
@@ -187,6 +189,9 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `/progress` | 2a | yes | |
 | `/progress/[exerciseId]` | 2b (+ 2c) | yes | unknown or not-owned id → 9a (404) |
 | `/activity` | 3a | yes | `?connected=1` after consent; `?error=denied|not_tester` |
+| `/activity/now` | 3c | yes | the running activity; opens offline |
+| `/activity/history` | 3e | yes | |
+| `/activity/[workoutId]` | 3d | yes | unknown or not-owned id → 9a (404) |
 | `/settings` | 4a (+ 4h, 4i) | yes | |
 | `/settings/split` `/settings/split/[dayId]` | 4b, 4c | yes | |
 | `/settings/habits` `/settings/exercises` `/settings/google` | 4d, 4e, 4f (+ 4g) | yes | |
@@ -200,6 +205,8 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `/api/auth/*` | Better Auth (email sign-up/in, Google, verify, reset, sign-out) | Better Auth | anyone | Better Auth rate limits, DB storage: sign-in and sign-up 5 / min / IP, reset 3 / hour / email |
 | `GET /api/today?date=` | `date: YYYY-MM-DD` | `{ ok, data: TodayBootstrap }`: profile (units, tz, target), split days, chosen/next-up day, exercises with last session's sets and bests (by reps, e1RM), today's sets, habits and today's ticks, streak and this week's count, banners (verify, reconnect) | signed-in | 60 / min |
 | `POST /api/sync` | `{ mutations: Mutation[] (1..100) }`, see below | `{ ok, data: { applied: string[], rejected: { id, error }[], sets: { id, prKind, firstLog }[] } }` | signed-in, same-origin | 60 / min |
+| `GET /api/workouts?before=` | `before`: the last answer's `next` | `{ ok, data: { items: WorkoutRow[], next } }`, finished ones, newest first, 20 a page | signed-in | 60 / min |
+| `GET /api/workouts/[id]` | — | `{ ok, data: WorkoutSummary }`: the activity, the one before it, that morning's Ready, its sets, exercises and heart rate; 404 when missing or not owned | signed-in | 60 / min |
 | `GET /api/google/connect` | — | 302 to Google consent (state + PKCE in an httpOnly cookie, 10 min) | signed-in | 10 / hour |
 | `GET /api/google/callback` | `code`, `state` | 302 to `/activity?connected=1` or `?error=` | Google redirect | state must match |
 | `POST /api/activity/sync` | — | `{ ok, data: ActivitySyncResult }` (`{ status, lastSyncedAt, error }`) | signed-in, connected, same-origin | 1 per 5 min through `claimed_until` (a held claim returns the stored result) |
@@ -214,6 +221,8 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `set.delete` | `id` | delete if owned (missing = applied); recompute PR flags |
 | `habit.tick` | `habitId, date, done: boolean` | set state (insert or delete) |
 | `day.choose` | `date, splitDayId: uuid \| null` | upsert `workout_day.split_day_id` |
+| `workout.upsert` (M8) | `workout: { id, kind, startedAt, endedAt, pauses }` | the whole state, insert or update if owned; a second running one ends the earlier; new times drop its heart rate, which is read again |
+| `workout.delete` (M8) | `id` | delete if owned (missing = applied); its sets stay |
 
 ### Server actions
 
@@ -247,6 +256,7 @@ Reads for server-rendered screens are data functions in `src/server/data/` (`get
 | --- | --- | --- | --- | --- | --- | --- |
 | Google Health API v4 (`https://health.googleapis.com/v4`) | daily steps, active minutes, calories, distance | Our own OAuth code flow with PKCE, `access_type=offline`. Scope `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly` (one scope covers all four). Endpoint `POST /users/me/dataTypes/{steps \| active-minutes \| total-calories \| distance}/dataPoints:dailyRollUp` with civil-date `range` and `windowSizeDays: 1`; days are the device's local days | 300 requests / min per user; unverified apps 250 QPS total; ranges: 90 days for steps and distance, 14 days for calories and active minutes; 429 → back off with jitter | keep the last synced data, show "last synced …, Retry"; the job retries next tick after 15 min | Restricted scope: Testing mode allows 100 users. The refresh token in the codelab's sample expires in 604 799 s (7 days); weekly reconnect assumed. Going public needs OAuth verification and a yearly CASA assessment. Legacy Fitbit Web API off since 2026-11-02. Webhooks exist for steps and active minutes (backlog). Response shapes, units and the `ACCOUNT_NOT_LINKED` error: decisions 2026-12-14 (spike) | `spikes/health-api/` |
 | Google Health API v4, M6 | the main night (asleep, stages, bed and wake), daily resting heart rate, daily HRV | Same OAuth flow; connect asks for `googlehealth.sleep.readonly` and `googlehealth.health_metrics_and_measurements.readonly` too, both optional at consent (only the activity scope is required). `GET /users/me/dataTypes/sleep/dataPoints:reconcile` (filter on `sleep.interval.civil_end_time`, pageSize 25, all pages joined); `GET .../daily-resting-heart-rate/dataPoints` and `.../daily-heart-rate-variability/dataPoints` (filter on the civil `date`). A group is read only while its scope is granted | as above | a failed sleep or heart read keeps what was stored and is fetched again next run; the activity sync is not held back | Only a 403 with reason `ACCESS_TOKEN_SCOPE_INSUFFICIENT` (or a refresh response without the scope) means the person withdrew it: the scope is dropped and that group's columns cleared. Field names to confirm on the maker's Fitbit | spec `docs/specs/m6-sleep-heart.md` |
+| Google Health API v4, M8 | heart rate and active calories during an activity | The scopes already granted. `heart-rate` through `dataPoints:reconcile`, paged, reduced to one value per 15 s, and active energy for the same time range; after each sync, for activities that ended in the last 3 days and are not complete (at most 10 a sync, 30 s in all) | counts against the same quota | the summary says it is waiting; the daily sync is never held back | no new scope | the maker's first real activity |
 | Google OAuth (sign-in) | Continue with Google | Better Auth Google provider, scopes `openid email profile`; redirect `https://<host>/api/auth/callback/google` | — | email sign-in still works | Branding verification needs the domain verified in Search Console; sign-in scopes are not restricted | iPhone PWA sign-in: M0 on the real phone |
 | Resend | verification and reset emails, account-deleted email | API key, server only | free tier daily and monthly caps **(check)** | sign-up still works (verification banner stays); reset shows "Couldn't send, try again" | sending domain verified by DNS (SPF, DKIM) | M0 |
 | Cloudflare Tunnel | public hostname → `localhost:3100` | the VM's shared tunnel `oracle`; one cloudflared container with host networking in its own compose project (`~/oracle-tunnel`), not in any app (decisions 2026-12-14) | — | site down | add a public hostname route to the `oracle` tunnel | M0 |

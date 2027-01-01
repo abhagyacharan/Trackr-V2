@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HealthParseError, parseHrv, parseRestingHr, parseSleep } from './health';
+import {
+  HealthParseError,
+  parseActiveCalories,
+  parseHeartRate,
+  parseHrv,
+  parseRestingHr,
+  parseSleep,
+} from './health';
 
 // Shapes from developers.google.com/health (dataTypes sleep, daily-resting-heart-rate,
 // daily-heart-rate-variability; read 2026-12-18): `{ dataPoints: [{ name, dataSource, <type> }],
@@ -434,5 +441,65 @@ describe('parseHrv', () => {
     parseHrv({ dataPoints: [point('2026-12-18', 40)] }, onSkip);
     expect(onSkip).toHaveBeenLastCalledWith(0);
     expect(() => parseHrv('oops')).toThrow(HealthParseError);
+  });
+});
+
+describe('parseHeartRate', () => {
+  const point = (physicalTime: unknown, beatsPerMinute: unknown) => ({
+    heartRate: {
+      sampleTime: { physicalTime, utcOffset: '19800s' },
+      metadata: { motionContext: 'ACTIVE', sensorLocation: 'WRIST' },
+      beatsPerMinute,
+    },
+  });
+  const at = Date.parse('2027-01-02T10:00:05Z');
+
+  it('reads the instant and the int64 string, with nanoseconds or an offset', () => {
+    const json = {
+      dataPoints: [
+        point('2027-01-02T10:00:05Z', '121'),
+        point('2027-01-02T10:00:05.500000000Z', 122),
+        point('2027-01-02T15:30:05+05:30', '123'),
+      ],
+    };
+    expect(parseHeartRate(json)).toEqual([
+      { at, bpm: 121 },
+      { at: at + 500, bpm: 122 },
+      { at, bpm: 123 },
+    ]);
+    expect(parseHeartRate({})).toEqual([]);
+  });
+
+  it('skips and counts broken points; drops values outside 20..250 without counting them', () => {
+    const onSkip = vi.fn();
+    const json = {
+      dataPoints: [
+        point('not a time', '100'),
+        point('2027-01-02T10:00:05Z', 'fast'),
+        point('2027-01-02T10:00:05Z', null),
+        { heartRate: { beatsPerMinute: '100' } },
+        { steps: { count: '4' } },
+        null,
+        ...['0', '19', '20', '250', '251'].map((v) => point('2027-01-02T10:00:05Z', v)),
+      ],
+    };
+    expect(parseHeartRate(json, onSkip).map((r) => r.bpm)).toEqual([20, 250]);
+    expect(onSkip.mock.calls).toEqual([[6]]);
+    expect(() => parseHeartRate({ dataPoints: 'no' })).toThrow(HealthParseError);
+  });
+});
+
+describe('parseActiveCalories', () => {
+  const window = { startTime: '2027-01-02T10:00:00Z', endTime: '2027-01-02T10:30:00Z' };
+  const points = (...values: unknown[]) => ({
+    rollupDataPoints: values.map((v) => ({ ...window, ...(v as object) })),
+  });
+
+  it('rounds the sum; no window, no value and 0 are null', () => {
+    expect(parseActiveCalories(points({ activeEnergyBurned: { kcalSum: 219.6 } }))).toBe(220);
+    expect(parseActiveCalories({})).toBeNull();
+    expect(parseActiveCalories(points({}))).toBeNull();
+    expect(parseActiveCalories(points({ activeEnergyBurned: { kcalSum: 0 } }))).toBeNull();
+    expect(() => parseActiveCalories(points({ activeEnergyBurned: {} }))).toThrow(HealthParseError);
   });
 });

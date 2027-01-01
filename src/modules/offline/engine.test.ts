@@ -182,6 +182,28 @@ describe('OfflineEngine failures', () => {
     await e.close();
   });
 
+  it('a batch the server finds too big goes at once in smaller ones, in order', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }), online: false });
+    const e = h.make();
+    await e.ready;
+    const ids = Array.from(
+      { length: 10 },
+      (_, i) => e.logSet({ exerciseId: ex.id, date: DATE, weightG: 1000 + i, reps: 5 }).id,
+    );
+    await e.sync();
+    h.server.sync = (muts) =>
+      muts.length > 3 ? { status: 413, body: { ok: false } } : ok(applyAll(muts));
+    h.state.online = true;
+    await settle(e);
+    expect(h.server.syncCalls.map((c) => c.length)).toEqual([10, 5, 3, 3, 3, 1]);
+    expect(
+      h.server.syncCalls.slice(2).flatMap((c) => c.map((x) => x.type === 'set.upsert' && x.set.id)),
+    ).toEqual(ids);
+    expect(e.view(DATE).pending).toBe(0);
+    await e.close();
+  });
+
   it('waits for Retry-After on 429, caps backoff at a minute, and keeps the queue on 401', async () => {
     const ex = exercise();
     const h = harness({ boot: bootstrap({ exercises: [ex] }), online: false });
@@ -511,6 +533,37 @@ describe('OfflineEngine flush (sign-out)', () => {
 });
 
 describe('OfflineEngine across tabs', () => {
+  it('a set logged while the queue is being read from storage never leaves the screen', async () => {
+    const ex = exercise();
+    const h = harness({ boot: bootstrap({ exercises: [ex] }) });
+    const real = await openStore(h.userId);
+    let onRead: (() => void) | null = null;
+    const e = h.make({
+      store: Promise.resolve({
+        ...real,
+        async load() {
+          const stored = await real.load();
+          onRead?.(); // after the read, before the engine takes it over
+          return stored;
+        },
+      }),
+    });
+    await settle(e);
+    const gone = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 50_000, reps: 5 }).id;
+    await e.flushWrites();
+    h.state.online = false;
+    await e.sync();
+    let id = '';
+    onRead = () => {
+      onRead = null;
+      id = e.logSet({ exerciseId: ex.id, date: DATE, weightG: 60_000, reps: 5 }).id;
+      e.deleteSet(gone);
+    };
+    await e.refreshFromStore();
+    expect(e.view(DATE).data?.todaySets.map((s) => s.id)).toEqual([id]);
+    await e.close();
+  });
+
   const upsertsOf = (calls: Mutation[][], id: string) =>
     calls.flat().filter((m) => m.type === 'set.upsert' && m.set.id === id);
 

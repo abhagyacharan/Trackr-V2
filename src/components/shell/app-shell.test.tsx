@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UseWorkout } from '@/modules/offline/use-workouts';
 
 let pathname = '/today';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -12,7 +13,18 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import { AppShell, LOG_HREF } from './app-shell';
+const NOW = Date.parse('2026-12-13T18:09:00Z');
+const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
+
+let workout: Partial<UseWorkout>;
+const dismissRefused = vi.fn();
+vi.mock('@/modules/offline/use-workouts', () => ({ useWorkout: () => workout }));
+const toastError = vi.fn();
+vi.mock('@/components/ui/sonner', () => ({
+  toast: { error: (...a: unknown[]) => toastError(...a) },
+}));
+
+import { AppShell, CLOCK_MESSAGE, LOG_HREF, REFUSED_MESSAGE } from './app-shell';
 
 beforeAll(() => {
   // jsdom has no matchMedia; Motion asks it for reduced motion
@@ -27,7 +39,34 @@ beforeAll(() => {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
 });
-afterEach(() => cleanup());
+beforeEach(() => {
+  pathname = '/today';
+  workout = { running: null, title: null, lastSetAt: null, refused: null, dismissRefused };
+  dismissRefused.mockReset();
+  toastError.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** Runs for 38:12, its last set 1:24 ago. */
+function running(pauses: { from: string; to: string | null }[] = [], kind = 'weights') {
+  workout = {
+    ...workout,
+    running: {
+      id: 'w',
+      kind,
+      date: '2026-12-13',
+      startedAt: ago(2292),
+      endedAt: null,
+      pauses,
+    } as UseWorkout['running'],
+    title: 'Push',
+    lastSetAt: ago(84),
+  };
+}
+const bar = () => document.querySelector('[data-run-bar]');
 
 function island() {
   return document.querySelector('[data-island]')!;
@@ -78,5 +117,71 @@ describe('AppShell', () => {
     pathname = '/dev/kit/shell';
     render(<AppShell>x</AppShell>);
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+});
+
+describe('the running bar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  it('is not there when nothing runs', () => {
+    render(<AppShell>x</AppShell>);
+    expect(bar()).toBeNull();
+    expect(document.querySelector('[data-run-fade]')).toBeNull();
+    expect(screen.getByRole('main').className).not.toContain('var(--row)');
+  });
+
+  it('leads back to it, ticks once a second, and leaves room under the page', () => {
+    running();
+    render(<AppShell>x</AppShell>);
+    const link = screen.getByRole('link', { name: 'Back to Push, Last set 1:24 ago, 38:12' });
+    expect(link.getAttribute('href')).toBe('/activity/now');
+    expect(link.textContent).toContain('Last set 1:24 ago');
+    expect(screen.getByRole('main').className).toContain('var(--row)');
+    // the fade is plain: no blur
+    expect(document.querySelector('[data-run-fade]')!.className).not.toContain('blur');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(link.getAttribute('aria-label')).toBe('Back to Push, Last set 1:25 ago, 38:13');
+    expect(link.textContent).toContain('Last set 1:25 ago');
+  });
+
+  it('paused: said in words, and the clock waits', () => {
+    running([{ from: ago(60), to: null }]);
+    render(<AppShell>x</AppShell>);
+    const link = screen.getByRole('link', { name: 'Back to Push, Paused, 37:12' });
+    expect(link.textContent).toContain('Paused');
+    act(() => vi.advanceTimersByTime(5000));
+    expect(link.getAttribute('aria-label')).toBe('Back to Push, Paused, 37:12');
+  });
+
+  it('another kind has no rest clock', () => {
+    running([], 'running');
+    render(<AppShell>x</AppShell>);
+    expect(bar()!.textContent).toContain('Running');
+    expect(bar()!.textContent).not.toContain('Last set');
+  });
+
+  it('on /activity/now: no bar, and no tab island on the phone (the panel keeps its tabs)', () => {
+    running();
+    pathname = '/activity/now';
+    render(<AppShell>x</AppShell>);
+    expect(bar()).toBeNull();
+    expect(document.querySelector('[data-island]')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+});
+
+describe('a refused activity change', () => {
+  it.each([
+    ['invalid_date', CLOCK_MESSAGE],
+    ['not_found', REFUSED_MESSAGE],
+  ])('%s is told in a toast, once, then dismissed', (error, message) => {
+    workout = { ...workout, refused: { id: 'w', error } as UseWorkout['refused'] };
+    render(<AppShell>x</AppShell>);
+    expect(toastError).toHaveBeenCalledOnce();
+    expect(toastError.mock.calls[0][0]).toBe(message);
+    expect(dismissRefused).toHaveBeenCalledOnce();
   });
 });

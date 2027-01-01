@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Live heart rate test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; padding: 20px 16px 40px; max-width: 520px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; }
+  #bpm { font-size: 72px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-weight: 700; min-height: 48px; width: 100%; margin: 0 0 8px; border-radius: 10px; border: 1px solid; }
+  ol { list-style: none; padding: 0; margin: 12px 0; }
+  li { padding: 8px 0; border-bottom: 1px solid #8884; }
+  li b { float: right; }
+  li[data-s="ok"] b { color: #16833b; }
+  li[data-s="fail"] b { color: #d12c2c; }
+  #result { font-weight: 700; padding: 12px; border: 2px solid; border-radius: 10px; }
+  pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Live heart rate test</h1>
+<p>Turn on Share heart rate in Google Health, then tap Start. Nothing is saved or sent anywhere.</p>
+<div id="bpm">--</div>
+<p id="stats">No readings yet</p>
+<button id="start">Start: bands sharing heart rate</button>
+<button id="all">Start: show every Bluetooth device</button>
+<button id="stop">Stop and let go of the band</button>
+<button id="copy">Copy the log</button>
+<ol id="steps"></ol>
+<p id="result" role="status">Not started</p>
+<pre id="log"></pre>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const STEPS = [
+  ['pick', 'Pick the band'],
+  ['connect', 'Connect to it'],
+  ['service', 'Find its heart rate service'],
+  ['char', 'Find the heart rate reading'],
+  ['notify', 'Turn on live readings'],
+  ['first', 'First reading arrives'],
+];
+const MEANING = {
+  pick: 'No band was picked, or Chrome could not open the list.',
+  connect: 'The phone cannot open a connection to the band. It may be busy with another app, or no longer sharing.',
+  service: 'Connected, but the band is not offering heart rate to Chrome.',
+  char: 'The heart rate service is there, but its reading is missing.',
+  notify: 'Connected, but the band did not start live readings. It may be waiting for approval in Google Health or for pairing to finish.',
+  first: 'Everything connected, but the band sent no readings. It may not be sharing, or may not be reading your wrist.',
+};
+let device, t0 = 0, count = 0, last = 0, maxGap = 0, hiddenCount = 0, lines = [], run = 0, silence, wake;
+
+function log(msg) {
+  const t = t0 ? ((Date.now() - t0) / 1000).toFixed(1) : '0.0';
+  lines.push(t + 's  ' + msg);
+  $('log').textContent = lines.slice(-120).join('\n');
+}
+function mark(key, state, text) {
+  const li = $('s-' + key);
+  li.dataset.s = state;
+  li.querySelector('b').textContent = text;
+}
+function reset() {
+  clearTimeout(silence);
+  count = last = maxGap = hiddenCount = 0;
+  lines = [];
+  t0 = Date.now();
+  $('bpm').textContent = '--';
+  $('stats').textContent = 'No readings yet';
+  $('steps').innerHTML = STEPS.map(([k, l]) => `<li id="s-${k}">${l} <b>waiting</b></li>`).join('');
+}
+function limit(promise, seconds) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, no) => { timer = setTimeout(() => no(new Error('No answer after ' + seconds + ' s')), seconds * 1000); }),
+  ]).finally(() => clearTimeout(timer));
+}
+async function step(key, fn, seconds) {
+  mark(key, 'run', 'working');
+  log('START ' + key);
+  const from = Date.now();
+  try {
+    const value = await (seconds ? limit(fn(), seconds) : fn());
+    mark(key, 'ok', 'OK ' + ((Date.now() - from) / 1000).toFixed(1) + ' s');
+    log('OK ' + key);
+    return value;
+  } catch (e) {
+    if (e.step) throw e;
+    mark(key, 'fail', 'stuck');
+    log('FAIL ' + key + ': ' + e.name + ': ' + e.message);
+    e.step = key;
+    throw e;
+  }
+}
+function parse(v) {
+  const f = v.getUint8(0);
+  let i = f & 1 ? 3 : 2;
+  const bpm = f & 1 ? v.getUint16(1, true) : v.getUint8(1);
+  if (f & 8) i += 2;
+  let rr = 0;
+  if (f & 16) for (; i + 1 < v.byteLength; i += 2) rr++;
+  return { bpm, rr, contact: f & 4 ? (f & 2 ? 'yes' : 'no') : 'not reported' };
+}
+function onReading(e, first) {
+  const r = parse(e.target.value), now = Date.now();
+  if (last) {
+    const gap = now - last;
+    maxGap = Math.max(maxGap, gap);
+    if (gap > 5000) log('GAP ' + (gap / 1000).toFixed(1) + ' s without readings');
+  }
+  last = now;
+  count++;
+  if (document.hidden) hiddenCount++;
+  $('bpm').textContent = r.bpm;
+  $('stats').textContent = `${count} readings, longest gap ${(maxGap / 1000).toFixed(1)} s, ${hiddenCount} while locked or hidden`;
+  if (count <= 3 || count % 30 === 0) log(`READING #${count} ${r.bpm} bpm, skin contact ${r.contact}, beat intervals ${r.rr}`);
+  clearTimeout(silence);
+  silence = setTimeout(() => log('SILENT for 10 s'), 10000);
+  first(r);
+}
+function letGo(why) {
+  clearTimeout(silence);
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+  if (device) { device.gatt.disconnect(); log('LET GO of the band: ' + why); }
+}
+async function start(all) {
+  const id = ++run;
+  letGo('new start');
+  device = null;
+  reset();
+  $('result').textContent = 'Working...';
+  log(navigator.userAgent);
+  try {
+    if (!navigator.bluetooth) throw Object.assign(new Error('This browser has no Web Bluetooth. Use Chrome on Android.'), { step: 'pick' });
+    const extra = ['heart_rate', 'battery_service', 'device_information'];
+    device = await step('pick', () => navigator.bluetooth.requestDevice(all
+      ? { acceptAllDevices: true, optionalServices: extra }
+      : { filters: [{ services: ['heart_rate'] }], optionalServices: extra }));
+    log('Picked: ' + (device.name || 'no name'));
+    const d = device;
+    d.addEventListener('gattserverdisconnected', () => {
+      if (id !== run) return;
+      log('DISCONNECTED by the band or the phone');
+      if (count) $('result').textContent = `It worked, then disconnected after ${count} readings. Copy the log.`;
+    });
+    const TRIES = 6;
+    for (let attempt = 1; ; attempt++) {
+    try {
+    log(`--- TRY ${attempt} of ${TRIES}, already connected: ${d.gatt.connected}`);
+    const server = await step('connect', async () => {
+      for (let n = 1; ; n++) {
+        try { return await limit(d.gatt.connect(), 15); }
+        catch (e) {
+          log(`Connect try ${n}: ${e.name}: ${e.message}`);
+          d.gatt.disconnect();
+          if (n === 3) throw e;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+    });
+    const service = await step('service', async () => {
+      try { return await limit(server.getPrimaryService('heart_rate'), 20); }
+      catch (e) {
+        try {
+          const found = await limit(server.getPrimaryServices(), 10);
+          log('Services offered: ' + found.map((s) => s.uuid).join(', '));
+        } catch (x) { log('Could not list services: ' + x.message); }
+        throw e;
+      }
+    });
+    const ch = await step('char', () => service.getCharacteristic('heart_rate_measurement'), 15);
+    log('Can notify: ' + ch.properties.notify);
+    let first;
+    const got = new Promise((ok) => { first = ok; });
+    ch.addEventListener('characteristicvaluechanged', (e) => { if (id === run) onReading(e, first); });
+    $('result').textContent = 'Connected. Now open Google Health and approve the Share heart rate request if there is one (check notifications too), then come back here. Try ' + attempt + ' of ' + TRIES + ', about 2 minutes in all. Do not tap Stop yet.';
+    await step('notify', () => ch.startNotifications(), 12);
+    await step('first', () => got, 20);
+    break;
+    } catch (e) {
+      if (id !== run) return;
+      if (attempt === TRIES) throw e;
+      d.gatt.disconnect();
+      log('Let go, trying again in 3 s');
+      await new Promise((ok) => setTimeout(ok, 3000));
+      if (id !== run) return;
+    }
+    }
+    $('result').textContent = 'It works. Now lock the screen for a minute, unlock, and copy the log.';
+    try { wake = await navigator.wakeLock.request('screen'); log('Screen kept on'); }
+    catch (e) { log('Could not keep the screen on: ' + e.message); }
+  } catch (e) {
+    if (id !== run) return;
+    letGo('stuck');
+    $('result').textContent = 'Stuck at: ' + (STEPS.find(([k]) => k === e.step) || ['', 'unknown'])[1] + '. ' + (MEANING[e.step] || '') + ' Copy the log.';
+  }
+}
+$('start').onclick = () => start(false);
+$('stop').onclick = () => { run++; letGo('Stop tapped'); $('result').textContent = 'Stopped. The band is free again.'; };
+addEventListener('pagehide', () => letGo('page closed'));
+$('all').onclick = () => start(true);
+$('copy').onclick = async () => {
+  const text = [$('result').textContent, $('stats').textContent, ...lines].join('\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Could not copy: take a screenshot'; }
+  setTimeout(() => { $('copy').textContent = 'Copy the log'; }, 2500);
+};
+document.addEventListener('visibilitychange', () => { if (t0) log(document.hidden ? 'SCREEN locked or page hidden' : 'SCREEN back'); });
+reset();
+t0 = 0;
+</script>
+</body>
+</html>

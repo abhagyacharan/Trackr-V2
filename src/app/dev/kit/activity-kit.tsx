@@ -6,7 +6,7 @@ import { ActivityChart } from '@/modules/activity/components/activity-chart';
 import { ActivityTiles } from '@/modules/activity/components/activity-tiles';
 import { ConnectCard } from '@/modules/activity/components/connect-card';
 import { DayCard } from '@/modules/activity/components/day-card';
-import { SleepHeart } from '@/modules/activity/components/sleep-heart';
+import { HeartTiles, SleepHeart } from '@/modules/activity/components/sleep-heart';
 import type { ActivityDayDto, HealthGrants } from '@/modules/activity/types';
 
 // The kit's M3 and M6 sections (screen 3a): the bar chart, today's tiles, sleep and heart in
@@ -134,15 +134,19 @@ export function ActivityKit({ H2 }: { H2: string }) {
         <h2 className={H2}>Activity tiles</h2>
         <Sub>Today (km)</Sub>
         <ActivityTiles today={DAYS[29]} avg7={AVG} units="kg" />
+        <Sub>With resting heart rate and HRV: six</Sub>
+        <ActivityTiles today={DAYS[29]} avg7={AVG} units="kg">
+          <HeartTiles day={DAYS[29]} avg={AVG} />
+        </ActivityTiles>
         <Sub>Access ended (stale), miles, one value missing</Sub>
         <ActivityTiles today={{ ...DAYS[28], caloriesKcal: null }} avg7={AVG} units="lb" stale />
       </section>
 
       <section className="grid gap-3">
-        <h2 className={H2}>Sleep and heart</h2>
-        <Sub>Both granted: last night, resting heart rate, HRV</Sub>
+        <h2 className={H2}>Sleep row</h2>
+        <Sub>Both granted: last night</Sub>
         <SleepHeart grants={ALL} today={DAYS[29]} avg7={AVG} timeZone={TZ} />
-        <Sub>No night recorded (heart values still show)</Sub>
+        <Sub>No night recorded</Sub>
         <SleepHeart
           grants={ALL}
           today={{ ...DAYS[29], sleepMin: null, sleepStart: null, sleepEnd: null }}
@@ -184,9 +188,9 @@ export function ActivityKit({ H2 }: { H2: string }) {
 
       <section className="grid gap-3">
         <h2 className={H2}>Activity chart and day card</h2>
-        <Sub>Sleep and heart granted: six chips</Sub>
+        <Sub>Sleep and heart granted: six in the metric menu</Sub>
         <ActivityChart days={DAYS} today={TODAY} avg7={AVG} units="kg" grants={ALL} timeZone={TZ} />
-        <Sub>Activity only: three chips, no Night line</Sub>
+        <Sub>Activity only: three in the menu, no Night line</Sub>
         <ActivityChart days={DAYS} today={TODAY} avg7={AVG} units="kg" />
         <Sub>Day card: a rest day, with its night</Sub>
         <DayCard day={DAYS[27]} today={TODAY} units="kg" grants={ALL} timeZone={TZ} />

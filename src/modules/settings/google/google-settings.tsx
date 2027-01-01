@@ -24,7 +24,7 @@ const ACTIVITY = 'Steps, active minutes, calories, distance';
 const SLEEP = 'sleep';
 const HEART = 'resting heart rate, HRV';
 const READS_ALL = `${ACTIVITY}, ${SLEEP}, ${HEART}`;
-const NEVER_READS = 'Heart rate through the day, location, weight, anything else';
+const NEVER_READS = 'Heart rate outside your activities, location, weight, anything else';
 
 /** Activity plus what the person allowed on Google's page. */
 function readsOf(grants: GoogleConnectionDto['grants']): string {

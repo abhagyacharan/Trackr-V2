@@ -12,7 +12,7 @@ const ACTIVITY_SCOPE = 'https://www.googleapis.com/auth/googlehealth.activity_an
 /**
  * M6 sleep and heart (spec m6-sleep-heart): connecting asks for sleep and heart too, and the
  * first sync stores the fake's nights (keyed by the wake date, naps ignored), resting heart rate
- * and HRV; 3a shows the Sleep and heart section, six metric chips and the day card's Night line;
+ * and HRV; 3a shows the six tiles, sleep under them, six metrics in the menu and the day card's Night line;
  * 4f reads them. A connection from before M6 (activity scope only) shows "Add sleep and heart
  * rate"; Allow goes through consent again with the same account and fills 30 days of sleep and
  * heart. Disconnect deletes them. The fake's control state is global, so this file only uses its
@@ -65,7 +65,7 @@ function want(date: string) {
   };
 }
 
-test('sleep and heart: connect, first sync, 3a section, chips and Night line, 4f; axe', async ({
+test('sleep and heart: connect, first sync, 3a tiles, metric menu and Night line, 4f; axe', async ({
   page,
   baseURL,
 }) => {
@@ -93,11 +93,11 @@ test('sleep and heart: connect, first sync, 3a section, chips and Night line, 4f
     }).toEqual({ date: day.date, ...want(day.date) });
   }
 
-  // 3a: the section, the six chips, the Night line.
+  // 3a: six tiles, sleep under them, six metrics, the Night line.
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'Sleep and heart' }).locator('visible=true'),
-  ).toBeVisible();
+    page.getByRole('list', { name: 'Today' }).locator('visible=true').locator('> li'),
+  ).toHaveCount(6);
   const today = want(data.today);
   if (today.sleepMin == null) {
     await expect(page.getByText('No night recorded').locator('visible=true').first()).toBeVisible();
@@ -112,20 +112,17 @@ test('sleep and heart: connect, first sync, 3a section, chips and Night line, 4f
       .join(' ');
     await expect(page.getByText(spoken, { exact: false }).first()).toBeAttached();
   }
-  const metric = page.getByRole('radiogroup', { name: 'Metric' }).locator('visible=true');
-  await expect(metric.getByRole('radio')).toHaveText([
+  await page.getByRole('button', { name: 'Metric: Steps' }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText([
     'Steps',
-    'Active min',
+    'Active minutes',
     'Calories',
     'Sleep',
-    'Resting HR',
+    'Resting heart rate',
     'HRV',
   ]);
-  await metric.getByRole('radio', { name: 'Sleep' }).click();
-  await expect(metric.getByRole('radio', { name: 'Sleep' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await page.getByRole('menuitemradio', { name: 'Sleep' }).click();
+  await expect(page.getByRole('button', { name: 'Metric: Sleep' })).toBeVisible();
   await expect(page.getByText('Night', { exact: true }).locator('visible=true')).toBeVisible();
   await expectAxeClean(page);
 
@@ -160,13 +157,13 @@ test('sleep and heart: a connection from before M6 adds them with Allow; disconn
     await sql.end();
   }
 
-  // 3a: the Add card, three chips; 4f: Not allowed and the Add button.
+  // 3a: the Add card, three metrics; 4f: Not allowed and the Add button.
   await page.goto('/activity');
   const allow = page.getByRole('link', { name: 'Allow on Google' }).locator('visible=true');
   await expect(allow).toBeVisible();
-  await expect(
-    page.getByRole('radiogroup', { name: 'Metric' }).locator('visible=true').getByRole('radio'),
-  ).toHaveCount(3);
+  await page.getByRole('button', { name: 'Metric: Steps' }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveCount(3);
+  await page.keyboard.press('Escape');
   await expectAxeClean(page);
   await page.goto('/settings/google');
   await expect(page.getByText('Not allowed').locator('visible=true').first()).toBeVisible();

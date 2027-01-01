@@ -7,6 +7,7 @@ import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import { addDays } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, PrKind, SetDto, TodayBootstrap } from '@/modules/today/types';
+import { reduceWorkouts } from '@/modules/workouts/local';
 import type { PrPreview } from './types';
 
 type NewSet = Pick<SetDto, 'id' | 'exerciseId' | 'date' | 'weightG' | 'reps' | 'loggedAt'>;
@@ -145,6 +146,8 @@ export type ApplyOptions = {
  *   one of that name (the server would refuse it with `exercise_exists`).
  * - habit.tick on the date sets that habit's `doneToday` (a habit not listed is ignored: it
  *   was archived or removed, and the server will reject the tick).
+ * - workout.upsert / workout.delete (any date) change the running workout by the server's rule:
+ *   the one started last runs (reduceWorkouts). Finished ones are not in a bootstrap.
  * - `week.gymDates` (the streak) follows the sets: a set.upsert adds its date when it falls
  *   in the week (any date, not only the bootstrap's). The bootstrap's own date is removed
  *   when its last set goes (its sets are all known here). Another date is removed only when
@@ -263,6 +266,10 @@ export function applyMutations(
     trainedToday: todaySets.length > 0,
     habits,
     week: weekWithSets(boot, todaySets, otherDates.values()),
+    workout: reduceWorkouts(boot.workout ?? null, mutations, {
+      timeZone: boot.profile.timeZone,
+      sets: todaySets,
+    }).running,
   };
 }
 

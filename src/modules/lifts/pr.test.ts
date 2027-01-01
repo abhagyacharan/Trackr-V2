@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeSetId, computePrs, e1rmG, type PrInputSet } from './pr';
+import { badgeSetId, badgeSetIds, computePrs, e1rmG, type PrInputSet } from './pr';
 
 let n = 0;
 const set = (date: string, weightKg: number, reps: number, at?: string): PrInputSet => {
@@ -223,5 +223,22 @@ describe('badgeSetId', () => {
   it('is nobody without a record', () => {
     expect(badgeSetId([])).toBeUndefined();
     expect(badgeSetId([{ id: 'a', prKind: null }])).toBeUndefined();
+  });
+
+  it('over several lifts and days: one each, none without a PR', () => {
+    const s = (id: string, exerciseId: string, prKind: 'e1rm' | null, date = '2026-12-14') => ({
+      id,
+      exerciseId,
+      date,
+      prKind,
+    });
+    const sets = [
+      s('a', 'bench', 'e1rm'),
+      s('b', 'row', null),
+      s('c', 'bench', 'e1rm'),
+      s('d', 'bench', null),
+      s('e', 'bench', 'e1rm', '2026-12-15'),
+    ];
+    expect([...badgeSetIds(sets)]).toEqual(['c', 'e']);
   });
 });

@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import * as React from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseActivity } from '@/modules/offline/use-activity';
+import type { UseWorkout, UseWorkouts } from '@/modules/offline/use-workouts';
+import type { WorkoutRow } from '@/modules/workouts/types';
 import type { ActivityDayDto, ActivityDto, GoogleConnectionDto } from '../types';
 
 vi.mock('next/link', () => ({
@@ -14,13 +16,22 @@ vi.mock('next/link', () => ({
 }));
 
 let search = new URLSearchParams();
-const router = { refresh: vi.fn() };
+const router = { refresh: vi.fn(), push: vi.fn() };
 vi.mock('next/navigation', () => ({ useSearchParams: () => search, useRouter: () => router }));
 
 let hook: UseActivity;
 const sync = vi.fn<() => Promise<void>>();
 const retry = vi.fn();
 vi.mock('@/modules/offline/use-activity', () => ({ useActivity: () => hook }));
+
+let workout: Partial<UseWorkout>;
+let list: UseWorkouts;
+const start = vi.fn<(kind: string) => Promise<unknown>>();
+vi.mock('@/modules/offline/use-workouts', () => ({
+  useWorkout: () => workout,
+  useWorkouts: () => list,
+}));
+vi.mock('@/modules/offline/use-today', () => ({ useToday: () => ({ data: null }) }));
 
 import { ActivityView } from './activity-view';
 import { CONNECT_ERRORS, type ConnectError } from './connect-card';
@@ -54,6 +65,18 @@ beforeEach(() => {
   sync.mockReset();
   sync.mockResolvedValue(undefined);
   retry.mockReset();
+  start.mockReset();
+  start.mockResolvedValue({});
+  router.push.mockReset();
+  workout = { running: null, status: 'ready', start: start as unknown as UseWorkout['start'] };
+  list = {
+    items: [],
+    status: 'ready',
+    hasMore: false,
+    loadingMore: false,
+    loadMore: vi.fn(),
+    retry: vi.fn(),
+  };
 });
 afterEach(() => cleanup());
 
@@ -161,7 +184,9 @@ describe('ActivityView states', () => {
       screen.getByText("Sleep, resting heart rate, HRV (you can untick these on Google's page)"),
     ).toBeTruthy();
     expect(
-      screen.getByText('Never heart rate through the day, location, weight or anything else'),
+      screen.getByText(
+        'Heart rate only while you time an activity; never location, weight or anything else',
+      ),
     ).toBeTruthy();
     const connect = screen.getByRole('link', { name: 'Connect Fitbit' });
     expect(connect.getAttribute('href')).toBe('/api/google/connect');
@@ -325,9 +350,9 @@ describe('ActivityView chart', () => {
     expect(group().getAttribute('aria-label')).toMatch(/^Steps per day for 7 days/);
     expect(document.querySelectorAll('[data-bar]')).toHaveLength(7);
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Calories' }));
+    pick('Calories');
     expect(group().getAttribute('aria-label')).toMatch(/^Calories per day for 7 days/);
-    fireEvent.click(screen.getByRole('radio', { name: 'Active min' }));
+    pick('Active minutes');
     expect(group().getAttribute('aria-label')).toMatch(/^Active minutes per day for 7 days/);
 
     // choose Thursday, then widen to 30 days: still Thursday
@@ -458,66 +483,113 @@ function health(
   };
 }
 
-const section = () => screen.getByRole('region', { name: 'Sleep and heart' });
-const chips = () =>
-  within(screen.getByRole('radiogroup', { name: 'Metric' }))
-    .getAllByRole('radio')
+const tileList = () => screen.getByRole('list', { name: 'Today' });
+const sleepRow = () => screen.getByRole('list', { name: 'Sleep' });
+const menuButton = () => screen.getByRole('button', { name: /^Metric: / });
+/** Opens the metric menu by keyboard. */
+function openMenu() {
+  fireEvent.keyDown(menuButton(), { key: 'Enter' });
+  return screen.getByRole('menu');
+}
+function pick(name: string) {
+  openMenu();
+  fireEvent.click(screen.getByRole('menuitemradio', { name }));
+}
+function metrics() {
+  const names = within(openMenu())
+    .getAllByRole('menuitemradio')
     .map((r) => r.textContent);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  return names;
+}
 
 describe('ActivityView sleep and heart', () => {
-  it('both granted: sleep last night, resting heart rate and HRV with 7-day averages', () => {
+  it('both granted: six tiles in one grid, sleep on a row of its own, 7-day averages', () => {
     show(health());
-    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
+    expect(
+      [...tileList().querySelectorAll('[data-tile]')].map((t) => t.getAttribute('data-tile')),
+    ).toEqual(['steps', 'activeMinutes', 'caloriesKcal', 'distanceM', 'restingHr', 'hrvMs']);
+    expect(screen.queryByRole('heading', { name: 'Sleep and heart' })).toBeNull();
+    const row = sleepRow();
     // durations read as hours and minutes, the times in the profile's zone
     expect(
-      within(list).getByText('Sleep last night: 7 hours 12 minutes, 23:18 to 06:52'),
+      within(row).getByText('Sleep last night: 7 hours 12 minutes, 23:18 to 06:52'),
     ).toBeTruthy();
-    expect(list.textContent).toContain('23:18 → 06:52');
+    expect(row.textContent).toContain('23:18 → 06:52');
     // the stage bar is decoration; the four stages are named in text
-    const bar = list.querySelector('[data-stages]')!;
+    const bar = row.querySelector('[data-stages]')!;
     expect(bar.getAttribute('aria-hidden')).toBe('true');
     expect(bar.children).toHaveLength(4);
     for (const s of ['Deep', 'REM', 'Light', 'Awake'])
-      expect(within(list).getByText(s)).toBeTruthy();
-    expect(within(list).getByText('1 hour 24 minutes')).toBeTruthy();
-    expect(within(list).getByText('3 hours 50 minutes')).toBeTruthy();
-    expect(within(list).getByText('20 minutes')).toBeTruthy();
+      expect(within(row).getByText(s)).toBeTruthy();
+    expect(within(row).getByText('1 hour 24 minutes')).toBeTruthy();
+    expect(within(row).getByText('3 hours 50 minutes')).toBeTruthy();
+    expect(within(row).getByText('20 minutes')).toBeTruthy();
     // the average: shown "6 h 58 m", read "6 hours 58 minutes"
-    expect(within(list).getByText('6 h 58 m')).toBeTruthy();
-    expect(within(list).getByText('6 hours 58 minutes')).toBeTruthy();
-    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
-    expect(within(list).getByText('HRV: 42 ms')).toBeTruthy();
-    expect(within(list).getByText('avg 59 · 7 days')).toBeTruthy();
-    expect(within(list).getByText('avg 40 · 7 days')).toBeTruthy();
-    expect(within(section()).queryByText('Add sleep and heart rate')).toBeNull();
-    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Sleep', 'Resting HR', 'HRV']);
+    expect(within(row).getByText('6 h 58 m')).toBeTruthy();
+    expect(within(row).getByText('6 hours 58 minutes')).toBeTruthy();
+    expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    expect(within(tileList()).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(within(tileList()).getByText('avg 59 · 7 days')).toBeTruthy();
+    expect(within(tileList()).getByText('avg 40 · 7 days')).toBeTruthy();
+    expect(screen.queryByText('Add sleep and heart rate')).toBeNull();
+    expect(metrics()).toEqual([
+      'Steps',
+      'Active minutes',
+      'Calories',
+      'Sleep',
+      'Resting heart rate',
+      'HRV',
+    ]);
   });
 
-  it('neither granted (a connection from before M6): the Add card, three chips, no Night line', () => {
+  it('missing values: a dash and no average in each of the six tiles', () => {
+    const d = health();
+    const none = {
+      steps: null,
+      activeMinutes: null,
+      caloriesKcal: null,
+      distanceM: null,
+      restingHr: null,
+      hrvMs: null,
+    };
+    show({
+      ...d,
+      days: d.days.map((x) => (x.date === TODAY ? { ...x, ...none } : x)),
+      avg7: { ...d.avg7, ...none },
+    });
+    const list = tileList();
+    expect(within(list).getAllByText(/: no data yet$/)).toHaveLength(6);
+    expect(within(list).getAllByText('–')).toHaveLength(6);
+    expect(within(list).getAllByText('No 7-day average yet')).toHaveLength(6);
+  });
+
+  it('neither granted (a connection from before M6): the Add card, four tiles, no Night line', () => {
     show(data());
-    expect(within(section()).getByText('Add sleep and heart rate')).toBeTruthy();
-    const allow = within(section()).getByRole('link', { name: 'Allow on Google' });
+    expect(screen.getByRole('heading', { name: 'Add sleep and heart rate' })).toBeTruthy();
+    const allow = screen.getByRole('link', { name: 'Allow on Google' });
     expect(allow.getAttribute('href')).toBe('/api/google/connect');
     expect(allow.getAttribute('data-variant')).toBe('act');
-    expect(within(section()).getByText('Never heart rate through the day')).toBeTruthy();
-    expect(within(section()).queryByRole('list', { name: 'Sleep and heart' })).toBeNull();
-    expect(chips()).toEqual(['Steps', 'Active min', 'Calories']);
+    expect(screen.getByText('Heart rate only while you time an activity')).toBeTruthy();
+    expect(tileList().querySelectorAll('[data-tile]')).toHaveLength(4);
+    expect(screen.queryByRole('list', { name: 'Sleep' })).toBeNull();
+    expect(metrics()).toEqual(['Steps', 'Active minutes', 'Calories']);
     const card = screen.getByRole('region', { name: 'Chosen day' });
     expect(card.querySelector('[data-night]')).toBeNull();
     expect(card.textContent).not.toContain('Night');
   });
 
-  it('sleep not allowed: its Allow tile, the heart tiles still show; no Sleep chip', () => {
+  it('sleep not allowed: its Allow tile, the heart tiles still show; no Sleep in the menu', () => {
     show(health({ sleep: false, heart: true }));
-    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
-    expect(within(list).getByText('Sleep')).toBeTruthy();
-    expect(within(list).getByText("Not allowed on Google's page.")).toBeTruthy();
+    const row = sleepRow();
+    expect(within(row).getByText('Sleep')).toBeTruthy();
+    expect(within(row).getByText("Not allowed on Google's page.")).toBeTruthy();
     expect(
-      within(list).getByRole('link', { name: 'Allow sleep on Google' }).getAttribute('href'),
+      within(row).getByRole('link', { name: 'Allow sleep on Google' }).getAttribute('href'),
     ).toBe('/api/google/connect');
-    expect(within(list).queryByText(/Sleep last night/)).toBeNull();
-    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
-    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Resting HR', 'HRV']);
+    expect(within(row).queryByText(/Sleep last night/)).toBeNull();
+    expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    expect(metrics()).toEqual(['Steps', 'Active minutes', 'Calories', 'Resting heart rate', 'HRV']);
     const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
     expect(night.textContent).not.toContain('asleep');
     expect(night.textContent).not.toContain('→');
@@ -525,16 +597,16 @@ describe('ActivityView sleep and heart', () => {
     expect(night.textContent).toContain('42ms HRV');
   });
 
-  it('heart not allowed: its Allow tile, sleep still shows; no heart chips', () => {
+  it('heart not allowed: four tiles, its Allow card, sleep still shows', () => {
     show(health({ sleep: true, heart: false }));
-    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
-    expect(within(list).getByText('Resting heart rate and HRV')).toBeTruthy();
+    const row = sleepRow();
+    expect(within(row).getByText('Resting heart rate and HRV')).toBeTruthy();
     expect(
-      within(list).getByRole('link', { name: 'Allow resting heart rate and HRV on Google' }),
+      within(row).getByRole('link', { name: 'Allow resting heart rate and HRV on Google' }),
     ).toBeTruthy();
-    expect(within(list).queryByText(/^Resting heart rate:/)).toBeNull();
-    expect(within(list).getByText(/^Sleep last night: 7 hours 12 minutes/)).toBeTruthy();
-    expect(chips()).toEqual(['Steps', 'Active min', 'Calories', 'Sleep']);
+    expect(tileList().querySelectorAll('[data-tile]')).toHaveLength(4);
+    expect(within(row).getByText(/^Sleep last night: 7 hours 12 minutes/)).toBeTruthy();
+    expect(metrics()).toEqual(['Steps', 'Active minutes', 'Calories', 'Sleep']);
     const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
     expect(night.textContent).toContain('asleep');
     expect(night.textContent).not.toContain('bpm');
@@ -543,37 +615,38 @@ describe('ActivityView sleep and heart', () => {
 
   it('no night recorded today: says so even when the night before has one; heart still shows', () => {
     show(health(undefined, { todayNight: false }));
-    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
-    expect(within(list).getByText('No night recorded')).toBeTruthy();
-    expect(within(list).getByText('Wear your Fitbit to bed to see sleep here.')).toBeTruthy();
-    expect(within(list).queryByText(/^Sleep last night:/)).toBeNull();
-    expect(within(list).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
+    const row = sleepRow();
+    expect(within(row).getByText('No night recorded')).toBeTruthy();
+    expect(within(row).getByText('Wear your Fitbit to bed to see sleep here.')).toBeTruthy();
+    expect(within(row).queryByText(/^Sleep last night:/)).toBeNull();
+    expect(within(tileList()).getByText('Resting heart rate: 58 bpm')).toBeTruthy();
     const night = screen.getByRole('region', { name: 'Chosen day' }).querySelector('[data-night]')!;
     expect(night.textContent).toContain('No night recorded');
   });
 
   it('offline: Allow is disabled', () => {
     show(health({ sleep: false, heart: true }), { status: 'offline' });
-    const btn = within(section()).getByRole('button', { name: 'Allow sleep on Google' });
+    const btn = within(sleepRow()).getByRole('button', { name: 'Allow sleep on Google' });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
     cleanup();
     show(data(), { status: 'offline' });
-    const add = within(section()).getByRole('button', { name: 'Allow on Google' });
+    const add = screen.getByRole('button', { name: 'Allow on Google' });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Allowing needs the internet.')).toBeTruthy();
   });
 
   it('expired: the sleep and heart numbers show muted (stale)', () => {
     show(health(undefined, undefined, { status: 'expired' }));
-    const list = within(section()).getByRole('list', { name: 'Sleep and heart' });
-    expect(list.getAttribute('data-stale')).toBe('true');
-    expect(within(list).getByText(/^Sleep last night:/)).toBeTruthy();
+    expect(sleepRow().getAttribute('data-stale')).toBe('true');
+    expect(tileList().getAttribute('data-stale')).toBe('true');
+    expect(within(sleepRow()).getByText(/^Sleep last night:/)).toBeTruthy();
   });
 
-  it('sync error: the section still shows under the alert', () => {
+  it('sync error: the tiles and the sleep row still show under the alert', () => {
     show(health(undefined, undefined, { status: 'error', lastError: 'rate_limited' }));
     expect(screen.getByText("Couldn't sync with Fitbit")).toBeTruthy();
-    expect(within(section()).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(within(tileList()).getByText('HRV: 42 ms')).toBeTruthy();
+    expect(sleepRow()).toBeTruthy();
   });
 
   it('loading and first sync: the skeleton has the sleep and heart shapes', () => {
@@ -597,44 +670,69 @@ describe('ActivityView sleep and heart', () => {
       })),
     });
     expect(screen.queryByText('Connected, but no Fitbit data yet')).toBeNull();
-    expect(section()).toBeTruthy();
+    expect(sleepRow()).toBeTruthy();
   });
 });
 
 describe('ActivityView chart: sleep and heart', () => {
   const group = () => screen.getByRole('group', { name: /per (day|night) for/ });
 
-  it('the chips are radios in their own wrapping group; the range switch sits after them', () => {
+  it('the metric menu: opens and moves by keyboard, ticks the chosen one, returns focus', async () => {
     show(health());
-    const metric = screen.getByRole('radiogroup', { name: 'Metric' });
-    // a box of its own (display: contents would drop its role and label in some browsers)
-    expect(metric.className).not.toMatch(/\bcontents\b/);
-    expect(metric.className).toMatch(/\bflex-wrap\b/);
-    // the range is not inside the chips' group
-    expect(within(metric).queryByRole('radio', { name: '7d' })).toBeNull();
-    const radios = within(metric).getAllByRole('radio');
-    expect(radios).toHaveLength(6);
-    expect(radios[0].getAttribute('aria-checked')).toBe('true');
-    expect(radios.slice(1).every((r) => r.getAttribute('aria-checked') === 'false')).toBe(true);
-    const range = screen.getByRole('radiogroup', { name: 'Range' });
+    const button = menuButton();
+    expect(button.getAttribute('aria-label')).toBe('Metric: Steps');
+    button.focus();
+    const menu = openMenu();
+    expect(document.querySelector('[data-slot=dropdown-menu-scrim]')).toBeTruthy();
+    const items = within(menu).getAllByRole('menuitemradio');
+    expect(items).toHaveLength(6);
+    expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1], { key: 'Enter' });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(menuButton().getAttribute('aria-label')).toBe('Metric: Active minutes');
+    expect(document.activeElement).toBe(menuButton());
+
+    openMenu();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it('a tap outside closes the menu', async () => {
+    show(health());
+    openMenu();
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.pointerDown(document.querySelector('[data-slot=dropdown-menu-scrim]')!, {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(
-      within(range)
+      within(screen.getByRole('radiogroup', { name: 'Range' }))
         .getAllByRole('radio')
         .map((r) => r.textContent),
     ).toEqual(['7d', '30d']);
-    // the range sits at the end of the chips' last line, in the room a hidden spacer keeps
-    expect(metric.parentElement).toBe(range.parentElement);
-    expect(range.className).toMatch(/\babsolute\b/);
-    const room = metric.querySelector('[data-slot="range-room"]');
-    expect(room?.getAttribute('aria-hidden')).toBe('true');
-    expect(room).toBe(metric.lastElementChild);
-    expect(metric.compareDocumentPosition(range) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('Sleep: in hours, the average "avg 6 h 58", read as hours and minutes', () => {
     show(health());
-    fireEvent.click(screen.getByRole('radio', { name: 'Sleep' }));
-    expect(screen.getByRole('radio', { name: 'Sleep' }).getAttribute('aria-checked')).toBe('true');
+    pick('Sleep');
+    expect(menuButton().getAttribute('aria-label')).toBe('Metric: Sleep');
     expect(group().getAttribute('aria-label')).toMatch(
       /^Time asleep per night for 7 days, 7-day average 6 hours 58 minutes asleep\./,
     );
@@ -647,12 +745,12 @@ describe('ActivityView chart: sleep and heart', () => {
 
   it('Resting HR in bpm, HRV in ms', () => {
     show(health());
-    fireEvent.click(screen.getByRole('radio', { name: 'Resting HR' }));
+    pick('Resting heart rate');
     expect(group().getAttribute('aria-label')).toMatch(
       /^Resting heart rate per day for 7 days, 7-day average 59 bpm\./,
     );
     expect(screen.getByText('avg 59')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'HRV' }));
+    pick('HRV');
     expect(group().getAttribute('aria-label')).toMatch(
       /^HRV per day for 7 days, 7-day average 40 ms\./,
     );
@@ -660,11 +758,11 @@ describe('ActivityView chart: sleep and heart', () => {
 
   it('a metric whose grant goes away falls back to Steps', () => {
     const { rerender } = show(health());
-    fireEvent.click(screen.getByRole('radio', { name: 'HRV' }));
+    pick('HRV');
     hook = { ...hook, data: health({ sleep: true, heart: false }) };
     rerender(<ActivityView />);
     expect(group().getAttribute('aria-label')).toMatch(/^Steps per day/);
-    expect(screen.queryByRole('radio', { name: 'HRV' })).toBeNull();
+    expect(metrics()).not.toContain('HRV');
   });
 
   it('the day card has the Night line: bed → wake, woke today / Thursday, asleep, bpm, ms', () => {
@@ -686,5 +784,74 @@ describe('ActivityView chart: sleep and heart', () => {
     );
     expect(within(card).getByText('5 h 52')).toBeTruthy();
     expect(card.querySelector('[data-night]')!.textContent).toContain('62bpm resting');
+  });
+});
+
+// M8: Start activity and the last three activities (screen 3a M8).
+
+const row = (i: number, over: Partial<WorkoutRow> = {}): WorkoutRow => ({
+  id: `w${i}`,
+  kind: 'weights',
+  date: `2026-12-${String(13 - i).padStart(2, '0')}`,
+  startedAt: new Date(2026, 11, 13 - i, 17, 31).toISOString(),
+  endedAt: new Date(2026, 11, 13 - i, 18, 35).toISOString(),
+  pauses: [],
+  title: 'Push',
+  activeMs: 64 * 60_000,
+  sets: 19,
+  totalG: 3_605_000,
+  prs: 1,
+  avgBpm: null,
+  ...over,
+});
+const startButtons = () => screen.queryAllByRole('button', { name: 'Start activity' });
+const dialogOpen = () => screen.queryByRole('radiogroup', { name: 'Activity' });
+
+describe('ActivityView start and recent activities', () => {
+  it('has Start (phone and panel) that opens the sheet, also with no Fitbit', async () => {
+    show(data({ status: 'none', lastSyncedAt: null }));
+    expect(startButtons().length).toBeGreaterThan(0);
+    expect(dialogOpen()).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Activities' })).toBeTruthy();
+    expect(screen.getByText('None yet')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Show all' })).toBeNull();
+    fireEvent.click(startButtons()[0]);
+    await act(async () => {});
+    expect(dialogOpen()).toBeTruthy();
+  });
+
+  it('while one runs there is no Start: the bar is the way to it', () => {
+    workout = { ...workout, running: { id: 'r' } as UseWorkout['running'] };
+    show(data());
+    expect(startButtons()).toHaveLength(0);
+  });
+
+  it('waits to know whether one runs', () => {
+    workout = { ...workout, status: 'loading' };
+    show(data());
+    expect(startButtons().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('shows the last three and Show all', () => {
+    list = { ...list, items: [0, 1, 2, 3].map((i) => row(i)) };
+    show(data());
+    const shown = screen.getByRole('list', { name: 'Last activities' });
+    expect(within(shown).getAllByRole('link')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: 'Show all' }).getAttribute('href')).toBe(
+      '/activity/history',
+    );
+  });
+
+  it('first sync: Start, but no activities under the fetching banner', () => {
+    show(data({ lastSyncedAt: null }, { days: days(false) }), { syncing: true });
+    expect(startButtons().length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { name: 'Activities' })).toBeNull();
+  });
+
+  it('Activity could not load: Start and the saved activities still show', () => {
+    list = { ...list, items: [row(0)] };
+    show(null, { status: 'error' });
+    expect(startButtons().length).toBeGreaterThan(0);
+    expect(screen.getByRole('list', { name: 'Last activities' })).toBeTruthy();
   });
 });

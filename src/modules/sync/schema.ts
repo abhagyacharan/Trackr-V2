@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { PrKind } from '@/modules/lifts/pr';
 import { MAX_WEIGHT_G } from '@/modules/lifts/units';
+import { WorkoutInput } from '@/modules/workouts/schema';
 
 /** Ids the client makes (sets, adopted exercises, mutations) are UUIDv7. */
 export const ClientId = z.uuidv7();
@@ -64,12 +65,32 @@ export const HabitTick = z.object({
   done: z.boolean(),
 });
 
+/**
+ * A workout's whole state (M8): start, pause, resume, finish, undo finish and new times are all
+ * this. The server works out its `date` and keeps one running per user: the one started last;
+ * the other ends at its last set, so a stored workout can differ from what was sent.
+ */
+export const WorkoutUpsert = z.object({
+  ...base,
+  type: z.literal('workout.upsert'),
+  workout: WorkoutInput,
+});
+
+/** Deletes a workout and its heart rate; the sets logged in it stay. */
+export const WorkoutDelete = z.object({
+  ...base,
+  type: z.literal('workout.delete'),
+  id: ClientId,
+});
+
 export const MutationSchema = z.discriminatedUnion('type', [
   SetUpsert,
   SetDelete,
   DayChoose,
   ExerciseAdopt,
   HabitTick,
+  WorkoutUpsert,
+  WorkoutDelete,
 ]);
 export type Mutation = z.infer<typeof MutationSchema>;
 
@@ -83,11 +104,14 @@ export type SyncError =
   /** The input did not match MutationSchema. */
   | 'invalid'
   /**
-   * The set, exercise, split day, habit or catalogue key is not the user's (or does not
-   * exist); habit.tick also answers this for an archived habit.
+   * The set, exercise, split day, habit, workout or catalogue key is not the user's (or does
+   * not exist); habit.tick also answers this for an archived habit.
    */
   | 'not_found'
-  /** The date is outside 2000-01-01..today + 1 in the profile's time zone. */
+  /**
+   * The date is outside 2000-01-01..today + 1 in the profile's time zone; workout.upsert also
+   * answers this for a start more than 5 minutes in the future.
+   */
   | 'invalid_date'
   /** exercise.adopt: the user already has an exercise with that name. */
   | 'exercise_exists'

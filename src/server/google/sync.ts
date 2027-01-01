@@ -44,6 +44,7 @@ import {
   TokenDecryptError,
   TokenKeyMissingError,
 } from './token-cipher';
+import { syncWorkoutHeart } from './workout-heart';
 
 // The Fitbit sync (spec m3-activity §2; architecture.md Jobs `fitbit.*`). Every function takes
 // the signed-in (or claimed) `userId` and touches only that user's rows. Tokens are decrypted
@@ -376,6 +377,9 @@ const errorCode = (err: unknown): string => {
  * longer lists the group. A group that fails otherwise (another 403, a response that does not
  * parse) is logged and keeps its stored days; activity and the other group are stored and the
  * sync succeeds. Within the fetched range, a date a group read no longer returns is cleared.
+ *
+ * M8: once those days are stored, the heart rate of recent workouts is read (workout-heart.ts)
+ * while the heart scope is granted. Whatever goes wrong there leaves this sync's result as it is.
  */
 export async function syncUser(
   userId: string,
@@ -455,13 +459,19 @@ export async function syncUser(
     }
     const days = mergeRollups(fetched.parts);
 
-    await db.transaction(async (tx) => {
+    /** Locks this grant's row until the transaction ends; null when it is gone. */
+    const lockGrant = async (tx: Q) => {
       const [still] = await tx
         .select({ scopes: googleConnection.scopes })
         .from(googleConnection)
         .where(sameGrant(userId, grant))
         .for('update');
-      if (!still) return; // disconnected or reconnected meanwhile: store nothing
+      return still ?? null;
+    };
+
+    const storedScopes = await db.transaction(async (tx) => {
+      const still = await lockGrant(tx);
+      if (!still) return null; // disconnected or reconnected meanwhile: store nothing
       // The zone is read again now, under the row lock: if the user changed it while Google
       // answered, the next 03:00 is in the new zone. A change that commits after this read
       // runs rescheduleForTimeZone, whose UPDATE waits for this lock and then moves it.
@@ -491,7 +501,29 @@ export async function syncUser(
       };
       if (scopes !== still.scopes) set.scopes = scopes;
       await tx.update(googleConnection).set(set).where(sameGrant(userId, grant));
+      return scopes;
     });
+
+    if (storedScopes != null && grantsOf(storedScopes).heart) {
+      await syncWorkoutHeart({
+        userId,
+        accessToken,
+        now,
+        lockHeartGrant: async (tx) => {
+          const still = await lockGrant(tx);
+          return still != null && grantsOf(still.scopes).heart;
+        },
+        dropHeartScope: async (tx) => {
+          const still = await lockGrant(tx);
+          if (!still) return;
+          await deleteHealthColumns(userId, 'heart', tx);
+          await tx
+            .update(googleConnection)
+            .set({ scopes: withoutScope(still.scopes, HEART_SCOPE) })
+            .where(sameGrant(userId, grant));
+        },
+      });
+    }
   } catch (err) {
     const code = errorCode(err);
     if (code === 'invalid_grant') {
@@ -545,9 +577,9 @@ export async function claimManualSync(userId: string): Promise<boolean> {
 
 /**
  * Stores a new connection after consent (callback). A different `healthUserId` than the stored
- * one deletes the old account's activity_day and health_day rows first and revokes the old
- * grant; the same account keeps its days, except a sleep or heart group it no longer granted
- * (and a group it newly granted resets last_synced_at, for a 30-day first fetch); a new or
+ * one deletes the old account's activity_day, health_day and workout_heart rows first and
+ * revokes the old grant; the same account keeps its days, except a sleep or heart group it no
+ * longer granted (and a group it newly granted resets last_synced_at, for a 30-day first fetch); a new or
  * changed account starts with last_synced_at null (so the next sync fetches 30 days).
  * claimed_until is cleared so POST /api/activity/sync can claim the row at once, and
  * next_sync_at is 5 minutes on so the tick does not take the first sync from it.
@@ -660,8 +692,9 @@ export async function revokeGrant(userId: string): Promise<void> {
 
 /**
  * Disconnects the user's Google account: revokes the grant at Google (best effort), then in one
- * transaction deletes the connection and every activity_day and health_day row of the user.
- * Idempotent. `deletedDays` counts activity_day rows.
+ * transaction deletes the connection, every activity_day and health_day row and the heart rate of
+ * every workout of the user (the workouts stay). Idempotent. `deletedDays` counts activity_day
+ * rows.
  */
 export async function disconnect(userId: string): Promise<{ deletedDays: number }> {
   await revokeGrant(userId);

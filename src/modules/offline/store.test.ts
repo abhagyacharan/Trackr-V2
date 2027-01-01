@@ -69,6 +69,49 @@ describe('normalizeBootstrap (M7)', () => {
   });
 });
 
+describe('normalizeBootstrap (M8)', () => {
+  it('fills workout: null in a bootstrap cached before M8 (or M1), and keeps a given one', () => {
+    for (const make of [bootstrap, m1Bootstrap]) {
+      const old = { ...make() } as Partial<TodayBootstrap>;
+      delete old.workout;
+      expect(normalizeBootstrap(old as TodayBootstrap).workout).toBeNull();
+    }
+    const now = bootstrap({
+      workout: {
+        id: vid(),
+        kind: 'weights',
+        date: DATE,
+        startedAt: `${DATE}T18:00:00.000Z`,
+        endedAt: null,
+        pauses: [],
+      },
+    });
+    expect(normalizeBootstrap(now)).toBe(now);
+  });
+});
+
+describe('trimCache', () => {
+  it('keeps the copies fetched last under a prefix, and leaves other keys alone', async () => {
+    const userId = vid();
+    const store = await openStore(userId);
+    for (const [key, fetchedAt] of [
+      ['workout:a', '2026-12-01T00:00:00.000Z'],
+      ['workout:b', '2026-12-03T00:00:00.000Z'],
+      ['workout:c', '2026-12-02T00:00:00.000Z'],
+      ['workouts', '2026-11-01T00:00:00.000Z'],
+      ['activity', '2026-11-01T00:00:00.000Z'],
+    ]) {
+      await store.putCache({ key, data: 1, fetchedAt });
+    }
+    expect(await store.trimCache('workout:', 2)).toEqual(['workout:a']);
+    for (const key of ['workout:b', 'workout:c', 'workouts', 'activity']) {
+      expect(await store.getCache(key)).toBeDefined();
+    }
+    store.close();
+    await deleteStores(userId);
+  });
+});
+
 describe('openStore upgrade from version 1 (M1)', () => {
   it('keeps the queue and the M1 bootstraps (read normalized), and adds the progress store', async () => {
     const userId = vid();

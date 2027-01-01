@@ -11,6 +11,7 @@ import { db } from '../db';
 import { exercise, habit, habitTick, liftSet, splitDay, workoutDay } from '../db/schema';
 import { getProfile } from './profile';
 import { ensureWorkoutDay, recomputePrs, type Q } from './lifts';
+import { deleteWorkout, upsertWorkout } from './workouts';
 
 class Reject extends Error {
   /** `after` runs once the mutation's transaction has rolled back (a change the rejection keeps). */
@@ -197,6 +198,17 @@ async function apply(q: Q, ctx: Ctx, m: Mutation): Promise<void> {
             ),
           );
       }
+      return;
+    }
+
+    case 'workout.upsert': {
+      const error = await upsertWorkout(q, userId, m.workout, ctx.timeZone, ctx.now);
+      if (error) throw new Reject(error);
+      return;
+    }
+
+    case 'workout.delete': {
+      await deleteWorkout(q, userId, m.id);
       return;
     }
   }

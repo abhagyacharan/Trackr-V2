@@ -22,7 +22,8 @@ const { HEALTH_SCOPE } = await import('./oauth');
 const { nextNightly, syncUser } = await import('./sync');
 const { getActivity } = await import('@/server/data/activity');
 const { cleanup } = await import('../../../tests/setup/auth-kit');
-const { makeUser } = await import('../../../tests/setup/lift-kit');
+const { addWorkoutWithHeart, makeUser, workoutCounts } =
+  await import('../../../tests/setup/lift-kit');
 
 const userIds: string[] = [];
 const ips: string[] = [];
@@ -239,6 +240,7 @@ describe('syncUser: sleep and heart', () => {
       const other = (await getActivity(u.userId)).days;
       expect(await healthOf(u.userId)).toEqual(expectedRows({ sleep: true, heart: true }));
 
+      await addWorkoutWithHeart(u.userId);
       fake.control.withdrawn = [group];
       const now = new Date(Date.now() + 60_000);
       const from = fake.calls.length;
@@ -259,6 +261,8 @@ describe('syncUser: sleep and heart', () => {
       expect(row.lastError).toBeNull();
       expect(row.nextSyncAt.getTime()).toBeGreaterThan(synced.nextSyncAt.getTime() - 1);
       expect(await healthOf(u.userId)).toEqual(expectedRows(left));
+      // Heart withdrawn: the workout's heart rate goes too; the workout always stays.
+      expect(await workoutCounts(u.userId)).toEqual({ workouts: 1, hearts: left.heart ? 1 : 0 });
       expect(await activityCount(u.userId)).toBe(fakeRowCount());
       expect((await getActivity(u.userId)).grants).toEqual(left);
       // Activity days are the same as before.

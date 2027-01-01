@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, exists, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import { computePrs } from '@/modules/lifts/pr';
-import type { SetDto } from '@/modules/today/types';
+import type { ExerciseDto, SetDto } from '@/modules/today/types';
 import { dayToRecord } from '@/modules/today/next-up';
 import { db } from '../db';
-import { liftSet, splitDay, workoutDay } from '../db/schema';
+import { exercise, liftSet, splitDay, workoutDay } from '../db/schema';
 
 // Shared reads and writes for sets, split days and workout days. Every function takes the
 // signed-in `userId` and filters by it.
@@ -34,6 +34,114 @@ type SetRow = {
 };
 
 export const toSetDto = (r: SetRow): SetDto => ({ ...r, loggedAt: r.loggedAt.toISOString() });
+
+export const exerciseColumns = {
+  id: exercise.id,
+  name: exercise.name,
+  kind: exercise.kind,
+  perDumbbell: exercise.perDumbbell,
+  muscle: exercise.muscle,
+  subgroup: exercise.subgroup,
+  catalogKey: exercise.catalogKey,
+  archivedAt: exercise.archivedAt,
+};
+
+type ExerciseRow = Omit<ExerciseDto, 'lastSession' | 'bestByReps' | 'bestE1rmG' | 'archived'> & {
+  archivedAt: Date | null;
+};
+
+export type ExerciseHistory = {
+  lastSession: Map<string, NonNullable<ExerciseDto['lastSession']>>;
+  bestByReps: Map<string, Record<number, number>>;
+  bestE1rmG: Map<string, number | null>;
+};
+
+/**
+ * What an ExerciseDto says about the past of each of the user's exercises (or of `ids` only):
+ * the last session before `date`, and the bests up to and including it.
+ */
+export async function exerciseHistory(
+  q: Q,
+  userId: string,
+  date: string,
+  ids?: readonly string[],
+): Promise<ExerciseHistory> {
+  const out: ExerciseHistory = {
+    lastSession: new Map(),
+    bestByReps: new Map(),
+    bestE1rmG: new Map(),
+  };
+  if (ids?.length === 0) return out;
+  const mine = and(
+    eq(liftSet.userId, userId),
+    ids ? inArray(liftSet.exerciseId, [...ids]) : undefined,
+  );
+  const lastDates = q
+    .select({
+      exerciseId: liftSet.exerciseId,
+      lastDate: sql<string>`max(${liftSet.date})`.as('last_date'),
+    })
+    .from(liftSet)
+    .where(and(mine, lt(liftSet.date, date)))
+    .groupBy(liftSet.exerciseId)
+    .as('ld');
+
+  const [bestRows, e1rmRows, lastSessionRows] = await Promise.all([
+    q
+      .select({
+        exerciseId: liftSet.exerciseId,
+        reps: liftSet.reps,
+        best: sql<number>`max(${liftSet.weightG})`.mapWith(Number),
+      })
+      .from(liftSet)
+      .where(and(mine, lte(liftSet.date, date)))
+      .groupBy(liftSet.exerciseId, liftSet.reps),
+    q
+      .select({
+        exerciseId: liftSet.exerciseId,
+        best: sql<number | null>`max(${liftSet.e1rmG})`,
+      })
+      .from(liftSet)
+      .where(and(mine, lte(liftSet.date, date)))
+      .groupBy(liftSet.exerciseId),
+    q
+      .select(setColumns)
+      .from(liftSet)
+      .innerJoin(
+        lastDates,
+        and(eq(liftSet.exerciseId, lastDates.exerciseId), eq(liftSet.date, lastDates.lastDate)),
+      )
+      .where(eq(liftSet.userId, userId))
+      .orderBy(asc(liftSet.loggedAt), asc(liftSet.id)),
+  ]);
+
+  for (const r of bestRows) {
+    const m = out.bestByReps.get(r.exerciseId) ?? {};
+    m[r.reps] = r.best;
+    out.bestByReps.set(r.exerciseId, m);
+  }
+  for (const r of e1rmRows) {
+    out.bestE1rmG.set(r.exerciseId, r.best == null ? null : Number(r.best));
+  }
+  for (const r of lastSessionRows) {
+    const s = toSetDto(r);
+    const entry = out.lastSession.get(s.exerciseId) ?? { date: s.date, sets: [] };
+    entry.sets.push(s);
+    out.lastSession.set(s.exerciseId, entry);
+  }
+  return out;
+}
+
+export function toExerciseDto(e: ExerciseRow, history: ExerciseHistory): ExerciseDto {
+  const { archivedAt, ...rest } = e;
+  return {
+    ...rest,
+    lastSession: history.lastSession.get(e.id) ?? null,
+    bestByReps: history.bestByReps.get(e.id) ?? {},
+    bestE1rmG: history.bestE1rmG.get(e.id) ?? null,
+    archived: archivedAt != null,
+  };
+}
 
 /** The user's split days in rotation order. */
 export function splitDaysOf(q: Q, userId: string) {

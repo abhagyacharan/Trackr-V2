@@ -2,6 +2,14 @@
 
 import * as React from 'react';
 import { BarChart } from '@/components/charts/bar-chart';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { FOCUS } from '@/components/ui/styles';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/cn';
 import type { ActivityDayDto, ActivityDto, HealthGrants } from '../types';
@@ -19,12 +27,13 @@ import {
   type Units,
 } from './format';
 import { DayCard } from './day-card';
+import { ChevronDown } from './icons';
 
 // 3a's chart card and the chosen day under it (screen 3a .chart-card, .metric-row, .dayc): the
-// metric chips (Steps, Active min, Calories, then Sleep, Resting HR, HRV when granted; steps
-// first; a single-choice radio group like 1d's muscle chips) wrapping with the range switch
-// (7d, 30d) at the end of the row, the bars with gym days marked and the 7-day average dashed,
-// and a key. Sleep is drawn in hours ("avg 6 h 58"). Today is chosen at first; a day stays
+// metric menu (M8: Steps, Active minutes, Calories, then Sleep, Resting heart rate, HRV when
+// granted; steps first; the chosen one ticked, the page dimmed and blurred behind it) with the
+// range switch (7d, 30d) at the end of the row, the bars with gym days marked and the 7-day average
+// dashed, and a key. Sleep is drawn in hours ("avg 6 h 58"). Today is chosen at first; a day stays
 // chosen across switches while it is in range.
 
 const RANGES: readonly { value: ChartRange; label: string }[] = [
@@ -46,7 +55,7 @@ export function ActivityChart({
   today: string;
   avg7: ActivityDto['avg7'];
   units: Units;
-  /** Which of sleep and heart may show (their chips, the day card's Night line). */
+  /** Which of sleep and heart may show (their menu entries, the day card's Night line). */
   grants?: HealthGrants;
   /** The profile's time zone: bed and wake times read in it. */
   timeZone?: string;
@@ -56,6 +65,7 @@ export function ActivityChart({
   const metrics = metricsFor(grants);
   // A metric whose scope went away falls back to steps.
   const metric = metrics.some((m) => m.key === picked) ? picked : 'steps';
+  const label = metrics.find((m) => m.key === metric)!.label;
   const [range, setRange] = React.useState<ChartRange>(7);
   const [chosen, setChosen] = React.useState<string | null>(null);
 
@@ -69,38 +79,43 @@ export function ActivityChart({
   return (
     <div className={className}>
       <div className="rounded-md bg-surface p-3">
-        {/* .metric-row: the chips wrap across the full width in their own radio group (no
-            display: contents, so the group keeps its role). The range sits at the bottom right,
-            in the room a hidden spacer (its width) keeps after the last chip; when that line is
-            full the spacer, and so the range, moves to a line of its own. */}
-        <div data-slot="metric-row" className="relative mb-2">
-          <ToggleGroup
-            type="single"
-            variant="chip"
-            aria-label="Metric"
-            value={metric}
-            onValueChange={(v: string) => v && setMetric(v as ChartMetric)}
-            className="w-full"
-          >
-            {metrics.map((m) => (
-              <ToggleGroupItem key={m.key} value={m.key} className="min-w-tap justify-center">
-                {m.label}
-              </ToggleGroupItem>
-            ))}
-            <span aria-hidden data-slot="range-room" className="ml-auto h-tap w-[104px] shrink-0" />
-          </ToggleGroup>
+        <div data-slot="metric-row" className="mb-2 flex flex-wrap justify-between gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Metric: ${label}`}
+              className={cn(
+                'inline-flex min-h-tap items-center gap-2 rounded-md bg-well pr-3 pl-4 font-extrabold',
+                FOCUS,
+              )}
+            >
+              {label}
+              <ChevronDown />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent scrim>
+              <DropdownMenuRadioGroup
+                aria-label="Metric"
+                value={metric}
+                onValueChange={(v: string) => setMetric(v as ChartMetric)}
+              >
+                {metrics.map((m) => (
+                  <DropdownMenuRadioItem key={m.key} value={m.key}>
+                    {m.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ToggleGroup
             type="single"
             aria-label="Range"
             value={String(range)}
             onValueChange={(v: string) => v && setRange(Number(v) as ChartRange)}
-            className="absolute right-0 bottom-0"
           >
             {RANGES.map((r) => (
               <ToggleGroupItem
                 key={r.value}
                 value={String(r.value)}
-                className="min-h-[36px] min-w-0 px-[10px]"
+                className="min-h-tap min-w-tap px-[10px]"
               >
                 {r.label}
               </ToggleGroupItem>

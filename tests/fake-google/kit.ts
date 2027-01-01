@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
-import { fakeDay, startFakeGoogle } from './server.mjs';
+import { FAKE_KCAL_PER_MIN, fakeDay, fakeHeartRate, startFakeGoogle } from './server.mjs';
 
 // Integration-test helpers around the fake Google. Call `withFakeGoogle()` with top-level await
 // BEFORE importing any app module (the env is parsed once, on first use), then import routes
@@ -138,3 +138,32 @@ export const fakeRowCount = (healthUserId = 'fake-health-user-1', today = utcTod
   fakeDatesWithData(healthUserId, today).length;
 
 const utcToday = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * What a full read of [from, to) should store for the fake account, worked out here from the
+ * readings one by one (`everyS` apart, minus those `skip` names) so it does not share code with
+ * the app's reduction.
+ */
+export function fakeHeart(
+  from: Date,
+  to: Date,
+  opts: { everyS?: number; skip?: (at: number) => boolean; healthUserId?: string } = {},
+): { avgBpm: number; maxBpm: number; series: (number | null)[] } {
+  const every = (opts.everyS ?? 5) * 1000;
+  const steps: number[][] = [];
+  for (let t = from.getTime(); t < to.getTime(); t += 15_000) steps.push([]);
+  let max = 0;
+  for (let at = Math.ceil(from.getTime() / every) * every; at < to.getTime(); at += every) {
+    if (opts.skip?.(at)) continue;
+    const bpm = fakeHeartRate(opts.healthUserId ?? 'fake-health-user-1', at);
+    steps[Math.floor((at - from.getTime()) / 15_000)].push(bpm);
+    max = Math.max(max, bpm);
+  }
+  const mean = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+  const series = steps.map((v) => (v.length ? mean(v) : null));
+  return { avgBpm: mean(series.filter((v) => v != null)), maxBpm: max, series };
+}
+
+/** The active calories the fake has for [from, to), as Trackr stores them. */
+export const fakeKcal = (from: Date, to: Date) =>
+  Math.round(((to.getTime() - from.getTime()) / 60_000) * FAKE_KCAL_PER_MIN);

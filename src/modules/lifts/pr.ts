@@ -54,6 +54,15 @@ export function badgeSetId(
   return day.findLast((s) => s.prKind !== null)?.id;
 }
 
+/** badgeSetId for sets of several exercises and days, in logged order: every set with a badge. */
+export function badgeSetIds(
+  sets: readonly { id: string; exerciseId: string; date: string; prKind: PrKind | null }[],
+): Set<string> {
+  const newest = new Map<string, string>();
+  for (const s of sets) if (s.prKind !== null) newest.set(`${s.exerciseId} ${s.date}`, s.id);
+  return new Set(newest.values());
+}
+
 /**
  * The best set of an exercise's first day (decided 2026-12-17, spec m5-polish): the index in
  * `day` (the first date's sets, in PR order) and its PR kind. Warm-ups are not PRs.

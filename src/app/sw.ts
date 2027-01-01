@@ -4,7 +4,8 @@
 // - Precache: the built app shell and static assets (/_next/static, public/, prerendered pages).
 // - Pages: NetworkFirst with a cached fallback, so the tab roots open with no signal after one
 //   online visit. The page asks for the tab roots and Settings' sub-pages to be cached on
-//   load (WARM_PAGES). A page never saved opens as 9a's offline page (/offline, precached).
+//   load (WARM_PAGES). A workout's summary (/activity/<id>) opens offline from one shared copy
+//   that holds no workout and reads its id from the address. A page never saved opens as 9a's offline page (/offline, precached).
 // - Never /api/*: the app keeps its data in IndexedDB itself. A new version takes over on
 //   the next load (skipWaiting + clientsClaim).
 import {
@@ -16,7 +17,14 @@ import {
   type PrecacheEntry,
   type RouteMatchCallbackOptions,
 } from 'serwist';
-import { OFFLINE_URL, PAGES_CACHE, TAB_ROOTS, WARM_PAGES } from '../modules/offline/constants';
+import {
+  OFFLINE_URL,
+  PAGES_CACHE,
+  SUMMARY_SHELL,
+  TAB_ROOTS,
+  WARM_PAGES,
+  workoutIdIn,
+} from '../modules/offline/constants';
 
 // The worker's global scope, typed only as far as this file needs it (the project's lib is
 // "dom"; adding "webworker" would clash with it).
@@ -50,6 +58,23 @@ const pageStrategy = new NetworkFirst({
   ],
 });
 
+/**
+ * /activity/<id>: the server's page while it answers (a real 404 included), else the shared
+ * summary page. What the server sends is never kept: a copy per workout would say nothing more,
+ * and one finished offline has none.
+ */
+const summaryStrategy = new NetworkFirst({
+  cacheName: PAGES_CACHE,
+  networkTimeoutSeconds: 4,
+  matchOptions: { ignoreVary: true },
+  plugins: [
+    {
+      cacheKeyWillBeUsed: async () => new URL(SUMMARY_SHELL, self.location.origin).href,
+      cacheWillUpdate: async () => null,
+    },
+  ],
+});
+
 const serwist: Serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
@@ -77,6 +102,12 @@ const serwist: Serwist = new Serwist({
           );
         }
       },
+    },
+    {
+      // With or without a query: the page does not read one.
+      matcher: ({ request, url }: RouteMatchCallbackOptions) =>
+        request.mode === 'navigate' && sameOrigin(url) && workoutIdIn(url.pathname) !== null,
+      handler: summaryStrategy,
     },
     {
       // Plain page URLs only: links with a query (reset and verify tokens, ?next=) are never

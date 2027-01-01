@@ -109,8 +109,8 @@ export function ConnectCard({
         Connect Fitbit
       </h2>
       <p className="mt-1 text-sm text-muted">
-        See your steps, sleep and heart next to your gym days. Trackr reads a few numbers a day
-        through Google, and nothing else.
+        See your steps, sleep and heart next to your gym days. Trackr reads only what is listed
+        here, through Google.
       </p>
       <ul className="mt-3 grid gap-2 text-sm">
         <li className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export function ConnectCard({
         </li>
         <li className="flex items-center gap-2 text-muted">
           <X size={18} className="shrink-0" />
-          Never heart rate through the day, location, weight or anything else
+          Heart rate only while you time an activity; never location, weight or anything else
         </li>
         <li className="flex items-center gap-2 text-muted">
           <Trash size={18} />

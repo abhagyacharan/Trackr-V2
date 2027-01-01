@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computePrs, type PrInputSet } from '@/modules/lifts/pr';
 import type { Mutation } from '@/modules/sync/schema';
-import type { SetDto } from '@/modules/today/types';
+import type { SetDto, TodayBootstrap } from '@/modules/today/types';
 import { DATE, bootstrap, exercise, setDto, vid } from './fixtures.test-util';
 import { applyMutations, existingExerciseFor, previewPr } from './view';
 
@@ -406,5 +406,41 @@ describe('applyMutations: the week (streak)', () => {
     // Monday came from the server: its other sets are not known here, so it stays.
     const kept = applyMutations(boot, [{ type: 'set.delete', mid: vid(), id: vid() }]);
     expect(kept.week.gymDates).toEqual([MON]);
+  });
+});
+
+describe('applyMutations (workouts)', () => {
+  const at = (time: string) => `${DATE}T${time}:00.000Z`;
+  const put = (id: string, startedAt: string, endedAt: string | null = null): Mutation => ({
+    type: 'workout.upsert',
+    mid: vid(),
+    workout: { id, kind: 'weights', startedAt, endedAt, pauses: [] },
+  });
+
+  it('starts, replaces by a later start, finishes, undoes and deletes the running one', () => {
+    const [a, b] = [vid(), vid()];
+    const run = (...muts: Mutation[]) => applyMutations(bootstrap(), muts).workout?.id ?? null;
+    const start = put(a, at('18:00'));
+    const end = put(a, at('18:00'), at('19:00'));
+    expect(run(start)).toBe(a);
+    expect(run(start, put(b, at('18:30')))).toBe(b);
+    expect(run(put(b, at('18:30')), start)).toBe(b);
+    expect(run(start, end)).toBeNull();
+    expect(run(start, end, start)).toBe(a);
+    expect(run(start, { type: 'workout.delete', mid: vid(), id: a })).toBeNull();
+  });
+
+  it('leaves the running one alone for other mutations, and a copy without the field reads null', () => {
+    const w = applyMutations(bootstrap(), [put(vid(), at('18:00'))]);
+    const tick: Mutation = {
+      type: 'habit.tick',
+      mid: vid(),
+      habitId: vid(),
+      date: DATE,
+      done: true,
+    };
+    expect(applyMutations(w, [tick]).workout).toBe(w.workout);
+    const old = { ...bootstrap(), workout: undefined } as unknown as TodayBootstrap;
+    expect(applyMutations(old, [tick]).workout).toBeNull();
   });
 });

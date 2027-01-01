@@ -22,7 +22,8 @@ const { activityDay, googleConnection, healthDay } = await import('@/server/db/s
 const { decryptToken } = await import('@/server/google/token-cipher');
 const { syncUser } = await import('@/server/google/sync');
 const { appUrl, cleanup } = await import('../../../../tests/setup/auth-kit');
-const { makeUser } = await import('../../../../tests/setup/lift-kit');
+const { addWorkoutWithHeart, makeUser, workoutCounts } =
+  await import('../../../../tests/setup/lift-kit');
 const { CONNECT_SCOPES, HEALTH_SCOPE } = await import('@/server/google/oauth');
 const { HEART_SCOPE, SLEEP_SCOPE } = await import('@/modules/activity/scopes');
 const { getGoogleConnection } = await import('@/server/data/activity');
@@ -243,12 +244,14 @@ describe('GET /api/google/callback', () => {
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
     const health = await healthOf(u.userId);
     expect(health.length).toBeGreaterThan(0);
+    await addWorkoutWithHeart(u.userId);
 
     // Same account again: days, sleep and heart, and last sync stay.
     expect((await connectFlow(u)).location).toBe('/activity?connected=1');
     expect((await connectionOf(u.userId)).lastSyncedAt).toEqual(before.lastSyncedAt);
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
     expect(await healthOf(u.userId)).toEqual(health);
+    expect(await workoutCounts(u.userId)).toEqual({ workouts: 1, hearts: 1 });
     const sameAccountGrant = fake.refreshTokens().at(-1)!;
 
     // Another Google account: the old days go, the old grant is revoked, a 30-day sync follows.
@@ -262,6 +265,7 @@ describe('GET /api/google/callback', () => {
     expect(after).toMatchObject({ healthUserId: 'fake-health-user-2', lastSyncedAt: null });
     expect(await daysOf(u.userId)).toEqual([]);
     expect(await healthOf(u.userId)).toEqual([]);
+    expect(await workoutCounts(u.userId)).toEqual({ workouts: 1, hearts: 0 });
     expect(fake.isRevoked(sameAccountGrant)).toBe(true);
     expect(fake.isRevoked(fake.refreshTokens().at(-1)!)).toBe(false);
 
@@ -279,6 +283,7 @@ describe('GET /api/google/callback', () => {
     expect(count(before, (r) => r.sleepMin)).toBeGreaterThan(0);
     const hearts = count(before, (r) => r.restingHr);
     expect(hearts).toBeGreaterThan(0);
+    await addWorkoutWithHeart(u.userId);
 
     // "Allow" later re-runs connect: here the person unticks sleep this time.
     fake.control.withhold = ['sleep'];
@@ -291,6 +296,7 @@ describe('GET /api/google/callback', () => {
     expect(count(after, (r) => r.sleepMin)).toBe(0);
     expect(count(after, (r) => r.sleepStart)).toBe(0);
     expect(count(after, (r) => r.restingHr)).toBe(hearts);
+    expect(await workoutCounts(u.userId)).toEqual({ workouts: 1, hearts: 1 });
     expect((await daysOf(u.userId)).length).toBe(fakeRowCount());
     expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: false, heart: true });
 
@@ -303,6 +309,20 @@ describe('GET /api/google/callback', () => {
     expect(count(await healthOf(u.userId), (r) => r.sleepMin)).toBe(
       count(before, (r) => r.sleepMin),
     );
+  });
+
+  it('the same account re-consenting without heart: workout heart rate goes, workouts stay', async () => {
+    const u = await user();
+    expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    await addWorkoutWithHeart(u.userId);
+    fake.control.withhold = ['heart'];
+    try {
+      expect((await connectFlow(u)).location).toBe('/activity?connected=1');
+    } finally {
+      fake.control.withhold = [];
+    }
+    expect((await getGoogleConnection(u.userId)).grants).toEqual({ sleep: true, heart: false });
+    expect(await workoutCounts(u.userId)).toEqual({ workouts: 1, hearts: 0 });
   });
 
   it('a failed Reconnect of the stored account never revokes: the connection still syncs', async () => {

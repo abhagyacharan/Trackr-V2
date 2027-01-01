@@ -5,7 +5,6 @@ import { Check, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { AnimatedNumber } from '@/components/ui/number';
 import { cn } from '@/lib/cn';
-import { SectionHead } from '@/modules/progress/components/parts';
 import type { ActivityDto, HealthDayValues, HealthGrants } from '../types';
 import { CONNECT_HREF, ConnectButton } from './connect-card';
 import {
@@ -17,19 +16,18 @@ import {
   hoursMinutes,
 } from './format';
 
-// 3a's "Sleep and heart" section (screen 3a M6: sleepTile, heartTiles, askTile, addCard): under
-// the activity tiles, sleep last night (a wide tile: time asleep, bed → wake in the profile's
-// time zone, the stage bar with its four stages named in text) and resting heart rate and HRV,
-// each with its 7-day average. Phone: the sleep tile spans the row, the heart tiles share the
-// next; desktop: one row, 2fr 1fr 1fr. Sleep and heart are separate scopes: each half shows
-// "Not allowed on Google's page · Allow" on its own; a connection with neither shows one "Add
-// sleep and heart rate" card. "Last night" is the night that ended today (its wake date): no
-// fall back to an earlier one. Durations read as "7 hours 12 minutes" to screen readers.
+// 3a's sleep and heart pieces (screen 3a: sleepTile, heartTiles, askTile, addCard). Since M8 the
+// resting heart rate and HRV tiles (HeartTiles) sit in the one grid of six with the activity
+// numbers (activity-tiles.tsx), and SleepHeart is the row of its own under it: sleep last night (a
+// wide tile: time asleep, bed → wake in the profile's time zone, the stage bar with its four stages
+// named in text). Sleep and heart are separate scopes: each shows "Not allowed on Google's page ·
+// Allow" on its own; a connection with neither shows one "Add sleep and heart rate" card. "Last
+// night" is the night that ended today (its wake date): no fall back to an earlier one. Durations
+// read as "7 hours 12 minutes" to screen readers.
 
 const TILE = 'grid content-start rounded-md bg-surface px-[14px] py-3';
-const WIDE = 'col-span-2 lg:col-span-1';
 const NUM =
-  'mt-[2px] block font-display text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums lg:text-2xl lg:leading-[var(--leading-2xl)]';
+  'mt-[2px] block font-display [--number-flow-mask-height:0.05em] text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums lg:text-2xl lg:leading-[var(--leading-2xl)]';
 const SMALL = 'ml-[3px] font-body text-sm leading-none font-bold text-muted';
 
 /** A duration shown "7 h 12" (or `long`: "7 h 12 m") and read "7 hours 12 minutes". */
@@ -84,7 +82,7 @@ export function SleepTile({
 
   if (night.sleepMin == null) {
     return (
-      <li data-tile="sleep" data-night="none" className={cn(TILE, WIDE, className)}>
+      <li data-tile="sleep" data-night="none" className={cn(TILE, className)}>
         <span className="text-sm font-bold">Sleep last night</span>
         <span className="mt-[6px] block font-body text-lg leading-[var(--leading-lg)] font-bold text-muted">
           No night recorded
@@ -104,7 +102,7 @@ export function SleepTile({
   );
   const said = `Sleep last night: ${durationSpoken(night.sleepMin)}${times ? `, ${times.replace(' → ', ' to ')}` : ''}`;
   return (
-    <li data-tile="sleep" className={cn(TILE, WIDE, className)}>
+    <li data-tile="sleep" className={cn(TILE, className)}>
       <span className="sr-only">{said}</span>
       <span aria-hidden="true" className="text-sm font-bold">
         Sleep last night
@@ -248,9 +246,9 @@ export function AddSleepHeartCard({
       className={cn('flex flex-col gap-3 rounded-md bg-surface px-4 py-5', className)}
     >
       <div>
-        <h3 className="text-lg leading-[var(--leading-lg)] font-extrabold">
+        <h2 className="text-lg leading-[var(--leading-lg)] font-extrabold">
           Add sleep and heart rate
-        </h3>
+        </h2>
         <p className="mt-1 text-sm text-muted">
           Trackr can also read your sleep, resting heart rate and HRV, one value a day each, to show
           next to your gym days.
@@ -267,7 +265,7 @@ export function AddSleepHeartCard({
         </li>
         <li className="flex items-center gap-2 text-muted">
           <X size={18} />
-          Never heart rate through the day
+          Heart rate only while you time an activity
         </li>
       </ul>
       <ConnectButton offline={offline}>Allow on Google</ConnectButton>
@@ -278,7 +276,7 @@ export function AddSleepHeartCard({
   );
 }
 
-/** The whole section, from the read's grants, today's values and the 7-day averages. */
+/** The row under the six tiles: sleep last night, or what asks for a scope not granted. */
 export function SleepHeart({
   grants,
   today,
@@ -289,53 +287,31 @@ export function SleepHeart({
   className,
 }: {
   grants: HealthGrants;
-  /** Today's values (the night that ended today, today's heart values). */
+  /** Today's values (the night that ended today). */
   today: HealthDayValues;
-  avg7: Pick<ActivityDto['avg7'], 'sleepMin' | 'restingHr' | 'hrvMs'>;
+  avg7: Pick<ActivityDto['avg7'], 'sleepMin'>;
   timeZone: string;
   stale?: boolean;
   offline?: boolean;
   className?: string;
 }) {
-  const id = React.useId();
-  const head = <SectionHead id={id} title="Sleep and heart" />;
   if (!grants.sleep && !grants.heart) {
-    return (
-      <section aria-labelledby={id} className={className}>
-        {head}
-        <AddSleepHeartCard offline={offline} />
-      </section>
-    );
+    return <AddSleepHeartCard offline={offline} className={className} />;
   }
   return (
-    <section aria-labelledby={id} className={className}>
-      {head}
-      <ul
-        aria-label="Sleep and heart"
-        data-stale={stale || undefined}
-        className="grid grid-cols-2 gap-2 lg:grid-cols-[2fr_1fr_1fr]"
-      >
-        {grants.sleep ? (
-          <SleepTile night={today} avg={avg7.sleepMin} timeZone={timeZone} stale={stale} />
-        ) : (
-          <AskTile
-            what="Sleep"
-            allowName="Allow sleep on Google"
-            offline={offline}
-            className={WIDE}
-          />
-        )}
-        {grants.heart ? (
-          <HeartTiles day={today} avg={avg7} stale={stale} />
-        ) : (
-          <AskTile
-            what="Resting heart rate and HRV"
-            allowName="Allow resting heart rate and HRV on Google"
-            offline={offline}
-            className={WIDE}
-          />
-        )}
-      </ul>
-    </section>
+    <ul aria-label="Sleep" data-stale={stale || undefined} className={cn('grid gap-2', className)}>
+      {grants.heart ? null : (
+        <AskTile
+          what="Resting heart rate and HRV"
+          allowName="Allow resting heart rate and HRV on Google"
+          offline={offline}
+        />
+      )}
+      {grants.sleep ? (
+        <SleepTile night={today} avg={avg7.sleepMin} timeZone={timeZone} stale={stale} />
+      ) : (
+        <AskTile what="Sleep" allowName="Allow sleep on Google" offline={offline} />
+      )}
+    </ul>
   );
 }

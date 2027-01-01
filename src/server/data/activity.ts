@@ -10,7 +10,14 @@ import type {
 } from '@/modules/activity/types';
 import { addDays, isIsoDate, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
-import { activityDay, exercise, googleConnection, healthDay, liftSet } from '../db/schema';
+import {
+  activityDay,
+  exercise,
+  googleConnection,
+  healthDay,
+  liftSet,
+  workoutHeart,
+} from '../db/schema';
 import { env, features } from '../env';
 import type { Q } from './lifts';
 import { getProfile } from './profile';
@@ -377,8 +384,17 @@ export async function upsertHealthDays(
   }
 }
 
-/** Deletes every health_day row of the user (disconnect, another Google account). */
+/** Deletes the heart rate of every workout of the user; the workouts stay. */
+async function deleteWorkoutHeart(userId: string, tx: Q): Promise<void> {
+  await tx.delete(workoutHeart).where(eq(workoutHeart.userId, userId));
+}
+
+/**
+ * Deletes every health_day row of the user and the heart rate of their workouts (disconnect,
+ * another Google account). Pass a tx. Returns the health_day rows deleted.
+ */
 export async function deleteHealth(userId: string, tx: Q = db): Promise<number> {
+  await deleteWorkoutHeart(userId, tx);
   const deleted = await tx
     .delete(healthDay)
     .where(eq(healthDay.userId, userId))
@@ -388,13 +404,15 @@ export async function deleteHealth(userId: string, tx: Q = db): Promise<number> 
 
 /**
  * A scope withdrawn: sets that group's columns (sleep, or resting HR and HRV) to null for every
- * date of the user, then deletes the user's rows that have no value left.
+ * date of the user, then deletes the user's rows that have no value left. Heart also deletes the
+ * heart rate of their workouts. Pass a tx.
  */
 export async function deleteHealthColumns(
   userId: string,
   group: 'sleep' | 'heart',
   tx: Q = db,
 ): Promise<void> {
+  if (group === 'heart') await deleteWorkoutHeart(userId, tx);
   const set: Partial<HealthInsert> = {};
   for (const k of HEALTH_GROUPS[group]) set[k] = null;
   await tx.update(healthDay).set(set).where(eq(healthDay.userId, userId));

@@ -54,6 +54,7 @@ import { haptic, hapticsSupported, type HapticKind } from '@/lib/haptics';
 import { TextField } from '@/components/ui/text-field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ActivityKit } from './activity-kit';
+import { WorkoutKit } from './workout-kit';
 import { SettingsKit } from './settings-kit';
 import { ProgressKit } from './progress-kit';
 
@@ -513,6 +514,7 @@ export function KitClient() {
 
         <ProgressKit H2={H2} />
         <ActivityKit H2={H2} />
+        <WorkoutKit H2={H2} />
         <SettingsKit H2={H2} />
       </main>
       <Toaster />

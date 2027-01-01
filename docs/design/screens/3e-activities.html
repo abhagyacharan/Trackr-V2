@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!--
+Motion: none. Rows open 3d in place.
+Notes (M8): every finished activity, newest first, by month. A PR is said in words (red text, PR's colour). Older ones
+load as you scroll. Deleting happens inside 3d, so a row has one job.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3e Activities</title>
+<link rel="stylesheet" href="_base.css">
+</head>
+<body>
+<script src="_app.js"></script>
+<script src="_workouts.js"></script>
+<script src="_kit.js"></script>
+<script>
+const { I } = A;
+const P = W.PAST;
+const list = `<p class="group-h" style="margin-top:0">December</p><div class="list">${P.slice(0, 7).map(W.pastRow).join('')}</div><p class="group-h">November</p><div class="list">${P.slice(7).map(W.pastRow).join('')}</div>`;
+const body = (o) => o.empty ? `<div class="empty"><p class="t-base">No activities yet</p><p class="t-sm muted">Start one before you train. When you finish, it lands here with your sets and heart rate.</p><a class="btn btn-act btn-sm" href="3b-start.html">${I('play')}Start activity</a></div>`
+  : o.error ? A.errorCard('your activities') : o.loading ? `<div class="list" aria-busy="true" aria-label="Loading activities">${'<div class="row" style="min-height:64px"><span class="grow"><span class="sk-line" style="display:block;width:110px"></span><span class="sk-line" style="display:block;width:150px;height:11px;margin-top:8px"></span></span><span class="sk" style="width:72px;height:26px"></span></div>'.repeat(7)}</div>` : list;
+const both = (key, label, o) => ({ key, label,
+  phone: () => A.phoneSub({ title: 'Activities', active: 'Activity', off: o.off ?? null, body: body(o) }),
+  desktop: () => A.desk({ active: 'Activity', off: o.off ?? null, panel: `<a class="btn btn-ghost" style="margin:-8px 0 12px -12px;align-self:flex-start" href="3a-activity.html?view=desktop">${I('back')}Activity</a><h1 class="pt">Activities</h1>`, main: `<div class="col">${body(o)}</div>` }) });
+K.mount({ id: '3e', name: 'Activities', kind: 'page', states: [both('filled', 'Filled', {}), both('empty', 'None yet', { empty: true }), both('offline', 'Offline', { off: 0 }), both('error', 'Error', { error: true }), both('loading', 'Loading', { loading: true })] });
+</script>
+</body>
+</html>

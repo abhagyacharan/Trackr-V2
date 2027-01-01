@@ -61,7 +61,7 @@ ul, ol { padding: 0; list-style: none; }
 .btn-danger-fill { background: var(--bad); color: var(--background); }
 .btn-act { background: var(--act-fill); color: var(--on-act); }   /* activity's own action: Connect / Reconnect Fitbit */
 .btn-block { width: 100%; }
-.btn-pill { min-height: 58px; border-radius: var(--radius-full); font-size: var(--text-lg); font-weight: 800; }
+.btn-pill { min-height: 58px; font-size: var(--text-lg); font-weight: 800; }
 .btn-sm { min-height: var(--tap); padding: 0 var(--space-4); font-size: var(--text-sm); }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .btn.is-busy { cursor: progress; }
@@ -477,3 +477,26 @@ html.bare *, html.bare *::before, html.bare *::after { animation-duration: 0s !i
 .ticks { display: flex; gap: 3px; flex-wrap: wrap; }
 .ticks i { width: 10px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--hairline); }
 .ticks i.on { background: var(--act-fill); box-shadow: none; }
+
+/* ---------- M8 workouts (added 2027-01-01) ---------- */
+.chart .ln.hr { stroke: var(--act); stroke-width: 2; }
+.btn-big { min-height: 58px; font-size: var(--text-lg); font-weight: 800; }   /* the one main action, square with soft corners like every other button (the maker, 2027-01-01) */
+.btn-delete { background: var(--pr-fill); color: var(--on-pr); }   /* solid red, white text */
+/* a menu is open: the page behind it dims and blurs, tab bar included; a tap on it closes the menu */
+.blur-scrim { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* behind the running bar: the page fades out into the background, as it does behind the tab bar. No blur (the maker). */
+.runfade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(100px + var(--row) + var(--space-8)); z-index: calc(var(--z-dock) - 1); pointer-events: none; background: linear-gradient(transparent, var(--background) calc(var(--space-8) + var(--space-4))); }
+.desk .runfade { display: none; }   /* the desktop panel has nothing behind the bar */
+/* an activity is running: the way back to it, on every tab */
+.runbar { position: absolute; left: 14px; right: 14px; bottom: 100px; z-index: var(--z-dock); display: flex; align-items: center; gap: var(--space-3); min-height: var(--row); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--act-fill); color: var(--on-act); text-decoration: none; }
+.runbar .grow { flex: 1; min-width: 0; display: grid; font-size: var(--text-sm); line-height: var(--leading-sm); }
+.runbar .num { font-size: var(--text-num-row); line-height: 1; }
+.runbar .live { display: grid; place-items: center; }
+.desk .runbar { left: 32px; right: auto; width: 336px; bottom: 236px; }
+.popover .row { background: none; }
+/* an activity row (3a, 3e) */
+.row.wk .nm, .row.wk .sub { display: block; }
+.row.wk .wv { text-align: right; }
+.row.wk .wv .num { display: block; font-size: var(--text-num-row); line-height: 1; white-space: nowrap; }
+.row.wk .wv small { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
+.row.wk .wv b { color: var(--pr); }

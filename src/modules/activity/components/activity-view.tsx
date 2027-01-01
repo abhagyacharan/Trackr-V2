@@ -13,9 +13,11 @@ import { ErrorCard } from '@/components/ui/error-card';
 import { FadeIn } from '@/components/ui/fade-in';
 import { cn } from '@/lib/cn';
 import { useActivity } from '@/modules/offline/use-activity';
+import { useWorkout } from '@/modules/offline/use-workouts';
 import { OfflineBar, useNoDataFailed } from '@/modules/progress/components/parts';
+import { StartSheet } from '@/modules/workouts/components/start-sheet';
 import type { ActivityDayValues, ActivityDto } from '../types';
-import { SleepHeart } from './sleep-heart';
+import { HeartTiles, SleepHeart } from './sleep-heart';
 import { ActivityChart } from './activity-chart';
 import { ActivityBlocks, ActivitySkeleton } from './activity-skeleton';
 import { ActivityTiles } from './activity-tiles';
@@ -28,15 +30,19 @@ import {
   syncedDay,
   syncedLabel,
 } from './format';
+import { Play } from './icons';
+import { RecentActivities } from './recent';
 
 // 3a Activity (flows/03-activity.md, screen 3a): how active I have been, next to my gym days.
 // Reads through the offline client (useActivity): the cached copy at once, then the server's.
 // On open it syncs with Fitbit when the last sync is missing or over an hour old, and always on
 // the way back from Google (?connected=1, then dropped from the address). States: loading, not
 // set up on this server, not connected (with Google's ?error=), first sync, no Fitbit data,
-// filled, expired (reconnect, data kept), sync error (Retry), offline from the cache. Since M6
-// the filled screen has the "Sleep and heart" section under the tiles (sleep-heart.tsx), the
-// chart's sleep and heart chips and the day card's Night line, each only for what is granted.
+// filled, expired (reconnect, data kept), sync error (Retry), offline from the cache. Sleep and
+// heart (M6) show only for what is granted: resting heart rate and HRV in the grid of tiles, sleep
+// on the row under it, the chart's menu and the day card's Night line. M8: Start activity under the
+// title (it needs no Fitbit; the running bar takes its place while one runs) and the last three
+// activities.
 
 const TITLE = 'font-display font-black uppercase tracking-[.005em] text-ink';
 
@@ -53,6 +59,8 @@ type Shape = 'narrow' | 'wide';
 
 export function ActivityView() {
   const { data, status, sync, syncing, retry } = useActivity();
+  const workout = useWorkout();
+  const [starting, setStarting] = React.useState(false);
   const params = useSearchParams();
   const connectedParam = params.get('connected') === '1';
   const errorParam = params.get('error');
@@ -94,16 +102,33 @@ export function ActivityView() {
     if (shouldSyncOnOpen(data)) void sync().finally(() => setSyncTried(true));
   }, [connectedParam, data, status, sync]);
 
+  // While one runs the bar is the way to it. Not known yet: wait, a start would end the other.
+  const start = workout.running ? null : (
+    <Button
+      variant="act"
+      block
+      aria-haspopup="dialog"
+      disabled={workout.status === 'loading'}
+      onClick={() => setStarting(true)}
+    >
+      <Play />
+      Start activity
+    </Button>
+  );
+  const phoneStart = start ? <div className="mb-3 lg:hidden">{start}</div> : null;
+  const sheet = <StartSheet open={starting} onOpenChange={setStarting} />;
+
   if (!data) {
     if (!failed) return <ActivitySkeleton />;
     return (
       <>
-        <Header meta="" />
-        <ErrorCard
-          className="mt-4 lg:mt-0 lg:max-w-[560px]"
-          title="Couldn't load Activity"
-          onRetry={retry}
-        />
+        <Header meta="" start={start} />
+        <div className="mt-4 lg:mt-0 lg:max-w-[560px]">
+          {phoneStart}
+          <ErrorCard title="Couldn't load Activity" onRetry={retry} />
+          <RecentActivities />
+        </div>
+        {sheet}
       </>
     );
   }
@@ -116,6 +141,7 @@ export function ActivityView() {
   let shape: Shape = 'wide';
   let body: React.ReactNode;
   let manage = true;
+  let recent = true;
 
   if (!data.enabled) {
     shape = 'narrow';
@@ -131,6 +157,7 @@ export function ActivityView() {
     );
   } else if (c.status === 'none' && fromGoogle && (syncing || !syncTried)) {
     manage = false;
+    recent = false;
     body = <FirstSync />;
   } else if (c.status === 'none') {
     shape = 'narrow';
@@ -209,6 +236,7 @@ export function ActivityView() {
 
     if (firstSync) {
       manage = false;
+      recent = false;
       body = (
         <>
           {top}
@@ -249,23 +277,35 @@ export function ActivityView() {
   }
 
   return (
-    <FadeIn>
-      {offline ? <OfflineBar /> : null}
-      <Header meta={meta} manage={manage || (data.enabled && c.status !== 'none')} />
-      <div
-        className={cn('mt-4 lg:mt-0', shape === 'narrow' ? 'lg:max-w-[560px]' : 'lg:max-w-[960px]')}
-      >
-        {body}
-      </div>
-      {manage ? (
-        <Button variant="ghost" block asChild className="mt-2 lg:hidden">
-          <Link href={MANAGE_HREF}>
-            <SlidersHorizontal />
-            Manage Fitbit
-          </Link>
-        </Button>
-      ) : null}
-    </FadeIn>
+    <>
+      <FadeIn>
+        {offline ? <OfflineBar /> : null}
+        <Header
+          meta={meta}
+          manage={manage || (data.enabled && c.status !== 'none')}
+          start={start}
+        />
+        <div
+          className={cn(
+            'mt-4 lg:mt-0',
+            shape === 'narrow' ? 'lg:max-w-[560px]' : 'lg:max-w-[960px]',
+          )}
+        >
+          {phoneStart}
+          {body}
+          {recent ? <RecentActivities /> : null}
+        </div>
+        {manage ? (
+          <Button variant="ghost" block asChild className="mt-2 lg:hidden">
+            <Link href={MANAGE_HREF}>
+              <SlidersHorizontal />
+              Manage Fitbit
+            </Link>
+          </Button>
+        ) : null}
+      </FadeIn>
+      {sheet}
+    </>
   );
 }
 
@@ -285,8 +325,13 @@ function Filled({
   return (
     <>
       {top}
-      <ActivityTiles today={todayRow ?? NONE} avg7={data.avg7} units={data.units} stale={stale} />
+      <ActivityTiles today={todayRow ?? NONE} avg7={data.avg7} units={data.units} stale={stale}>
+        {data.grants.heart ? (
+          <HeartTiles day={todayRow ?? NO_HEALTH} avg={data.avg7} stale={stale} />
+        ) : null}
+      </ActivityTiles>
       <SleepHeart
+        className="mt-2"
         grants={data.grants}
         today={todayRow ?? NO_HEALTH}
         avg7={data.avg7}
@@ -321,7 +366,16 @@ function FirstSync() {
 }
 
 /** The phone's title row and the desktop panel. */
-function Header({ meta, manage = false }: { meta: string; manage?: boolean }) {
+function Header({
+  meta,
+  manage = false,
+  start,
+}: {
+  meta: string;
+  manage?: boolean;
+  /** Start activity, on the desktop panel. */
+  start: React.ReactNode;
+}) {
   return (
     <>
       <ShellPanel>
@@ -331,8 +385,9 @@ function Header({ meta, manage = false }: { meta: string; manage?: boolean }) {
           Steps, active minutes, calories, distance, sleep and heart from Fitbit, through Google.
           Gym days are marked.
         </p>
+        {start ? <div className="mt-5">{start}</div> : null}
         {manage ? (
-          <Button variant="secondary" asChild className="mt-4 self-start">
+          <Button variant="secondary" asChild className={cn('self-start', start ? 'mt-3' : 'mt-4')}>
             <Link href={MANAGE_HREF}>
               <SlidersHorizontal />
               Manage Fitbit

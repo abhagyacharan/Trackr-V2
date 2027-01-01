@@ -36,7 +36,7 @@ const schema = await import('@/server/db/schema');
 const { googleConnection, session, user, verification } = schema;
 const { syncUser } = await import('@/server/google/sync');
 const { authFetch, cleanup } = await import('../../../tests/setup/auth-kit');
-const { addExercise, addHabit, addSplit, addTicks, m, makeUser, sync } =
+const { addExercise, addHabit, addSplit, addTicks, addWorkoutWithHeart, m, makeUser, sync } =
   await import('../../../tests/setup/lift-kit');
 const { upsertHealthDays } = await import('./activity');
 const { deleteUserAccount, getAccountEmail } = await import('./account');
@@ -107,6 +107,7 @@ async function filledUser(healthUserId: string) {
     { '2026-01-01': { sleepMin: 420, restingHr: 58, hrvMs: 42 } },
     new Date(),
   );
+  await addWorkoutWithHeart(u.userId);
   return { u, email, grant };
 }
 
@@ -126,6 +127,8 @@ describe('deleteUserAccount', () => {
         'lift_set',
         'activity_day',
         'health_day',
+        'workout',
+        'workout_heart',
       ]),
     );
     expect(names).toHaveLength(new Set(names).size);
