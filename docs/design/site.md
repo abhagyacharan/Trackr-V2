@@ -52,7 +52,17 @@ From 1024 px the page is a sheet that lifts off the footer (`.reveal-foot`, only
 
 ## The still page
 
-The same content, each section a flat field of its colour, the bar as an SVG. It shows for: reduced motion, no WebGL 2, no graphics card, a window under 480 px high (a phone on its side), a lost WebGL context, no script, and `?gl=0`. `?gl=1` draws the stage even without a graphics card (the e2e test).
+The same content, each section a flat field of its colour, with no bar and no kilos between them. It is the page on every phone, folding phone and upright tablet (`WIDE` in `wide.ts`: the stage needs 1024 × 480 px), and it also shows for reduced motion, no WebGL 2, no graphics card, a lost WebGL context, no script, and `?gl=0`. `?gl=1` draws the stage even without a graphics card (the e2e test). Turning a tablet or unfolding a phone past that width starts the page again as the other kind.
+
+The three sets play by themselves there (`startClimb` in `motion.tsx`): one number knocks the last one out, and the PR turns the page red, into the red section. With reduced motion they stand as a list.
+
+## Every screen
+
+- **Under 640 px:** one column; the hero shows one whole phone with room under it before the yellow.
+- **640 to 1023 px** (unfolded phones, upright tablets, a phone on its side): the words beside the phone.
+- **Under 900 px** Your data is a list: a title in its colour, a line of text, a hairline between them. From 900 px it is the 2 × 2.
+- **Under 344 px** (a folding phone's outside screen): headings at 15vw, the app's cards shrink whole.
+- `tests/e2e/screens.spec.ts` checks that nothing sticks out sideways at 14 sizes from 280 to 2560 px, on the website and in the app.
 
 ## Cost
 

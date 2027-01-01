@@ -210,6 +210,29 @@ test.describe('auth screens 0a-0g', () => {
     await expect(sheet.getByRole('button', { name: /Bench press/ })).toBeFocused();
   });
 
+  test('0a Home: the week moves its split along, and Your data is one screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await page.goto('/?gl=0');
+    const days = page.getByRole('group', { name: 'Days you train this week' });
+    const split = () => days.locator('b').allTextContents();
+    await days.scrollIntoViewIfNeeded();
+    await expect.poll(split).toEqual(['Push', 'Pull', 'Legs', 'Rest', 'Upper', 'Lower', 'Rest']);
+    await expect(page.locator('#streak')).toContainText('5 of 5 this week');
+    // miss Tuesday: Wednesday takes its workout; train Thursday instead and the plate is full
+    await days.getByRole('button', { name: /Tue/ }).click();
+    expect(await split()).toEqual(['Push', 'Rest', 'Pull', 'Rest', 'Legs', 'Upper', 'Rest']);
+    await expect(page.locator('#streak')).toContainText('4 of 5 this week');
+    await days.getByRole('button', { name: /Thu/ }).click();
+    await expect(page.locator('#streak')).toContainText('The week counts and the plate is full.');
+
+    await page.goto('/?gl=0#yours');
+    await expect(page.getByRole('heading', { name: 'Your data. Your call.' })).toBeInViewport({
+      ratio: 1,
+    });
+    for (const tile of await page.locator('.tile').all())
+      await expect(tile).toBeInViewport({ ratio: 1 });
+  });
+
   test('0a Home with the 3D stage: scrolling loads the bar', async ({ page }) => {
     test.slow(); // drawn in software where there is no graphics card
     await page.setViewportSize({ width: 1100, height: 640 });

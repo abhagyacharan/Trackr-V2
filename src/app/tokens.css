@@ -86,7 +86,7 @@
      and how heavy things move */
   --site-mega: clamp(5.25rem, 36vw, 23rem);      /* the number you beat, the kilos on the bar */
   --site-hero: clamp(4.75rem, 24vw, 9.5rem);     /* the headline on a phone; one screen wide from 1024 px */
-  --site-hero-wide: clamp(8rem, 14.6vw, 17rem);
+  --site-hero-wide: clamp(8rem, 14.6vw, 15.5rem);
   --site-title: clamp(3.25rem, 7.4vw, 7.5rem);   /* section headings */
   --site-lede: clamp(1.1875rem, 1.45vw, 1.5rem); /* the paragraph under a heading */
   --site-gutter: clamp(1.25rem, 4.2vw, 4rem);

@@ -485,6 +485,27 @@ body:has(.lp) {
 .lp .note.good svg {
   color: var(--good);
 }
+/* the phone ends, then there is air, then the next section */
+@media (max-width: 1023px) {
+  .lp .hero .wrap {
+    padding-bottom: clamp(4.5rem, 14vw, 8rem);
+  }
+}
+/* an unfolded phone, an upright tablet: the words beside the phone */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .lp .hero .pin {
+    min-height: min(100vh, 60rem);
+  }
+  .lp .hero .wrap {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 5vw;
+  }
+  .lp .hero h1 {
+    font-size: 13.3vw;
+  }
+}
 /* a phone on its side */
 @media (max-height: 479px) {
   .lp .hero h1 {
@@ -546,19 +567,6 @@ body:has(.lp) {
     opacity: 0;
   }
 }
-/* the still page's bar */
-.lp .still-bar {
-  display: block;
-  width: min(100%, 46rem);
-  margin-top: var(--space-8);
-}
-.lp .still-bar .steel {
-  fill: var(--muted);
-}
-[data-stage] .lp .still-bar {
-  display: none;
-}
-
 /* ---------- three sets ---------- */
 .lp .climb {
   display: grid;
@@ -605,48 +613,69 @@ body:has(.lp) {
   height: 100lvh;
   overflow: hidden;
 }
-[data-stage] .lp .climb .on-plate {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .on-plate {
   z-index: 2;
   color: var(--on-pr);
   clip-path: circle(0);
 }
-[data-stage] .lp .climb .wrap {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .wrap {
   height: 100%;
   grid-template-rows: 1fr auto 1fr;
   justify-items: center;
   padding-block: calc(88px + env(safe-area-inset-top)) var(--space-12);
   text-align: center;
 }
-[data-stage] .lp .climb .what {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .what {
   align-self: end;
 }
-[data-stage] .lp .nums {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .nums {
   display: grid;
   width: 100%;
   overflow: hidden;
   font-size: var(--site-mega);
   line-height: 0.86;
 }
-[data-stage] .lp .nums li,
-[data-stage] .lp .says li {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .nums li,
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .says li {
   grid-area: 1 / 1;
   transition:
     translate var(--site-drop-time) var(--site-drop),
     rotate var(--site-drop-time) var(--site-drop),
     opacity var(--duration-slow) var(--ease-out);
 }
-[data-stage] .lp .nums li:not([data-at='now']) {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .nums li:not([data-at='now']) {
   translate: 0 -108%;
 }
-[data-stage] .lp .nums li[data-at='beaten'] {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .nums li[data-at='beaten'] {
   translate: 0 108%;
   rotate: 5deg;
+  opacity: 0;
 }
-[data-stage] .lp .says {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .says {
   display: grid;
 }
-[data-stage] .lp .says li:not([data-at='now']) {
+:is([data-stage] .lp .climb, .lp .climb[data-plays]) .says li:not([data-at='now']) {
   opacity: 0;
+}
+
+/* by itself, without the stage: as tall as the numbers need, and the PR turns it red */
+.lp .climb[data-plays] .pin {
+  display: block;
+  height: clamp(24rem, 74vh, 38rem);
+  overflow: hidden;
+}
+.lp .climb[data-plays] .wrap {
+  padding-block: var(--space-12);
+}
+.lp .climb[data-plays] .nums {
+  font-size: min(var(--site-mega), 36vh);
+}
+.lp .climb[data-plays] .on-plate {
+  background: var(--pr-fill);
+  transition: clip-path 800ms var(--ease-in-out);
+}
+.lp .climb[data-plays][data-pr] .on-plate {
+  clip-path: circle(75%);
 }
 
 /* ---------- a plate's section ---------- */
@@ -690,11 +719,16 @@ body:has(.lp) {
   display: grid;
   gap: var(--space-12);
 }
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .lp .two {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    column-gap: 7vw;
+    column-gap: clamp(2rem, 7vw, 9rem);
     align-items: center;
+  }
+}
+@media (max-width: 639px) {
+  .lp .field.blue h2.disp {
+    font-size: clamp(3.5rem, 17.5vw, 6rem);
   }
 }
 
@@ -738,7 +772,7 @@ body:has(.lp) {
 .lp .bench .when {
   font: 700 15px var(--lp-body);
 }
-.lp .bench.wide {
+.lp .bench:is(.mid, .wide) {
   display: none;
 }
 .lp .bench.narrow path {
@@ -750,11 +784,19 @@ body:has(.lp) {
   font-size: var(--text-sm);
   font-weight: 600;
 }
-@media (min-width: 768px) {
-  .lp .bench.wide {
+@media (min-width: 640px) {
+  .lp .bench.mid {
     display: block;
   }
   .lp .bench.narrow {
+    display: none;
+  }
+}
+@media (min-width: 1100px) {
+  .lp .bench.wide {
+    display: block;
+  }
+  .lp .bench.mid {
     display: none;
   }
 }
@@ -809,7 +851,7 @@ body:has(.lp) {
 }
 .lp .phone {
   justify-self: center;
-  width: min(74vw, 330px);
+  width: min(74vw, 330px, 100%);
   padding: 9px;
   border-radius: 46px;
   background: var(--phone-case);
@@ -1093,9 +1135,11 @@ body:has(.lp) {
   font-weight: 700;
 }
 
-/* green: a week to play with */
+/* green: a week to play with. The words, the app's own cards beside them, the days under both */
 .lp .week {
-  margin-top: var(--space-12);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
 }
 .lp .week-days {
   display: grid;
@@ -1108,7 +1152,7 @@ body:has(.lp) {
   justify-content: space-between;
   align-items: flex-start;
   min-height: clamp(104px, 15vw, 220px);
-  padding: clamp(6px, 1vw, 16px);
+  padding: clamp(6px, 1vw, 16px) clamp(4px, 1vw, 16px);
   border: 0;
   border-radius: clamp(10px, 1.2vw, 20px);
   background: transparent;
@@ -1132,7 +1176,7 @@ body:has(.lp) {
   font-weight: 700;
 }
 .lp .week-days b {
-  font: 900 clamp(1.125rem, 3.4vw, 3.25rem) / 0.9 var(--lp-display);
+  font: 900 min(3.25rem, max(3.4vw, min(3.7vw, 0.9375rem))) / 0.9 var(--lp-display);
   text-transform: uppercase;
 }
 .lp .week-days button[aria-pressed='false'] b {
@@ -1140,8 +1184,14 @@ body:has(.lp) {
 }
 .lp .week-cards {
   display: grid;
-  gap: var(--space-6);
-  margin-top: var(--space-6);
+  align-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.lp .week-cards .told {
+  min-height: 3em;
+  margin-top: var(--space-2);
+  font-weight: 700;
 }
 .lp .habits {
   display: grid;
@@ -1152,14 +1202,59 @@ body:has(.lp) {
 .lp .week-cards [data-card] {
   color: var(--ink);
 }
-@media (min-width: 900px) {
+/* its second line is kept whole: never wider than the smallest phone */
+.lp .week-words h2.disp {
+  font-size: min(var(--site-title), 13.7vw);
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lp .week {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 4vw;
+  }
+  .lp .week-words h2.disp {
+    font-size: 7.4vw;
+  }
+  .lp .week-days {
+    grid-column: 1 / -1;
+  }
+}
+/* one screen: the words and the app's cards at the top of it, the days at the bottom */
+@media (min-width: 1024px) {
+  .lp .field.green {
+    align-content: start;
+    padding-top: calc(104px + env(safe-area-inset-top));
+    padding-bottom: var(--space-8);
+  }
+  .lp .week {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-content: space-between;
+    column-gap: 5vw;
+    row-gap: var(--space-8);
+    min-height: calc(100vh - 104px - var(--space-8));
+  }
+  .lp .week-words h2.disp {
+    font-size: min(var(--site-title), 13.5vh);
+  }
+  .lp .week-words h2.disp + .copy {
+    margin-top: var(--space-6);
+  }
+  .lp .week-days {
+    grid-column: 1 / -1;
+  }
+  .lp .week-days button {
+    min-height: min(15vw, 25vh, 220px);
+  }
   .lp .week-cards {
-    grid-template-columns: minmax(0, 26rem) minmax(0, 26rem);
-    column-gap: var(--space-12);
+    align-content: start;
+    justify-self: end;
+    width: 80%;
   }
 }
 
 /* ---------- a plate goes on the bar ---------- */
+html:not([data-stage]) .lp .runway {
+  display: none;
+}
 .lp .runway .wrap {
   padding-block: var(--site-gap);
 }
@@ -1266,12 +1361,6 @@ body:has(.lp) {
   --plate: var(--pr-fill);
   --on: var(--on-pr);
 }
-@media (min-width: 900px) {
-  .lp .tiles {
-    grid-template-columns: 1fr 1fr;
-    grid-auto-rows: 1fr;
-  }
-}
 .lp .file {
   border-radius: var(--radius-lg);
   background: var(--well);
@@ -1366,12 +1455,132 @@ body:has(.lp) {
   font-weight: 700;
 }
 
+/* narrower than that: four promises to read, a line between them, each in its tile's colour */
+@media (max-width: 899px) {
+  .lp .tiles {
+    gap: 0;
+    margin-top: var(--space-8);
+  }
+  .lp .tile {
+    display: block;
+    padding: var(--space-5) 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+  }
+  .lp .tile + .tile {
+    border-top: 1px solid var(--hairline);
+  }
+  .lp .tile h3,
+  .lp .tile h3.disp {
+    font-size: clamp(1.75rem, 8.4vw, 2.75rem);
+    line-height: 0.96;
+  }
+  .lp .tile p {
+    margin-top: var(--space-2);
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .lp .unfit h3 {
+    color: var(--act);
+  }
+  .lp .clean h3 {
+    color: var(--pr);
+  }
+  .lp .tile :is(.file, .unplug, .leave) {
+    display: none;
+  }
+}
+
+/* wide enough for two by two: the title and four squarish tiles, all on one screen. Everything is
+   sized from a tile's height (--th), so the four shrink and grow as one and the title is as wide
+   as they are. */
+@media (min-width: 900px) {
+  .lp .yours {
+    --th: clamp(13.75rem, calc((100vh - 200px) / 2.26), 21rem);
+    --tw: max(calc(var(--th) * 1.2), 18.5rem);
+    padding-top: calc(94px + env(safe-area-inset-top));
+  }
+  .lp .yours h2.disp {
+    font-size: calc((2 * var(--tw) + var(--space-4)) / 8.3);
+  }
+  .lp .tiles {
+    grid-template-columns: repeat(2, var(--tw));
+    grid-auto-rows: var(--th);
+    justify-content: center;
+    margin-top: var(--space-4);
+  }
+  .lp .tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: calc(var(--th) * 0.045);
+    padding: calc(var(--th) * 0.075);
+    border-radius: 24px;
+  }
+  .lp .tile h3:not(.disp) {
+    font-size: calc(var(--th) * 0.115);
+  }
+  .lp .tile p,
+  .lp .file {
+    font-size: clamp(0.8125rem, calc(var(--th) * 0.048), 1rem);
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .lp .tile h3 + p {
+    margin-top: var(--space-1);
+  }
+  .lp .vow .disp {
+    font-size: calc(var(--th) * 0.175);
+  }
+  .lp .file-top {
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-1) 0 var(--space-3);
+  }
+  .lp .file pre {
+    padding: 0 var(--space-3) var(--space-2);
+    font-size: 1em;
+    line-height: 1.4;
+  }
+  .lp .unplug {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .lp .bars {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .lp .tile .act {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+    margin-top: calc(var(--th) * 0.045);
+  }
+  .lp .tile .btn {
+    min-width: 8.25em;
+    padding-inline: var(--space-4);
+    font-size: var(--text-sm);
+  }
+  .lp .leave li {
+    white-space: nowrap;
+  }
+  .lp .leave ul {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 0 var(--space-4);
+    font-size: calc(var(--th) * 0.08);
+  }
+}
+
 /* ---------- join ---------- */
 .lp .start {
   padding-bottom: var(--site-gap);
 }
 .lp .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
   padding: clamp(var(--space-6), 5vw, 5.5rem);
   border-radius: clamp(28px, 3.4vw, 56px);
@@ -1410,6 +1619,7 @@ body:has(.lp) {
 }
 .lp .join {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
   max-width: 28rem;
@@ -1426,13 +1636,23 @@ body:has(.lp) {
   font: 900 var(--text-xl) / 1 var(--lp-display);
   text-transform: uppercase;
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .lp .panel {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
   .lp .join {
     justify-self: end;
     padding: var(--space-8);
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lp .panel {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 1fr);
+    gap: var(--space-6);
+    padding: var(--space-8);
+  }
+  .lp .join {
+    padding: var(--space-6);
   }
 }
 @media (max-width: 767px) {
@@ -1468,6 +1688,35 @@ body:has(.lp) {
   border-radius: 50%;
   background: var(--well);
   font-size: var(--text-xs);
+}
+
+/* the outside screen of a folding phone: the headings fit it, and the app's cards shrink whole */
+@media (max-width: 343px) {
+  .lp h2.disp {
+    font-size: 15vw;
+  }
+  .lp .week-cards {
+    zoom: 0.82;
+  }
+  .lp .week-days {
+    gap: 3px;
+  }
+  .lp .week-days button {
+    padding-inline: 3px;
+  }
+  .lp .week-days b {
+    font-size: 3.5vw;
+  }
+  .lp .panel {
+    padding-inline: var(--space-2);
+  }
+  .lp .join {
+    padding-inline: var(--space-3);
+  }
+  .lp .join :is(a, button)[data-slot='button'] {
+    padding-inline: var(--space-2);
+    font-size: var(--text-base);
+  }
 }
 
 /* ---------- footer: the floor, uncovered as the page lifts off it ---------- */

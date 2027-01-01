@@ -312,52 +312,69 @@ export function LogSection() {
 }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const SPLIT = ['Push', 'Pull', 'Legs'];
-const TARGET = 4;
+/** The split in turn; the two rest days are where the maker's own fall. */
+const SPLIT = ['Push', 'Pull', 'Legs', 'Upper', 'Lower'];
+const WEEK = [true, true, true, false, true, true, false];
+const TARGET = 5;
 const HABITS = ['Creatine', 'Protein 140 g', 'Water 3 L', 'Stretch 10 min'];
 
-/** A week to play with: tap the days you train, the plate fills; the split never skips a day. */
-export function WeekDemo() {
-  const [days, setDays] = React.useState([true, false, false, true, false, false, false]);
+/**
+ * A week to play with. It fills in day by day the first time it is on screen, and the plate with
+ * it; then tap the days you train. The split never skips a day. `children`: the words beside it.
+ */
+export function WeekDemo({ children }: { children: React.ReactNode }) {
+  const [days, setDays] = React.useState(WEEK);
   const [ticked, setTicked] = React.useState([true, false, true, false]);
+  const row = React.useRef<HTMLDivElement>(null);
+  const stop = React.useRef(() => {});
+  React.useEffect(() => {
+    const el = row.current!;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // already on screen (a link straight here): leave the week as it is
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    let timer = 0;
+    const play = (n: number) => {
+      setDays(WEEK.map((v, d) => v && d < n));
+      if (n < WEEK.length) timer = window.setTimeout(() => play(n + 1), 240);
+    };
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e!.isIntersecting) return;
+        io.disconnect();
+        play(1);
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(el);
+    setDays(WEEK.map(() => false));
+    stop.current = () => {
+      io.disconnect();
+      window.clearTimeout(timer);
+    };
+    return () => stop.current();
+  }, []);
+
   const done = days.filter(Boolean).length;
   const met = done >= TARGET;
-  const rest = 7 - done;
+  const left = TARGET - done;
   let turn = 0;
   const toggle = (d: number) => {
-    const next = days.map((v, i) => (i === d ? !v : v));
-    setDays(next);
+    stop.current();
+    setDays((now) => now.map((v, i) => (i === d ? !v : v)));
     haptic('select');
   };
   return (
     <div className="week">
-      <div className="week-days" role="group" aria-label="Days you train this week">
-        {DAYS.map((name, d) => {
-          const on = days[d]!;
-          const split = on ? SPLIT[turn++ % SPLIT.length] : null;
-          return (
-            <button key={name} type="button" aria-pressed={on} onClick={() => toggle(d)}>
-              <span>{name.slice(0, 3)}</span> <b>{split ?? 'Rest'}</b>
-            </button>
-          );
-        })}
-      </div>
+      <div className="week-words">{children}</div>
       <div className="week-cards">
-        <div>
-          <StreakCard
-            streak={{
-              weeks: met ? 4 : 3,
-              target: TARGET,
-              last8: [],
-              thisWeek: { start: '2026-12-07', done, days, todayIndex: 6 },
-            }}
-          />
-          <p className="told" role="status">
-            {met
-              ? `${done} days trained, ${rest} at rest. The week counts and the plate is full.`
-              : `${TARGET - done} more ${TARGET - done === 1 ? 'day' : 'days'}, whichever you like. Tap to move them.`}
-          </p>
-        </div>
+        <StreakCard
+          streak={{
+            weeks: met ? 4 : 3,
+            target: TARGET,
+            last8: [],
+            thisWeek: { start: '2026-12-07', done, days, todayIndex: 6 },
+          }}
+        />
         <div className="habits" role="group" aria-label="Habits today">
           {HABITS.map((name, i) => (
             <HabitTile
@@ -370,6 +387,22 @@ export function WeekDemo() {
             />
           ))}
         </div>
+        <p className="told">
+          {met
+            ? `${done} days trained, ${7 - done} at rest. The week counts and the plate is full.`
+            : `${left} more ${left === 1 ? 'day' : 'days'} to fill the plate, whichever you like.`}
+        </p>
+      </div>
+      <div className="week-days" role="group" aria-label="Days you train this week" ref={row}>
+        {DAYS.map((name, d) => {
+          const on = days[d]!;
+          const split = on ? SPLIT[turn++ % SPLIT.length] : null;
+          return (
+            <button key={name} type="button" aria-pressed={on} onClick={() => toggle(d)}>
+              <span>{name.slice(0, 3)}</span> <b>{split ?? 'Rest'}</b>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -509,9 +542,7 @@ export function LeaveDemo() {
         <button type="button" className="btn btn-on" onClick={() => setGone((v) => !v)}>
           {gone ? 'Put it back' : 'Delete everything'}
         </button>
-        <p role="status">
-          {gone ? 'Gone. Backups age out within 30 days.' : 'Only a demo. Try it.'}
-        </p>
+        <p role="status">{gone ? 'Gone. Backups go within 30 days.' : 'Only a demo. Try it.'}</p>
       </div>
     </div>
   );

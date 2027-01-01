@@ -7,19 +7,19 @@ import { ExportDemo, LeaveDemo, LogSection, NightDemo, UnplugDemo, WeekDemo } fr
 import { LandingMotion } from './motion';
 import { Read } from './read';
 import { accessMailto, BENCH, benchChart, CLIMB, loadedKg } from './story';
+import { WIDE } from './wide';
 import './landing.css';
 
 export const PORTFOLIO_URL = 'https://abhagyacharan.xyz';
 export const SOURCE_URL = 'https://github.com/abhagyacharan/Trackr-V2';
 
-const FILLS = ['--accent', '--pr-fill', '--act-fill', '--good'] as const;
 const css = (v: Record<`--${string}`, string | number>) => v as React.CSSProperties;
 
 /**
  * Marks the page as live before it paints, so nothing drawn for the still version flashes: motion
  * is welcome and WebGL 2 exists. LandingMotion takes the mark back if the stage cannot start.
  */
-const LIVE = `(function(){try{if('WebGL2RenderingContext' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&matchMedia('(min-height: 480px)').matches&&new URLSearchParams(location.search).get('gl')!=='0')document.documentElement.setAttribute('data-stage','wait')}catch(e){}})()`;
+const LIVE = `(function(){try{if('WebGL2RenderingContext' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&matchMedia('${WIDE}').matches&&new URLSearchParams(location.search).get('gl')!=='0')document.documentElement.setAttribute('data-stage','wait')}catch(e){}})()`;
 
 /** One of the app's screens in a phone, in the visitor's theme. */
 function Phone({ screen, alt, eager }: { screen: string; alt: string; eager?: boolean }) {
@@ -42,24 +42,10 @@ function Phone({ screen, alt, eager }: { screen: string; alt: string; eager?: bo
   );
 }
 
-/** The bar from the side with n plates on each end: the logo's own drawing, for the still page. */
-function StillBar({ n }: { n: number }) {
-  return (
-    <svg viewBox="0 0 400 100" className="still-bar" aria-hidden="true">
-      <rect x="0" y="46" width="400" height="8" rx="4" className="steel" />
-      <rect x="112" y="36" width="8" height="28" rx="2" className="steel" />
-      <rect x="280" y="36" width="8" height="28" rx="2" className="steel" />
-      {FILLS.slice(0, n).map((c, i) => (
-        <g key={c} style={{ fill: `var(${c})` }}>
-          <rect x={90 - i * 22} y="2" width="19" height="96" rx="5" />
-          <rect x={291 + i * 22} y="2" width="19" height="96" rx="5" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** Between two sections: the plate you just read goes on the bar, the next one rolls in. */
+/**
+ * Between two sections: the plate you just read goes on the bar, the next one rolls in. Only where
+ * the stage runs (a wide screen); without it the sections follow each other.
+ */
 function Runway({ i, children }: { i: number; children: string }) {
   return (
     <section className="runway" data-runway={i} aria-label={`${loadedKg(i + 1)} kg on the bar`}>
@@ -69,7 +55,6 @@ function Runway({ i, children }: { i: number; children: string }) {
             <span data-kg={i}>{loadedKg(i + 1)}</span> kg
           </p>
           <Read className="next">{children}</Read>
-          <StillBar n={i + 1} />
         </div>
       </div>
     </section>
@@ -288,6 +273,7 @@ export function LandingPage({
             </div>
             <figure className="chart" data-draw>
               <BenchChart w={1360} h={350} every={1} name="wide" />
+              <BenchChart w={760} h={320} every={3} name="mid" />
               <BenchChart w={380} h={250} every={3} name="narrow" />
               <figcaption>
                 Bench press, estimated 1-rep max. Big dots are PRs, marked by the app&apos;s own
@@ -335,15 +321,16 @@ export function LandingPage({
 
         <section className="field green" id="streak" aria-labelledby="streak-h">
           <div className="wrap">
-            <Read as="h2" className="disp" id="streak-h">
-              Miss a day. Keep the streak.
-            </Read>
-            <Read className="copy">
-              Pick how many days you train a week, and hit that on whichever days suit you. Rest
-              days never cost you a plate. Your split waits as well: skip Tuesday, and Wednesday’s
-              workout is the one you missed.
-            </Read>
-            <WeekDemo />
+            <WeekDemo>
+              <Read as="h2" className="disp" id="streak-h">
+                {'Miss a day. Keep\u00a0the\u00a0streak.'}
+              </Read>
+              <Read className="copy">
+                Pick how many days you train a week, and hit that on whichever days suit you. Rest
+                days never cost you a plate. Your split waits as well: skip Tuesday, and Wednesday’s
+                workout is the one you missed.
+              </Read>
+            </WeekDemo>
           </div>
         </section>
         <Runway i={3}>That’s all four. Fully loaded.</Runway>
@@ -357,7 +344,7 @@ export function LandingPage({
               <div className="tile take">
                 <div>
                   <h3>Take it all with you</h3>
-                  <p>Export everything as JSON or CSV, any time, from Settings.</p>
+                  <p>Everything, as JSON or CSV, any time.</p>
                 </div>
                 <ExportDemo />
               </div>

@@ -6,6 +6,7 @@ import { startReveal } from './reveal';
 import type { Stage } from './stage/stage';
 import { clamp01, coveringPlate, seatedCount, type PageLayout, type Span } from './stage/timeline';
 import { loadedKg } from './story';
+import { WIDE } from './wide';
 
 const FIELDS = ['yellow', 'red', 'blue', 'green'] as const;
 /** The plate that rolls in over the number you beat. */
@@ -101,6 +102,67 @@ function hasGraphicsCard(): boolean {
   return !/swiftshader|llvmpipe|softpipe|basic render/i.test(name);
 }
 
+/** How long each set stands before the next one, and the last before the page turns red. */
+const SET_MS = 1150;
+
+/**
+ * The three sets without the stage: they play by themselves when they come into view, one number
+ * knocking the last one out, and the PR turns the page red, which the red section then carries on.
+ * Scrolled away and back, they play again. `turned`: the nav's colour may have changed.
+ */
+function startClimb(root: HTMLElement, turned: () => void): () => void {
+  const climb = root.querySelector<HTMLElement>('.climb')!;
+  const at = (s: number) =>
+    climb.querySelectorAll<HTMLElement>('[data-num]').forEach((el) => {
+      const i = Number(el.dataset.num);
+      el.dataset.at = i < s ? 'beaten' : i > s ? 'next' : 'now';
+    });
+  let timer = 0;
+  let playing = false;
+  const reset = () => {
+    window.clearTimeout(timer);
+    playing = false;
+    delete climb.dataset.pr;
+    at(0);
+  };
+  const play = (s: number) => {
+    at(s);
+    timer = window.setTimeout(
+      () => {
+        if (s < 2) return play(s + 1);
+        climb.dataset.pr = '';
+        turned();
+      },
+      s < 2 ? SET_MS : 420,
+    );
+  };
+  climb.dataset.plays = '';
+  reset();
+  const io = new IntersectionObserver(
+    ([e]) => {
+      if (!e!.isIntersecting) reset();
+      else if (e!.intersectionRatio >= 0.55 && !playing) {
+        playing = true;
+        play(0);
+      }
+    },
+    { threshold: [0, 0.55] },
+  );
+  io.observe(climb);
+  return () => {
+    io.disconnect();
+    reset();
+    delete climb.dataset.plays;
+    climb.querySelectorAll<HTMLElement>('[data-num]').forEach((el) => delete el.dataset.at);
+  };
+}
+
+const onWide = (fn: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener('change', fn);
+  return () => mq.removeEventListener('change', fn);
+};
+
 /**
  * Runs 0a Home: loads the 3D stage, measures the page for it, feeds it the scroll, and mirrors what
  * it shows in the page (the kilos, the nav's colour, the white copy of the number under the rolling
@@ -108,7 +170,14 @@ function hasGraphicsCard(): boolean {
  * as drawn.
  */
 export function LandingMotion() {
+  // a tablet turned, a phone unfolded, a window resized: the page starts again as the other kind
+  const wide = React.useSyncExternalStore(
+    onWide,
+    () => window.matchMedia(WIDE).matches,
+    () => null,
+  );
   React.useEffect(() => {
+    if (wide === null) return;
     const root = document.querySelector<HTMLElement>('.lp');
     if (!root) return;
     const html = document.documentElement;
@@ -122,9 +191,7 @@ export function LandingMotion() {
     let gone = false;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const gl = new URLSearchParams(window.location.search).get('gl');
-    // a phone on its side has no room for the words and the bar at once
-    const tall = window.matchMedia('(min-height: 480px)');
-    const wanted = !reduce && tall.matches && 'WebGL2RenderingContext' in window && gl !== '0';
+    const wanted = !reduce && wide && 'WebGL2RenderingContext' in window && gl !== '0';
     // a client navigation runs no inline script
     if (wanted) html.dataset.stage ??= 'wait';
 
@@ -142,9 +209,10 @@ export function LandingMotion() {
       }
       nav.classList.toggle('past', first.getBoundingClientRect().top < window.innerHeight * 0.7);
       if (html.dataset.stage) return;
+      const red = 'pr' in $('.climb').dataset;
       // the still page: the section under the bar decides its colour
       const f = FIELDS.find((c) => {
-        const r = $(`.field.${c}`).getBoundingClientRect();
+        const r = $(c === 'red' && red ? '#prs' : `.field.${c}`).getBoundingClientRect();
         return r.top <= 36 && r.bottom > 36;
       });
       nav.dataset.on = f ?? '';
@@ -175,7 +243,13 @@ export function LandingMotion() {
       cleanups.push(() => io.disconnect());
     }
 
-    if (!wanted) return () => cleanups.forEach((f) => f());
+    const byItself = () => {
+      if (!reduce) cleanups.push(startClimb(root, spy));
+    };
+    if (!wanted) {
+      byItself();
+      return () => cleanups.forEach((f) => f());
+    }
 
     /* ---------- the stage ---------- */
     let stage: Stage | null = null;
@@ -186,18 +260,24 @@ export function LandingMotion() {
       stage?.dispose();
       stage = null;
       spy();
+      byItself();
     };
 
     const start = async () => {
       if (gl !== '1' && !hasGraphicsCard()) return still();
       const { createStage } = await import('./stage/stage');
       if (gone) return;
-      const canvas = $<HTMLCanvasElement>('.stage');
+      let canvas = $<HTMLCanvasElement>('.stage');
+      if ('used' in canvas.dataset) {
+        // a canvas that gave its context back never gets another
+        const fresh = canvas.cloneNode() as HTMLCanvasElement;
+        canvas.replaceWith(fresh);
+        canvas = fresh;
+      }
+      canvas.dataset.used = '';
       stage = createStage(canvas, gl === '1');
       await stage.ready;
       if (gone) return;
-      tall.addEventListener('change', still, { once: true });
-      cleanups.push(() => tall.removeEventListener('change', still));
       canvas.addEventListener('webglcontextlost', still);
       cleanups.push(() => canvas.removeEventListener('webglcontextlost', still));
 
@@ -317,6 +397,6 @@ export function LandingMotion() {
       delete html.dataset.stage;
       cleanups.forEach((f) => f());
     };
-  }, []);
+  }, [wide]);
   return null;
 }
