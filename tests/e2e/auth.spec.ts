@@ -182,37 +182,54 @@ test.describe('auth screens 0a-0g', () => {
     );
   });
 
-  test('0a Home: the log sheet on the page works by the app’s rules', async ({ page }) => {
+  test('0a Home: pick a lift and log it, by the app’s rules', async ({ page }) => {
     await page.goto('/?gl=0');
     const sheet = page.locator('.sheet');
+    const signal = page.getByRole('switch', { name: 'Gym signal' });
+    await expect(page.getByRole('heading', { name: /Pick the day/ })).toBeVisible();
+    await sheet.getByRole('radio', { name: 'Pull' }).click();
+    await expect(sheet.getByRole('button', { name: /Barbell row/ })).toBeVisible();
+    await sheet.getByRole('radio', { name: 'Push' }).click();
+    await sheet.getByRole('button', { name: /Bench press/ }).click();
+    await expect(page.getByRole('heading', { name: /Two taps/ })).toBeVisible();
     await sheet.getByRole('button', { name: 'Log set' }).click();
     await expect(sheet.getByRole('button', { name: '62.5 × 5', exact: true })).toBeVisible();
     await sheet.getByRole('button', { name: '2.5 kg more' }).click();
-    await sheet.getByRole('switch', { name: 'Gym signal' }).click();
+    await signal.click();
     await sheet.getByRole('button', { name: 'Log set' }).click();
     await expect(sheet.getByRole('button', { name: '65 × 5, PR, waiting to sync' })).toBeVisible();
-    await sheet.getByRole('switch', { name: 'Gym signal' }).click();
+    await expect(page.getByRole('heading', { name: /No signal/ })).toBeVisible();
+    await signal.click();
     await expect(sheet.getByRole('button', { name: '65 × 5, PR', exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Back to Push' }).click();
+    await expect(sheet.getByRole('button', { name: /Bench press/ })).toBeFocused();
   });
 
-  test('0a Home with the 3D stage: hold lifts the bar, letting go early does not', async ({
-    page,
-  }) => {
+  test('0a Home with the 3D stage: scrolling loads the bar', async ({ page }) => {
     test.slow(); // drawn in software where there is no graphics card
-    await page.setViewportSize({ width: 640, height: 640 });
+    await page.setViewportSize({ width: 1100, height: 640 });
     await page.goto('/?gl=1');
     await expect(page.locator('html')).toHaveAttribute('data-stage', 'on', { timeout: 60_000 });
-    const hold = page.getByRole('button', { name: 'Hold to lift' });
-    await hold.scrollIntoViewIfNeeded();
-    await hold.focus();
-    const said = page.locator('.lift-ui').getByRole('status');
-    await page.keyboard.down('Space');
-    await expect(said).toHaveText('Keep holding.', { timeout: 30_000 });
-    await page.keyboard.up('Space');
-    await expect(said).toContainText(/You let go|Press and/, { timeout: 30_000 });
-    await page.keyboard.down('Space');
-    await expect(said).toContainText('Good lift.', { timeout: 60_000 });
-    await page.keyboard.up('Space');
+    const onBar = page.locator('.nav .load');
+    await expect(onBar).toContainText('20');
+    const to = (selector: string, screens: number) =>
+      page.evaluate(
+        ([s, n]) => {
+          const top = document.querySelector(s)!.getBoundingClientRect().top;
+          window.scrollTo({ top: top + window.scrollY + n * window.innerHeight });
+        },
+        [selector, screens] as const,
+      );
+    await to('[data-runway="0"]', 0.5);
+    await expect(onBar).toContainText('50', { timeout: 30_000 });
+    // PRs starts at the first set, before anything turns red
+    await to('.climb', 0.05);
+    await expect(page.locator('.nav').getByRole('link', { name: 'PRs' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await to('[data-runway="3"]', 0.5);
+    await expect(onBar).toContainText('160', { timeout: 30_000 });
   });
 
   test('0a Home on a phone: nothing overflows and Start free lands on the sign-up buttons', async ({

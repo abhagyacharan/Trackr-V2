@@ -1,6 +1,6 @@
 /**
- * The gym's sounds, made in the browser (no files): plates on steel, a knock, the drop, a click and
- * the lockout chord. Off until the visitor turns it on.
+ * The gym's sounds, made in the browser (no files): plates on steel, a click and
+ * the PR chord. Off until the visitor turns it on.
  */
 
 let ctx: AudioContext | null = null;
@@ -75,18 +75,6 @@ export function plate(i: number, power = 1) {
   );
   noise(0.7 * power, 0.07, 2600, 0.8);
   tone(92, 0.5 * power, 0.16);
-}
-export function knock(power: number) {
-  if (!on) return;
-  tone(150, 0.4 * power, 0.12);
-  noise(0.5 * power, 0.05, 900, 0.9);
-  tone(620, 0.08 * power, 0.35);
-}
-export function floorDrop() {
-  if (!on) return;
-  tone(52, 1, 0.45);
-  noise(1, 0.16, 240, 0.6);
-  [0, 1, 2, 3].forEach((i) => tone(430 + i * 121, 0.1, 0.7, 0.012 * i));
 }
 export function click() {
   if (on) noise(0.35, 0.02, 3200, 1.4);

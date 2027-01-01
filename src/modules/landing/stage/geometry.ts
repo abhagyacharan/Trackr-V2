@@ -57,8 +57,9 @@ const mirrored = (half: readonly P[]): P[] => [
 ];
 
 const turned = (profile: readonly P[], segments: number) =>
-  // the lathe turns around y; +90° about x points that axis at z
-  new LatheGeometry(crisp(profile), segments).rotateX(Math.PI / 2);
+  // the lathe turns around y; +90° about x points that axis at z. It faces out when the profile
+  // climbs, and these profiles start on the front face: turned round, or the plate is inside out
+  new LatheGeometry(crisp(profile).reverse(), segments).rotateX(Math.PI / 2);
 
 export function plateBody(segments: number): BufferGeometry {
   return turned(

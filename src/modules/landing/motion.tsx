@@ -1,20 +1,134 @@
 'use client';
 
 import * as React from 'react';
-import { stageBus } from './bus';
+import { createIron } from './iron';
+import { startReveal } from './reveal';
+import { clockMarkup } from './seg7';
 import * as sound from './stage/sound';
 import type { Stage } from './stage/stage';
-import { coveringPlate, seatedCount, type PageLayout, type Span } from './stage/timeline';
+import {
+  clamp01,
+  coveredAt,
+  coveringPlate,
+  seatedCount,
+  type PageLayout,
+  type Span,
+} from './stage/timeline';
 import { loadedKg } from './story';
 
-const FIELDS = ['red', 'blue', 'yellow', 'green'] as const;
-/** A jump longer than this many screens cuts instead of gliding past every section. */
-const LONG_JUMP = 2.2;
+const FIELDS = ['yellow', 'red', 'blue', 'green'] as const;
+/** The plate that rolls in over the number you beat. */
+const RED = 1;
+
+type On = <K extends keyof WindowEventMap>(
+  type: K,
+  fn: (e: WindowEventMap[K]) => void,
+  opts?: AddEventListenerOptions,
+) => void;
+
+/** The footer: the gym clock, the halftone bar that loads as it comes up, and the page lifting off it. */
+function startFooter(root: HTMLElement, reduce: boolean, on: On): () => void {
+  const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const clock = $<SVGSVGElement>('#gclock');
+  const tick = () => {
+    const d = new Date();
+    const two = (n: number) => String(n).padStart(2, '0');
+    clock.innerHTML = clockMarkup(
+      two(d.getHours()),
+      two(d.getMinutes()),
+      reduce || d.getSeconds() % 2 === 0,
+    );
+  };
+  tick();
+  const ticking = reduce ? 0 : window.setInterval(tick, 1000);
+
+  const floor = $('.floor'),
+    giant = $('.giant');
+  const bar = createIron($<HTMLCanvasElement>('#floorbar'), {
+    plates: 3,
+    fill: 0.75,
+    noGL: new URLSearchParams(window.location.search).get('gl') === '0',
+    frame: (W, H) => ({
+      cx: W / 2,
+      cy: H * 0.5,
+      scale: Math.min(H * 0.46, (W * 0.4) / 2.4),
+      yaw: -0.12,
+      pitch: 0.12,
+    }),
+  });
+  const fit = () => {
+    root.classList.toggle(
+      'reveal-foot',
+      // desktop only: on a phone the address bar would switch it on and off mid-scroll
+      !reduce && window.innerWidth >= 1024 && floor.offsetHeight < window.innerHeight - 40,
+    );
+    bar.size();
+    bar.draw();
+  };
+  fit();
+  on('resize', fit);
+
+  let raf = 0;
+  const main = $('main');
+  const io = new IntersectionObserver(([e]) => {
+    cancelAnimationFrame(raf);
+    if (!e?.isIntersecting) return;
+    bar.size();
+    if (reduce) {
+      bar.p = 1;
+      bar.draw();
+      return;
+    }
+    const fast = bar.mode === 'webgl';
+    let shown = 0,
+      prev = 0;
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(64, ts - (prev || ts));
+      prev = ts;
+      // stuck to the bottom, the footer never moves: what uncovers it is the end of the page
+      const open = window.innerHeight - main.getBoundingClientRect().bottom;
+      const g = giant.getBoundingClientRect();
+      const before = g.top - floor.getBoundingClientRect().top;
+      const goal = clamp01((open - before) / g.height);
+      if (open <= 0 && shown < 0.001) return;
+      const was = shown;
+      shown += (goal - shown) * (1 - Math.exp(-dt / 140));
+      bar.p = shown;
+      bar.sway = Math.sin(ts / 3200) * 0.03;
+      if (fast || Math.abs(shown - was) > 0.002) bar.draw();
+    };
+    raf = requestAnimationFrame(loop);
+  });
+  io.observe(giant);
+  return () => {
+    window.clearInterval(ticking);
+    cancelAnimationFrame(raf);
+    io.disconnect();
+    bar.dispose();
+  };
+}
 
 /**
- * Runs 0a Home: loads the 3D stage, measures the page for it, feeds it the scroll and the pointer,
- * and mirrors what it shows in the page (the kilos, the nav's colour, the white copy of the number
- * under the rolling plate). Without it, or with reduced motion, the page stands as drawn.
+ * WebGL drawn by the processor takes seconds a frame here. Browsers should refuse it when asked
+ * (`failIfMajorPerformanceCaveat`), but Chrome's SwiftShader no longer does, so its name is read too.
+ */
+function hasGraphicsCard(): boolean {
+  const gl = document
+    .createElement('canvas')
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !/swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+}
+
+/**
+ * Runs 0a Home: loads the 3D stage, measures the page for it, feeds it the scroll, and mirrors what
+ * it shows in the page (the kilos, the nav's colour, the white copy of the number under the rolling
+ * plate); reads the texts in; runs the footer. Without it, or with reduced motion, the page stands
+ * as drawn.
  */
 export function LandingMotion() {
   React.useEffect(() => {
@@ -24,11 +138,7 @@ export function LandingMotion() {
     const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const $$ = <T extends Element = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
     const cleanups: (() => void)[] = [];
-    const on = <K extends keyof WindowEventMap>(
-      type: K,
-      fn: (e: WindowEventMap[K]) => void,
-      opts?: AddEventListenerOptions,
-    ) => {
+    const on: On = (type, fn, opts) => {
       window.addEventListener(type, fn, opts);
       cleanups.push(() => window.removeEventListener(type, fn, opts));
     };
@@ -45,6 +155,7 @@ export function LandingMotion() {
     const nav = $('.nav');
     const links = $$<HTMLAnchorElement>('.nav .links a');
     const hero = $('.hero');
+    const first = $('#log');
     const spy = () => {
       const mid = window.innerHeight * 0.5;
       for (const a of links) {
@@ -52,7 +163,7 @@ export function LandingMotion() {
         if (r.top <= mid && r.bottom > mid) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');
       }
-      nav.classList.toggle('past', hero.getBoundingClientRect().bottom < window.innerHeight * 0.4);
+      nav.classList.toggle('past', first.getBoundingClientRect().top < window.innerHeight * 0.7);
       if (html.dataset.stage) return;
       // the still page: the section under the bar decides its colour
       const f = FIELDS.find((c) => {
@@ -60,14 +171,17 @@ export function LandingMotion() {
         return r.top <= 36 && r.bottom > 36;
       });
       nav.dataset.on = f ?? '';
-      nav.classList.toggle('cover', window.scrollY > hero.offsetHeight * 0.5);
+      nav.classList.toggle('cover', window.scrollY > 80);
     };
     on('scroll', spy, { passive: true });
     on('resize', spy);
     spy();
 
-    /* lines draw themselves once, when they come into view */
+    cleanups.push(startFooter(root, reduce, on));
+
     if (!reduce) {
+      cleanups.push(startReveal(root));
+      /* lines draw themselves once, when they come into view */
       const io = new IntersectionObserver(
         (es) =>
           es.forEach((e) => {
@@ -92,13 +206,13 @@ export function LandingMotion() {
     const still = () => {
       delete html.dataset.stage;
       cancelAnimationFrame(raf);
-      stageBus.connect(null);
       stage?.dispose();
       stage = null;
       spy();
     };
 
     const start = async () => {
+      if (gl !== '1' && !hasGraphicsCard()) return still();
       const { createStage } = await import('./stage/stage');
       if (gone) return;
       const canvas = $<HTMLCanvasElement>('.stage');
@@ -108,11 +222,11 @@ export function LandingMotion() {
           onSeat: (i, seated) => {
             if (seated) sound.plate(i, 0.9);
           },
-          onKnock: (p) => sound.knock(p),
-          onLift: (e) => stageBus.emit(e),
         },
         gl === '1',
       );
+      await stage.ready;
+      if (gone) return;
       tall.addEventListener('change', still, { once: true });
       cleanups.push(() => tall.removeEventListener('change', still));
       canvas.addEventListener('webglcontextlost', still);
@@ -124,64 +238,27 @@ export function LandingMotion() {
       };
       let layout: PageLayout;
       const measure = () => {
-        const word = $('.word').getBoundingClientRect();
+        const runways = $$('.runway').map(span);
+        const climb = span($('.climb'));
         layout = {
           view: canvas.clientHeight,
-          hero: hero.offsetHeight,
-          words:
-            Math.max(
-              ...[$('.hero h1'), $('.hero .say')].map((el) => el.getBoundingClientRect().bottom),
-            ) + window.scrollY,
-          climb: span($('.climb')),
-          runways: $$('.runway').map(span),
-          lift: span($('.lift')),
-          floor: word.top + window.scrollY - word.height * 0.016,
+          enters: [span(hero), climb, runways[1]!, runways[2]!],
+          runways,
         };
+        climbTop = climb.top;
         stage?.layout(layout);
       };
+      let climbTop = 0;
       html.dataset.stage = 'on';
       measure();
       const ro = new ResizeObserver(measure);
-      ro.observe(root);
+      ro.observe($('main'));
       ro.observe(canvas);
       cleanups.push(() => ro.disconnect());
       void document.fonts?.ready.then(() => !gone && measure());
       const theme = new MutationObserver(() => stage?.recolour());
       theme.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
       cleanups.push(() => theme.disconnect());
-      stageBus.connect((h) => stage?.hold(h));
-
-      /* the pointer: the bar leans to it; the plates on the floor can be rolled */
-      let dragging = false;
-      const overControl = (e: PointerEvent) =>
-        (e.target as Element).closest('a, button, input, label') !== null;
-      on('pointermove', (e) => {
-        if (!stage) return;
-        if (dragging) return stage.drag(e.clientX);
-        if (e.pointerType !== 'mouse') return;
-        stage.point(
-          (e.clientX / window.innerWidth) * 2 - 1,
-          (e.clientY / window.innerHeight) * 2 - 1,
-        );
-        root.classList.toggle('can-roll', !overControl(e) && stage.pick(e.clientX, e.clientY) >= 0);
-      });
-      on('pointerdown', (e) => {
-        if (!stage || e.button || overControl(e)) return;
-        const i = stage.pick(e.clientX, e.clientY);
-        if (i < 0) return;
-        dragging = true;
-        root.classList.add('rolling');
-        stage.grab(i, e.clientX);
-        if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while rolling
-      });
-      const letGo = () => {
-        if (!dragging) return;
-        dragging = false;
-        root.classList.remove('rolling');
-        stage?.drop();
-      };
-      on('pointerup', letGo);
-      on('pointercancel', letGo);
 
       /* what the page mirrors */
       const nums = [0, 1, 2].map((i) => $$(`[data-num="${i}"]`));
@@ -194,7 +271,7 @@ export function LandingMotion() {
         covered = -2;
       const write = (y: number, dt: number) => {
         // the three sets: each new number drops in and knocks the last one out
-        const through = (y - layout.climb.top) / layout.view;
+        const through = (y - climbTop) / layout.view;
         const s = through < 0.32 ? 0 : through < 0.72 ? 1 : 2;
         if (s !== step) {
           step = s;
@@ -220,27 +297,24 @@ export function LandingMotion() {
           root.style.setProperty('--heft', String(Math.round(500 + ((shownKg - 20) / 140) * 400)));
         }
         const c = coveringPlate(y, layout);
-        const edge = stage?.edge;
+        const edge = stage?.edge ?? null;
+        const coming = edge ? FIELDS.findIndex((_, i) => y < coveredAt(i, layout)) : -1;
         // the nav turns with whatever is behind it
-        let behind = c;
-        if (edge) {
-          const inside = Math.hypot(edge.x - window.innerWidth / 2, edge.y - 36) < edge.r;
-          const coming = [0, 1, 2, 3].find((i) => y < (layout.runways[i]?.top ?? 0));
-          if (inside && coming !== undefined) behind = coming;
-        }
-        nav.classList.toggle(
-          'cover',
-          c >= 0 || y > layout.runways[3]!.top + layout.runways[3]!.height - layout.view * 0.5,
-        );
+        const inside =
+          edge !== null && Math.hypot(edge.x - window.innerWidth / 2, edge.y - 36) < edge.r;
+        const behind = inside ? coming : c;
+        const last = layout.runways[3]!;
+        nav.classList.toggle('cover', c >= 0 || y > last.top + last.height - layout.view * 0.5);
         if (behind !== covered) {
           covered = behind;
           nav.dataset.on = behind < 0 ? '' : FIELDS[behind]!;
         }
-        copy.style.clipPath = edge
-          ? `circle(${edge.r}px at ${edge.x}px ${edge.y}px)`
-          : c === 0
-            ? 'none'
-            : 'circle(0)';
+        copy.style.clipPath =
+          edge && coming === RED
+            ? `circle(${edge.r}px at ${edge.x}px ${edge.y}px)`
+            : c === RED
+              ? 'none'
+              : 'circle(0)';
       };
 
       let y = window.scrollY,
@@ -250,38 +324,29 @@ export function LandingMotion() {
         const dt = Math.min(0.064, (ts - (prev || ts)) / 1000);
         prev = ts;
         const raw = window.scrollY;
-        if (Math.abs(raw - y) > layout.view * LONG_JUMP) y = raw;
+        // a jump cuts; a scroll is eased
+        if (cut || Math.abs(raw - y) > layout.view * 1.5) y = raw;
         else y += (raw - y) * (1 - Math.exp(-dt * 13));
+        cut = false;
         if (Math.abs(raw - y) < 0.3) y = raw;
         write(y, dt);
-        stage?.frame(y, raw, dt);
+        stage?.frame(y, dt);
       };
       raf = requestAnimationFrame(loop);
     };
+    /* the nav's links cut to their section, and the stage with them */
+    let cut = false;
+    on('hashchange', () => {
+      cut = true;
+    });
     start().catch((err: unknown) => {
       console.warn('Trackr: the 3D stage could not start, showing the still page.', err);
       if (!gone) still();
     });
 
-    /* links within the page glide when near and cut when far */
-    const jump = (e: MouseEvent) => {
-      const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      const to = a.hash === '#top' ? root : root.querySelector(a.hash);
-      if (!to) return;
-      const far = Math.abs(to.getBoundingClientRect().top) > window.innerHeight * LONG_JUMP;
-      html.style.scrollBehavior = far ? 'auto' : 'smooth';
-      window.setTimeout(() => {
-        html.style.scrollBehavior = '';
-      }, 60);
-    };
-    root.addEventListener('click', jump);
-    cleanups.push(() => root.removeEventListener('click', jump));
-
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
-      stageBus.connect(null);
       stage?.dispose();
       delete html.dataset.stage;
       cleanups.forEach((f) => f());

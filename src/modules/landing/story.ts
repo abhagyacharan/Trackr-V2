@@ -2,11 +2,11 @@ import { computePrs, e1rmG, type PrInputSet, type PrKind } from '@/modules/lifts
 
 /** Pure bits of 0a Home's story, kept apart so they can be tested. All of its numbers are made up. */
 
-/** The bar alone, and one plate of each colour a side: 25, 20, 15 and 10 kg. */
+/** The bar alone, and a plate of each colour a side, in the page's order: yellow, red, blue, green. */
 export const BAR_KG = 20;
-export const PLATE_KG = [25, 20, 15, 10] as const;
+export const PLATE_KG = [15, 25, 20, 10] as const;
 
-/** What is on the bar with the first n plates on both ends: 20, 70, 110, 140, 160. */
+/** What is on the bar with the first n plates on both ends: 20, 50, 100, 140, 160. */
 export const loadedKg = (n: number) =>
   BAR_KG + 2 * PLATE_KG.slice(0, Math.max(0, n)).reduce<number>((a, b) => a + b, 0);
 
@@ -53,9 +53,54 @@ export const BENCH: readonly Demo[] = [
   { date: '2026-12-07', kg: 62.5, reps: 5 },
 ];
 
-/** Is a new bench set a PR against all of the above (and today's earlier sets)? */
-export function benchPr(today: readonly { kg: number; reps: number }[]): boolean {
-  const all = [...BENCH, ...today.map((s) => ({ ...s, date: '2026-12-13' }))];
+/** The last lines of the export's sets.csv for that bench press, with the app's own PR kinds. */
+export function setsCsv(today: Demo, lines = 3): string {
+  const all = [...BENCH, today];
+  const kinds = prKinds(all);
+  return [
+    'date,reps,pr_kind,weight_kg',
+    ...all.map((s, i) => [s.date, s.reps, kinds[i] ?? '', s.kg].join(',')).slice(-lines),
+  ].join('\n');
+}
+
+export type DemoLift = { name: string; each?: boolean; past: readonly Demo[] };
+const two = (name: string, a: [number, number], b: [number, number], each = false): DemoLift => ({
+  name,
+  each,
+  past: [
+    { date: '2026-11-30', kg: a[0], reps: a[1] },
+    { date: '2026-12-07', kg: b[0], reps: b[1] },
+  ],
+});
+/** The split to log from: four lifts a day, each with what came before. */
+export const SPLIT_DAYS = {
+  Push: [
+    { name: 'Bench press', past: BENCH },
+    two('Incline dumbbell press', [15, 10], [17.5, 8], true),
+    two('Overhead press', [35, 7], [37.5, 6]),
+    two('Triceps pushdown', [25, 12], [27.5, 10]),
+  ],
+  Pull: [
+    two('Barbell row', [60, 8], [62.5, 8]),
+    two('Lat pulldown', [55, 10], [57.5, 9]),
+    two('Seated cable row', [50, 10], [52.5, 10]),
+    two('Barbell curl', [25, 10], [27.5, 8]),
+  ],
+  Legs: [
+    two('Back squat', [85, 5], [87.5, 5]),
+    two('Romanian deadlift', [75, 8], [80, 8]),
+    two('Leg press', [140, 10], [145, 10]),
+    two('Standing calf raise', [50, 12], [55, 12]),
+  ],
+} as const satisfies Record<string, readonly DemoLift[]>;
+export type DemoDay = keyof typeof SPLIT_DAYS;
+
+/** Is the last of today's sets a PR against what came before (and today's earlier sets)? */
+export function isPr(
+  past: readonly Demo[],
+  today: readonly { kg: number; reps: number }[],
+): boolean {
+  const all = [...past, ...today.map((s) => ({ ...s, date: '2026-12-13' }))];
   return prKinds(all).at(-1) != null;
 }
 

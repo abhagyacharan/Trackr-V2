@@ -2,17 +2,27 @@
 
 import * as React from 'react';
 import { AnimatePresence } from 'motion/react';
-import { CloudOff, Volume2, VolumeX } from '@/components/icons';
+import { ArrowLeft, ChevronRight, Volume2, VolumeX } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { haptic } from '@/lib/haptics';
 import { HabitTile } from '@/modules/habits/components/habit-tile';
 import { Dial } from '@/modules/lifts/components/dial';
 import { SetChip } from '@/modules/lifts/components/set-chip';
 import { StreakCard } from '@/modules/progress/components/streak-card';
-import { stageBus } from './bus';
+import { Read } from './read';
 import * as sound from './stage/sound';
-import { BENCH, benchPr, hypnogram, NIGHT_MIN, nightAt } from './story';
+import {
+  hypnogram,
+  isPr,
+  NIGHT_MIN,
+  nightAt,
+  setsCsv,
+  SPLIT_DAYS,
+  type DemoDay,
+  type DemoLift,
+} from './story';
 
 /** The nav's sound switch. Off until pressed. */
 export function SoundSwitch() {
@@ -33,126 +43,270 @@ export function SoundSwitch() {
 }
 
 type Logged = { id: number; kg: number; reps: number; pr: boolean; pending: boolean };
-const LAST = BENCH.at(-1)!;
+type Lift = { day: DemoDay; i: number };
+const DAY_NAMES = Object.keys(SPLIT_DAYS) as DemoDay[];
+const keyOf = (l: Lift) => `${l.day}-${l.i}`;
+const liftOf = (l: Lift): DemoLift => SPLIT_DAYS[l.day][l.i]!;
+
+/** What the words beside the sheet say, by what the sheet is showing. */
+const SAYS = {
+  pick: [
+    'Pick the day. Pick the lift.',
+    'Push, pull or legs: your split knows what is next, and every lift shows what you did last time.',
+    'Go on, choose one. These are the app’s own controls, on made-up lifts.',
+  ],
+  log: [
+    'Two taps. Back to the bar.',
+    'Weight and reps fill in from last time. Beat it or repeat it, tap Log set, put the phone down.',
+  ],
+  logged: [
+    'Logged. Now rest.',
+    'The numbers stay put for your next set. Add 2.5 kg and see what happens.',
+  ],
+  pr: [
+    'You beat it. It noticed.',
+    'That is more than you have ever done, so the set turned red: a personal record. You only logged it.',
+  ],
+  offline: [
+    'No signal? Keep lifting.',
+    'Sets save on your phone and sync when you are back. Switch the signal on and watch the cloud go.',
+  ],
+} as const;
+type Say = keyof typeof SAYS;
 
 /**
- * The log sheet, working: the app's own dials, chips and PR rules on made-up bench history.
- * Nothing is sent anywhere.
+ * Logging, working: pick a day of the split, pick a lift, log it. The app's own dials, chips and PR
+ * rules on made-up history; nothing is sent anywhere. The words beside it follow along.
  */
-export function LogDemo() {
-  const [kg, setKg] = React.useState<number | null>(LAST.kg);
-  const [reps, setReps] = React.useState<number | null>(LAST.reps);
-  const [sets, setSets] = React.useState<Logged[]>([]);
+export function LogSection() {
+  const [day, setDay] = React.useState<DemoDay>('Push');
+  const [open, setOpen] = React.useState<Lift | null>(null);
+  const [kg, setKg] = React.useState<number | null>(null);
+  const [reps, setReps] = React.useState<number | null>(null);
+  const [all, setAll] = React.useState<Record<string, Logged[]>>({});
   const [signal, setSignal] = React.useState(true);
-  const [took, setTook] = React.useState<number | null>(null);
-  const started = React.useRef<number | null>(null);
+  const [touched, setTouched] = React.useState(false);
   const nextId = React.useRef(1);
+  const back = React.useRef<HTMLButtonElement>(null);
+  const rows = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const focusRow = React.useRef<number | null>(null);
+
+  const key = open ? keyOf(open) : '';
+  const lift = open ? liftOf(open) : null;
+  const sets = all[key] ?? [];
+  const last = sets.at(-1);
+  const before = lift?.past.at(-1);
   const ok = kg != null && reps != null && kg >= 0 && kg <= 500 && reps >= 1 && reps <= 100;
-  const touch = () => {
-    started.current ??= performance.now();
+  const say: Say = !signal ? 'offline' : !open ? 'pick' : !last ? 'log' : last.pr ? 'pr' : 'logged';
+
+  // the control that was pressed is gone: keep the keyboard where the eyes are
+  React.useEffect(() => {
+    if (open) back.current?.focus({ preventScroll: true });
+    else if (focusRow.current != null) {
+      rows.current[focusRow.current]?.focus({ preventScroll: true });
+      focusRow.current = null;
+    }
+  }, [open]);
+
+  const choose = (i: number) => {
+    const next = { day, i };
+    const from = all[keyOf(next)]?.at(-1) ?? liftOf(next).past.at(-1)!;
+    setTouched(true);
+    setKg(from.kg);
+    setReps(from.reps);
+    setOpen(next);
+    sound.click();
+    haptic('select');
   };
+  const leave = () => {
+    focusRow.current = open!.i;
+    setOpen(null);
+    sound.click();
+  };
+  const put = (next: Logged[]) => setAll((a) => ({ ...a, [key]: next }));
   const log = () => {
-    if (!ok) return;
-    touch();
-    const pr = benchPr([...sets, { kg, reps }]);
-    setTook((performance.now() - started.current!) / 1000);
-    started.current = null;
-    setSets((s) => [...s.slice(-5), { id: nextId.current++, kg, reps, pr, pending: !signal }]);
+    if (!ok || !lift) return;
+    const pr = isPr(lift.past, [...sets, { kg, reps }]);
+    put([...sets.slice(-5), { id: nextId.current++, kg, reps, pr, pending: !signal }]);
     haptic(pr ? 'pr' : 'success');
     if (pr) sound.record();
     else sound.click();
   };
-  const last = sets.at(-1);
   const flip = (on: boolean) => {
+    setTouched(true);
     setSignal(on);
-    if (on) setSets((s) => s.map((x) => ({ ...x, pending: false })));
+    if (on)
+      setAll((a) =>
+        Object.fromEntries(
+          Object.entries(a).map(([k, v]) => [k, v.map((x) => ({ ...x, pending: false }))]),
+        ),
+      );
   };
 
   return (
-    <div className="sheet">
-      <div className="sheet-top">
-        <div>
-          <p className="sheet-name">Bench press</p>
-          <p className="sheet-last">
-            Last {LAST.kg} × {LAST.reps} · Mon 7 Dec
-          </p>
+    <div className="wrap two">
+      <div className="says-now" data-touched={touched || undefined}>
+        {(Object.keys(SAYS) as Say[]).map((k) => {
+          const [head, ...body] = SAYS[k];
+          const first = k === 'pick';
+          return (
+            <div key={k} data-on={k === say || undefined}>
+              <Read as="h2" className="disp" swap={!first}>
+                {head}
+              </Read>
+              {body.map((b) => (
+                <Read key={b} className="copy" swap={!first}>
+                  {b}
+                </Read>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      <div className="try">
+        <div className="sheet">
+          {lift && before ? (
+            <div className="page in" key={key}>
+              <div className="sheet-top">
+                <Button
+                  ref={back}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Back to ${open!.day}`}
+                  onClick={leave}
+                >
+                  <ArrowLeft />
+                </Button>
+                <div>
+                  <p className="sheet-name">{lift.name}</p>
+                  <p className="sheet-last">
+                    Last {before.kg} × {before.reps} · Mon 7 Dec{lift.each ? ' · kg each' : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="dials">
+                <Dial
+                  label={lift.each ? 'Weight · kg each' : 'Weight · kg'}
+                  value={kg}
+                  onValueChange={(v) => {
+                    sound.click();
+                    setKg(v);
+                  }}
+                  step={2.5}
+                  min={0}
+                  max={500}
+                  decimal
+                  lessLabel="2.5 kg less"
+                  moreLabel="2.5 kg more"
+                />
+                <Dial
+                  label="Reps"
+                  value={reps}
+                  onValueChange={(v) => {
+                    sound.click();
+                    setReps(v);
+                  }}
+                  step={1}
+                  min={1}
+                  max={100}
+                  decimal={false}
+                  lessLabel="One rep less"
+                  moreLabel="One rep more"
+                />
+              </div>
+              <p className="sheet-label">Today&apos;s sets</p>
+              <div className="chips">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {sets.length === 0 ? (
+                    <span className="none">No sets yet.</span>
+                  ) : (
+                    sets.map((s) => (
+                      <SetChip
+                        key={s.id}
+                        text={`${s.kg} × ${s.reps}`}
+                        pr={s.pr}
+                        pending={s.pending}
+                        failed={false}
+                        editing={false}
+                        onSelect={() => {
+                          setKg(s.kg);
+                          setReps(s.reps);
+                        }}
+                        onSwipeDelete={() => put(sets.filter((x) => x.id !== s.id))}
+                      />
+                    ))
+                  )}
+                </AnimatePresence>
+              </div>
+              <Button size="pill" block onClick={log} disabled={!ok}>
+                Log set
+              </Button>
+            </div>
+          ) : (
+            <div className="page" data-back={touched || undefined}>
+              <ToggleGroup
+                type="single"
+                block
+                aria-label="Day of the split"
+                value={day}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  setDay(v as DemoDay);
+                  sound.click();
+                }}
+              >
+                {DAY_NAMES.map((d) => (
+                  <ToggleGroupItem key={d} value={d}>
+                    {d}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <ul className="lifts" key={day}>
+                {SPLIT_DAYS[day].map((l: DemoLift, i) => {
+                  const done = all[keyOf({ day, i })] ?? [];
+                  const was = l.past.at(-1)!;
+                  const top = done.find((s) => s.pr) ?? done.at(-1);
+                  return (
+                    <li key={l.name}>
+                      <button
+                        type="button"
+                        ref={(el) => {
+                          rows.current[i] = el;
+                        }}
+                        onClick={() => choose(i)}
+                      >
+                        <span>
+                          <b>{l.name}</b>
+                          <small>
+                            {done.length
+                              ? `${done.length} ${done.length === 1 ? 'set' : 'sets'} today`
+                              : `Last ${was.kg} × ${was.reps}${l.each ? ' · kg each' : ''}`}
+                          </small>
+                        </span>
+                        {top ? (
+                          <span className={top.pr ? 'best pr' : 'best'}>
+                            {top.kg} × {top.reps}
+                            {top.pr ? <i>PR</i> : null}
+                          </span>
+                        ) : (
+                          <ChevronRight />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
         <label className="signal">
-          {signal ? null : <CloudOff size={16} />}
-          <span>Gym signal</span>
-          <Switch checked={signal} onCheckedChange={flip} />
+          <span>{signal ? 'Gym signal on' : 'Gym signal off'}</span>
+          <Switch checked={signal} onCheckedChange={flip} aria-label="Gym signal" />
         </label>
+        <p className="sr-only" role="status">
+          {last && open ? `${SAYS[say][0]} ${last.kg} × ${last.reps}` : ''}
+        </p>
       </div>
-      <div className="dials">
-        <Dial
-          label="Weight · kg"
-          value={kg}
-          onValueChange={(v) => {
-            touch();
-            sound.click();
-            setKg(v);
-          }}
-          step={2.5}
-          min={0}
-          max={500}
-          decimal
-          lessLabel="2.5 kg less"
-          moreLabel="2.5 kg more"
-        />
-        <Dial
-          label="Reps"
-          value={reps}
-          onValueChange={(v) => {
-            touch();
-            sound.click();
-            setReps(v);
-          }}
-          step={1}
-          min={1}
-          max={100}
-          decimal={false}
-          lessLabel="One rep less"
-          moreLabel="One rep more"
-        />
-      </div>
-      <p className="sheet-label">Today&apos;s sets</p>
-      <div className="chips">
-        <AnimatePresence initial={false} mode="popLayout">
-          {sets.length === 0 ? (
-            <span className="none">
-              None yet. Beat {LAST.kg} × {LAST.reps}.
-            </span>
-          ) : (
-            sets.map((s) => (
-              <SetChip
-                key={s.id}
-                text={`${s.kg} × ${s.reps}`}
-                pr={s.pr}
-                pending={s.pending}
-                failed={false}
-                editing={false}
-                onSelect={() => {
-                  setKg(s.kg);
-                  setReps(s.reps);
-                }}
-                onSwipeDelete={() => setSets((all) => all.filter((x) => x.id !== s.id))}
-              />
-            ))
-          )}
-        </AnimatePresence>
-      </div>
-      <Button pill block onClick={log} disabled={!ok}>
-        Log set
-      </Button>
-      <p className="told" role="status">
-        {!last || took == null
-          ? 'This is the real log sheet. Go on, log one.'
-          : last.pr
-            ? `PR. You logged it in ${took < 0.95 ? 'under a second' : `${took.toFixed(1)} seconds`}.`
-            : last.pending
-              ? 'Saved on your phone. It syncs when the signal is back.'
-              : `Logged in ${took < 0.95 ? 'under a second' : `${took.toFixed(1)} seconds`}. Add 2.5 kg and see what happens.`}
-      </p>
     </div>
   );
 }
@@ -274,96 +428,92 @@ export function NightDemo() {
   );
 }
 
-type Judged = 'idle' | 'pulling' | 'good' | 'no';
+const FILES = {
+  CSV: ['sets.csv', setsCsv({ date: '2026-12-13', kg: 65, reps: 5 })],
+  JSON: [
+    'trackr.json',
+    `"sets": [
+  { "date": "2026-12-07", "reps": 5, "weightKg": 62.5 },
+  { "date": "2026-12-13", "reps": 5, "weightKg": 65 }
+]`,
+  ],
+} as const;
+type Format = keyof typeof FILES;
 
-/** Hold to lift the bar the page has been loading. Space and Enter hold it too. */
-export function Lift() {
-  const live = React.useSyncExternalStore(
-    stageBus.onLift,
-    () => stageBus.live,
-    () => false,
-  );
-  const [state, setState] = React.useState<Judged>('idle');
-  const lock = React.useRef(false);
-  React.useEffect(
-    () =>
-      stageBus.onLift((e) => {
-        if (e === 'break') {
-          setState('pulling');
-          haptic('success');
-        }
-        if (e === 'lock') {
-          lock.current = true;
-          setState('good');
-          haptic('pr');
-          sound.record();
-        }
-        if (e === 'fail' && !lock.current) setState('no');
-        if (e === 'land') {
-          haptic('warning');
-          sound.floorDrop();
-        }
-      }),
-    [],
-  );
-  const start = () => {
-    lock.current = false;
-    setState((s) => (s === 'good' ? s : 'idle'));
-    stageBus.hold(true);
-    haptic('tick');
-  };
-  const stop = () => stageBus.hold(false);
-  const isHold = (e: React.KeyboardEvent) => e.key === ' ' || e.key === 'Enter';
+/** Take it with you: the two files the export gives, a few lines of each. */
+export function ExportDemo() {
+  const [as, setAs] = React.useState<Format>('CSV');
+  const [name, text] = FILES[as];
   return (
-    <div className={`lift-ui ${state}`}>
-      <div className="judges" aria-hidden="true">
-        <i />
-        <i />
-        <i />
+    <div className="file">
+      <div className="file-top">
+        <b>{name}</b>
+        <ToggleGroup
+          type="single"
+          aria-label="Export format"
+          value={as}
+          onValueChange={(v) => v && setAs(v as Format)}
+        >
+          {(Object.keys(FILES) as Format[]).map((f) => (
+            <ToggleGroupItem key={f} value={f}>
+              {f}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
-      <div className="call">
-        {live ? (
-          <button
-            type="button"
-            className="btn btn-primary btn-big hold"
-            onPointerDown={(e) => {
-              if (e.button) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              start();
-            }}
-            onPointerUp={stop}
-            onPointerCancel={stop}
-            onContextMenu={(e) => e.preventDefault()}
-            onKeyDown={(e) => {
-              if (!isHold(e)) return;
-              e.preventDefault();
-              if (e.repeat) return;
-              // reached by Tab the button can be in view while the bar is not
-              e.currentTarget.closest('section')?.scrollIntoView({ behavior: 'smooth' });
-              start();
-            }}
-            onKeyUp={(e) => {
-              if (isHold(e)) stop();
-            }}
-            onBlur={stop}
-          >
-            {state === 'good' ? 'Lift it again' : 'Hold to lift'}
-          </button>
-        ) : null}
+      <pre key={as} tabIndex={0} aria-label={`A few lines of ${name}`}>
+        {text.split('\n').map((line, i) => (
+          <span key={i} style={{ '--i': i } as React.CSSProperties}>
+            {line}
+          </span>
+        ))}
+      </pre>
+    </div>
+  );
+}
+
+const STEPS = [62, 88, 45, 74, 100, 38, 81];
+
+/** Unplug Fitbit: the synced days go with the link. */
+export function UnplugDemo() {
+  const [linked, setLinked] = React.useState(true);
+  return (
+    <div className="unplug">
+      <div className="bars" data-linked={linked} aria-hidden="true">
+        {STEPS.map((h, i) => (
+          <i key={i} style={{ '--h': `${h}%`, '--i': i } as React.CSSProperties} />
+        ))}
+      </div>
+      <div className="act">
+        <button type="button" className="btn btn-on" onClick={() => setLinked((v) => !v)}>
+          {linked ? 'Disconnect' : 'Connect again'}
+        </button>
+        <p role="status">{linked ? '7 synced days' : 'Every synced day, deleted.'}</p>
+      </div>
+    </div>
+  );
+}
+
+const KEPT = ['Every set', 'Every habit', 'Every Fitbit day', 'Your account'];
+
+/** Leave clean: what deleting the account takes with it. */
+export function LeaveDemo() {
+  const [gone, setGone] = React.useState(false);
+  return (
+    <div className="leave">
+      <ul data-gone={gone}>
+        {KEPT.map((k, i) => (
+          <li key={k} style={{ '--i': i } as React.CSSProperties}>
+            <span>{k}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="act">
+        <button type="button" className="btn btn-on" onClick={() => setGone((v) => !v)}>
+          {gone ? 'Put it back' : 'Delete everything'}
+        </button>
         <p role="status">
-          {state === 'good' ? (
-            <>
-              Good lift. <a href="#join">Now log it.</a>
-            </>
-          ) : state === 'no' ? (
-            'You let go. Hold it all the way up.'
-          ) : state === 'pulling' ? (
-            'Keep holding.'
-          ) : live ? (
-            'Press and don’t let go until it locks out.'
-          ) : (
-            <a href="#join">Log your first lift.</a>
-          )}
+          {gone ? 'Gone. Backups age out within 30 days.' : 'Only a demo. Try it.'}
         </p>
       </div>
     </div>

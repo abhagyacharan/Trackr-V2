@@ -16,7 +16,7 @@ export function generateMetadata(): Metadata {
     url: '/landing/preview.jpg',
     width: 1200,
     height: 630,
-    alt: 'Log the number you beat, above four calibrated plates: 25, 20, 15 and 10 kg',
+    alt: 'Log the number you beat, next to two Trackr screens: a bench press chart and today’s workout',
   };
   return {
     metadataBase: new URL(env.BETTER_AUTH_URL),
