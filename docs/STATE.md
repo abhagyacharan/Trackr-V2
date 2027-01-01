@@ -19,7 +19,7 @@
 
 ## Handoff (2027-01-01, M8 Workouts live)
 
-- **Done:** M8 Workouts merged (PR #45) and live: start an activity, train, finish, summary with heart rate on the sets; 3a with six tiles and the metric menu. Built with `/build`, reviewed, every finding of weight fixed (decisions 2027-01-01). Live heart rate is out for now.
+- **Done:** M8 Workouts merged (PR #45) and live: start an activity, train, finish, summary with heart rate on the sets; 3a with six tiles (Ready to train in HRV's place since 2027-01-02) and the metric menu. Built with `/build`, reviewed, every finding of weight fixed (decisions 2027-01-01). Live heart rate is out for now.
 - **The website** rebuilt and revised, with new sign-up and sign-in pages, merged 2027-01-01 (PR #42; design `docs/design/site.md`). Its Activity part shows M8's screens since 2027-01-01 (3a, and the summary 3d).
 - **Next for M8:** a real workout on the S24 Ultra with the Fitbit Air (#43, #44). It answers how dense Google's readings are (the 60 % rule), how late they come, and whether active calories come for a time range.
 - **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):

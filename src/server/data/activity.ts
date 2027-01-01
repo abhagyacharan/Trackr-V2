@@ -8,6 +8,7 @@ import type {
   HealthDayValues,
   HealthGrants,
 } from '@/modules/activity/types';
+import { READY_WINDOW_DAYS, computeReady } from '@/modules/insights/ready';
 import { addDays, isIsoDate, todayIn } from '@/modules/today/dates';
 import { db } from '../db';
 import {
@@ -213,7 +214,12 @@ export async function getActivity(userId: string, now: Date = new Date()): Promi
       })
       .from(healthDay)
       .where(
-        and(eq(healthDay.userId, userId), gte(healthDay.date, from), lte(healthDay.date, today)),
+        and(
+          eq(healthDay.userId, userId),
+          // Ready to train looks one day further back than the chart.
+          gte(healthDay.date, addDays(today, -READY_WINDOW_DAYS)),
+          lte(healthDay.date, today),
+        ),
       ),
     db
       .select({ date: liftSet.date, name: exercise.name, first: min(liftSet.loggedAt) })
@@ -257,6 +263,7 @@ export async function getActivity(userId: string, now: Date = new Date()): Promi
     };
   });
 
+  const { grants } = connection;
   return {
     connection,
     units: profile.units,
@@ -264,7 +271,8 @@ export async function getActivity(userId: string, now: Date = new Date()): Promi
     timeZone: profile.timeZone,
     days,
     avg7: average7Health(days),
-    grants: connection.grants,
+    grants,
+    ready: grants.sleep || grants.heart ? computeReady(health, today, grants) : null,
     accessContact: env.FITBIT_ACCESS_CONTACT ?? null,
     enabled: features(env).health,
   };

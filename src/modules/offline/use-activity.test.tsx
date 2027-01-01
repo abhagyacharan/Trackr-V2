@@ -34,6 +34,7 @@ const activity = (steps: number | null): ActivityDto => ({
     hrvMs: null,
   },
   grants: { sleep: false, heart: false },
+  ready: null,
   accessContact: null,
   enabled: true,
 });

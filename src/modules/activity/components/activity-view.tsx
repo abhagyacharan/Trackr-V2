@@ -15,9 +15,10 @@ import { cn } from '@/lib/cn';
 import { useActivity } from '@/modules/offline/use-activity';
 import { useWorkout } from '@/modules/offline/use-workouts';
 import { OfflineBar, useNoDataFailed } from '@/modules/progress/components/parts';
+import { ReadyTile } from '@/modules/today/components/ready-tile';
 import { StartSheet } from '@/modules/workouts/components/start-sheet';
 import type { ActivityDayValues, ActivityDto } from '../types';
-import { HeartTiles, SleepHeart } from './sleep-heart';
+import { RestingTile, SleepHeart } from './sleep-heart';
 import { ActivityChart } from './activity-chart';
 import { ActivityBlocks, ActivitySkeleton } from './activity-skeleton';
 import { ActivityTiles } from './activity-tiles';
@@ -39,8 +40,8 @@ import { RecentActivities } from './recent';
 // the way back from Google (?connected=1, then dropped from the address). States: loading, not
 // set up on this server, not connected (with Google's ?error=), first sync, no Fitbit data,
 // filled, expired (reconnect, data kept), sync error (Retry), offline from the cache. Sleep and
-// heart (M6) show only for what is granted: resting heart rate and HRV in the grid of tiles, sleep
-// on the row under it, the chart's menu and the day card's Night line. M8: Start activity under the
+// heart (M6) show only for what is granted: resting heart rate and Ready to train in the grid of
+// tiles (HRV is in the chart and behind Ready), sleep on the row under it, the chart's menu and the day card's Night line. M8: Start activity under the
 // title (it needs no Fitbit; the running bar takes its place while one runs) and the last three
 // activities.
 
@@ -327,7 +328,20 @@ function Filled({
       {top}
       <ActivityTiles today={todayRow ?? NONE} avg7={data.avg7} units={data.units} stale={stale}>
         {data.grants.heart ? (
-          <HeartTiles day={todayRow ?? NO_HEALTH} avg={data.avg7} stale={stale} />
+          <RestingTile
+            value={todayRow?.restingHr ?? null}
+            avg={data.avg7.restingHr}
+            stale={stale}
+          />
+        ) : null}
+        {data.grants.heart || data.grants.sleep ? (
+          // Without the resting heart rate beside it, it takes the rest of its row.
+          <ReadyTile
+            ready={data.ready}
+            date={data.today}
+            stale={stale}
+            className={data.grants.heart ? undefined : 'col-span-2'}
+          />
         ) : null}
       </ActivityTiles>
       <SleepHeart

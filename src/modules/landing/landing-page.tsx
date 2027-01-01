@@ -310,7 +310,7 @@ export function LandingPage({
             </div>
             <Phone
               screen="activity"
-              alt="The Activity screen: a Start activity button, then steps, active minutes, calories, distance, resting heart rate, heart rate variability and sleep"
+              alt="The Activity screen: a Start activity button, then steps, active minutes, calories, distance, resting heart rate, Ready to train (Normal, all in your usual range) and sleep"
             />
           </div>
           <div className="wrap" data-draw>

@@ -26,6 +26,7 @@ Insights are computed when read, from these tables: **no migration, no new table
 
 A card on Today under Next up, only for someone with sleep or heart data:
 
+- Also the sixth tile of 3a since 2027-01-02 (`ready-tile.tsx`): the same answer in `GET /api/activity` (`ready`), a shorter word ("Below normal"), the first two reasons, the same sheet.
 - Compares **last night's sleep**, **today's HRV** and **today's resting heart rate** with **your normal**: the median of the previous 30 days (today excluded), needing at least 14 of them (Q2).
 - Each of the three is _above_, _normal_ or _below_ your normal by a fixed band (sleep ±45 min, HRV ±10 %, resting HR ±3 bpm; resting HR higher is the worse side). Together they make one word: **Well rested**, **Normal** or **Below your normal** (Q3), with one line of reasons: "Slept 5 h 40 (your normal 7 h 10) · HRV 31 ms (normal 42)".
 - Tap opens the three values, your normal for each, and a 14-day strip.

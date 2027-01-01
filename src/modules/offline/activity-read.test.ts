@@ -54,6 +54,7 @@ function activity(lastSyncedAt: string | null = null, steps: number | null = nul
       hrvMs: null,
     },
     grants: { sleep: false, heart: false },
+    ready: null,
     accessContact: null,
     enabled: true,
   };
@@ -214,6 +215,7 @@ function preM6(): ActivityDto {
   const d = activity('2026-12-14T10:00:00.000Z', 8412);
   const rest: Partial<ActivityDto> = { ...d };
   delete rest.grants;
+  delete rest.ready;
   const connection: Partial<ActivityDto['connection']> = { ...d.connection };
   delete connection.grants;
   return {
@@ -259,6 +261,13 @@ describe('normaliseActivity', () => {
       restingHr: null,
       hrvMs: null,
     });
+  });
+
+  it('a copy from before Ready to train reads as none, the rest as it was', () => {
+    const d = activity('2026-12-14T10:00:00.000Z', 8412);
+    const old: Partial<ActivityDto> = { ...d };
+    delete old.ready;
+    expect(normaliseActivity(old as ActivityDto)).toEqual(d);
   });
 
   it('leaves a complete copy as it is', () => {

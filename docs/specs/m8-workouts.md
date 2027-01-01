@@ -29,7 +29,7 @@ Follows: specs `m1-core-loop.md` (sets, sync), `m3-activity.md` and `m6-sleep-he
 
 ### 3. Activity page tidy-up (3a)
 
-- Steps, active minutes, calories, distance, resting heart rate and HRV in one grid of six (2 across on the phone, 3 on desktop); sleep below on a row of its own.
+- Steps, active minutes, calories, distance, resting heart rate and Ready to train in one grid of six (2 across on the phone, 3 on desktop); sleep below on a row of its own. (Ready to train took HRV's tile on 2027-01-02; HRV stays in the chart, the day card and Ready's sheet.)
 - The chart's metric chips become a drop-down; 7 / 30 days stays a switch.
 
 ## Data (proposed)

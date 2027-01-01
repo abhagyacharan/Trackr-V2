@@ -17,7 +17,7 @@ import {
 } from './format';
 
 // 3a's sleep and heart pieces (screen 3a: sleepTile, heartTiles, askTile, addCard). Since M8 the
-// resting heart rate and HRV tiles (HeartTiles) sit in the one grid of six with the activity
+// resting heart rate tile (and Ready to train) sits in the one grid of six with the activity
 // numbers (activity-tiles.tsx), and SleepHeart is the row of its own under it: sleep last night (a
 // wide tile: time asleep, bed → wake in the profile's time zone, the stage bar with its four stages
 // named in text). Sleep and heart are separate scopes: each shows "Not allowed on Google's page ·
@@ -149,46 +149,34 @@ export function SleepTile({
   );
 }
 
-/** Resting heart rate (bpm) and HRV (ms), today's with the 7-day average. */
-export function HeartTiles({
-  day,
+/** Resting heart rate (bpm), today's with the 7-day average. */
+export function RestingTile({
+  value: v,
   avg,
   stale = false,
 }: {
-  day: Pick<HealthDayValues, 'restingHr' | 'hrvMs'>;
-  avg: { restingHr: number | null; hrvMs: number | null };
+  value: number | null;
+  avg: number | null;
   stale?: boolean;
 }) {
-  const tiles = [
-    { key: 'restingHr', label: 'Resting heart rate', unit: 'bpm' },
-    { key: 'hrvMs', label: 'HRV', unit: 'ms' },
-  ] as const;
   return (
-    <>
-      {tiles.map(({ key, label, unit }) => {
-        const v = day[key];
-        const a = avg[key];
-        return (
-          <li key={key} data-tile={key} className={TILE}>
-            <span className="sr-only">{`${label}: ${v == null ? 'no data yet' : `${formatInt(v)} ${unit}`}`}</span>
-            <span aria-hidden="true" className="text-sm font-bold">
-              {label}
-            </span>
-            <span aria-hidden="true" className={cn(NUM, stale ? 'text-muted' : 'text-act')}>
-              {v == null ? (
-                '–'
-              ) : (
-                <>
-                  <AnimatedNumber value={v} locales="en-GB" />
-                  <small className={SMALL}>{unit}</small>
-                </>
-              )}
-            </span>
-            <AvgLine>{a == null ? 'No 7-day average yet' : `avg ${formatInt(a)} · 7 days`}</AvgLine>
-          </li>
-        );
-      })}
-    </>
+    <li data-tile="restingHr" className={TILE}>
+      <span className="sr-only">{`Resting heart rate: ${v == null ? 'no data yet' : `${formatInt(v)} bpm`}`}</span>
+      <span aria-hidden="true" className="text-sm font-bold">
+        Resting heart rate
+      </span>
+      <span aria-hidden="true" className={cn(NUM, stale ? 'text-muted' : 'text-act')}>
+        {v == null ? (
+          '–'
+        ) : (
+          <>
+            <AnimatedNumber value={v} locales="en-GB" />
+            <small className={SMALL}>bpm</small>
+          </>
+        )}
+      </span>
+      <AvgLine>{avg == null ? 'No 7-day average yet' : `avg ${formatInt(avg)} · 7 days`}</AvgLine>
+    </li>
   );
 }
 
