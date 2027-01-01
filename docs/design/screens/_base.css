@@ -61,7 +61,7 @@ ul, ol { padding: 0; list-style: none; }
 .btn-danger-fill { background: var(--bad); color: var(--background); }
 .btn-act { background: var(--act-fill); color: var(--on-act); }   /* activity's own action: Connect / Reconnect Fitbit */
 .btn-block { width: 100%; }
-.btn-pill { min-height: 58px; border-radius: var(--radius-full); font-size: var(--text-lg); font-weight: 800; }
+.btn-pill { min-height: 58px; font-size: var(--text-lg); font-weight: 800; }
 .btn-sm { min-height: var(--tap); padding: 0 var(--space-4); font-size: var(--text-sm); }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .btn.is-busy { cursor: progress; }

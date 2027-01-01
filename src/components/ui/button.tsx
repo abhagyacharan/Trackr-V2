@@ -24,6 +24,8 @@ const buttonVariants = cva(
         danger: 'text-bad shadow-[inset_0_0_0_2px_var(--bad)]',
         // the one irreversible action (4i Delete forever): filled
         'danger-fill': 'bg-bad text-background',
+        // Delete activity (3c, 3d): solid plate red, white text, in both themes
+        delete: 'bg-pr-fill text-on-pr',
         // activity's own action (Connect / Reconnect Fitbit)
         act: 'bg-act-fill text-on-act',
         // yellow as text: "Show all" and other text actions
@@ -32,8 +34,9 @@ const buttonVariants = cva(
       size: {
         md: 'min-h-12 rounded-md px-5 text-base',
         sm: 'min-h-tap rounded-md px-4 text-sm',
-        // the tall rounded button of the auth and onboarding screens
-        pill: 'min-h-[calc(var(--tap-big)+var(--space-1))] rounded-full px-5 text-lg font-extrabold',
+        // the tall main button (Log set, Start, auth, onboarding): square with soft corners like every
+        // other button, no longer a pill (the maker, decisions 2027-01-01); the name stays for its callers
+        pill: 'min-h-[calc(var(--tap-big)+var(--space-1))] rounded-md px-5 text-lg font-extrabold',
         // round, 44 px: back, close
         icon: 'size-tap rounded-full p-0',
         // round, 52 px: the sheet's steppers
@@ -56,7 +59,7 @@ export type ButtonProps = React.ComponentProps<'button'> & {
   size?: NonNullable<Variants['size']>;
   /** Full width. */
   block?: boolean;
-  /** The tall rounded button of the auth and onboarding screens (the same as `size="pill"`). */
+  /** The tall main button (the same as `size="pill"`). */
   pill?: boolean;
   /** Render the child (a Link or anchor) with the button's styles. */
   asChild?: boolean;

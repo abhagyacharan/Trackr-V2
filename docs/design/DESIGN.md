@@ -77,7 +77,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
 ## Space, shape, depth
 
 - **Spacing:** the 4/8 scale. The phone gutter is 16 px.
-- **Radius:** sm 6, md 10 (rows, tiles, dials), lg 20 (sheet top), full (pills, round steppers, island, +).
+- **Radius:** sm 6, md 10 (rows, tiles, dials), lg 20 (sheet top), full (chips, switches, round steppers, island, +). Every labelled button is md, the tall ones too (the maker, 2027-01-01).
 - **Elevation:** tone steps (background → surface → well). Rows are separated by 2 px gaps of background colour, not lines. Only the tab island and the + button cast a shadow (`--shadow-float`), because they float over content.
 - **Targets:** 44 px minimum, 52 px steppers in the sheet, 64 px island and + button, 60 px exercise rows.
 - **Breakpoints:** 390 (phone), 768, 1024, 1440. From 1024 up, the desktop layout applies.
@@ -88,7 +88,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
   - top to bottom: day header (PUSH · Day 1 of 6 · Change), streak card, HABITS (Show all N) with a 2×2 grid, then WORKOUT (N exercises) with the exercise list.
   - At the bottom: the floating tab island, about 80% wide, with the round yellow + beside it (Add exercise), and a fade behind them.
 - **Phone, Log sheet (1b):**
-  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red), and Log set as a full-width yellow pill.
+  - Contents: the exercise name, unit, date chip and Done, then weight and reps dials (64–76 px numbers, round ± buttons), today's sets as chips (the PR set is solid red), and Log set as a full-width, tall yellow button.
   - Nothing else appears on the sheet. The sheet covers the island.
 - **Desktop:**
   - On the left, a 400 px full-height panel: wordmark, date, the day name at 112 px, Change day, the streak card, HABITS, and the tabs at the bottom.

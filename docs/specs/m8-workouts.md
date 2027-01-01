@@ -61,6 +61,9 @@ Start, log sets, finish and see the summary, also offline; the timer survives a 
 
 - **One running activity per user is a database rule** (partial unique index on `user_id` where `ended_at is null`). If a second one arrives (another device, or an old queued write), nothing is rejected: the one started last keeps running and the other ends at its last set, or at the new one's start when it has none. Losing a timer at the gym is worse than a guessed end, which can be edited.
 - **Time** = end (or now) minus start minus pauses. Both are saved times, never a counter.
+- **Limits:** a start more than 5 minutes in the future is refused (`invalid_date`). A finish is capped at 24 hours after the start, by the client and the server, never refused. Pauses are in order, inside the activity and do not overlap; finishing closes an open pause.
+- **Undo finish** is the same `workout.upsert` with `endedAt: null`.
+- **Heart state** (server): no Google connection `none`; no heart scope `denied`; readings `full` or `sparse`; none yet and ended under 48 hours ago `waiting`; else `missing`.
 - **Sets belong by time:** `started_at <= logged_at <= ended_at`, own sets only. Editing the times changes which sets belong.
 - **The name:** weight training shows the split day recorded for its date (Push), else "Weight training".
 - **How it went** (pure function, fixed rules, first match):

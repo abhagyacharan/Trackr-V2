@@ -108,6 +108,7 @@ docs/architecture.md  system diagram, data model, contracts
 | M5  | Polish           | haptics (setting in 4a), log sheet slides up every time, data fades in over skeletons, muscle subgroups in 1d, 4c and 1e, the best set of day 1 is a PR; e2e: subgroup chips and the day-1 PR; haptics felt on the phone | [ ]    |
 | M6  | Sleep and heart  | sleep, resting heart rate and HRV synced with two more Health API scopes (optional at consent); 3a section, chart and day card; 4f, 4g, export, delete and privacy cover them; e2e with the faked Health API; checked on the phone with the Fitbit Air | [x]    |
 | M7  | Insights         | Ready to train on 1a (last night's sleep, HRV and resting HR against your 30-day normal); why a lift stalled and sleep vs that lift on 2b; not-enough-data states; works without Fitbit where it can; e2e with the faked Health API; checked on the phone | [ ]    |
+| M8  | Workouts         | start an activity (3b), train with a rest clock (3c), a summary that joins heart rate with the sets logged and compares with last time (3d, 3e), 3a tidy-up; works offline and survives a restart; user B cannot read user A; e2e with the faked Health API; checked at the gym on the phone | [ ]    |
 | L   | Launch           | `/ship` checklist done                                                                                              | [ ]    |
 
 ## Commits
