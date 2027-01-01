@@ -44,6 +44,7 @@ import {
   TokenDecryptError,
   TokenKeyMissingError,
 } from './token-cipher';
+import { syncWorkoutHeart } from './workout-heart';
 
 // The Fitbit sync (spec m3-activity §2; architecture.md Jobs `fitbit.*`). Every function takes
 // the signed-in (or claimed) `userId` and touches only that user's rows. Tokens are decrypted
@@ -376,6 +377,9 @@ const errorCode = (err: unknown): string => {
  * longer lists the group. A group that fails otherwise (another 403, a response that does not
  * parse) is logged and keeps its stored days; activity and the other group are stored and the
  * sync succeeds. Within the fetched range, a date a group read no longer returns is cleared.
+ *
+ * M8: once those days are stored, the heart rate of recent workouts is read (workout-heart.ts)
+ * while the heart scope is granted. Whatever goes wrong there leaves this sync's result as it is.
  */
 export async function syncUser(
   userId: string,
@@ -455,13 +459,19 @@ export async function syncUser(
     }
     const days = mergeRollups(fetched.parts);
 
-    await db.transaction(async (tx) => {
+    /** Locks this grant's row until the transaction ends; null when it is gone. */
+    const lockGrant = async (tx: Q) => {
       const [still] = await tx
         .select({ scopes: googleConnection.scopes })
         .from(googleConnection)
         .where(sameGrant(userId, grant))
         .for('update');
-      if (!still) return; // disconnected or reconnected meanwhile: store nothing
+      return still ?? null;
+    };
+
+    const storedScopes = await db.transaction(async (tx) => {
+      const still = await lockGrant(tx);
+      if (!still) return null; // disconnected or reconnected meanwhile: store nothing
       // The zone is read again now, under the row lock: if the user changed it while Google
       // answered, the next 03:00 is in the new zone. A change that commits after this read
       // runs rescheduleForTimeZone, whose UPDATE waits for this lock and then moves it.
@@ -491,7 +501,29 @@ export async function syncUser(
       };
       if (scopes !== still.scopes) set.scopes = scopes;
       await tx.update(googleConnection).set(set).where(sameGrant(userId, grant));
+      return scopes;
     });
+
+    if (storedScopes != null && grantsOf(storedScopes).heart) {
+      await syncWorkoutHeart({
+        userId,
+        accessToken,
+        now,
+        lockHeartGrant: async (tx) => {
+          const still = await lockGrant(tx);
+          return still != null && grantsOf(still.scopes).heart;
+        },
+        dropHeartScope: async (tx) => {
+          const still = await lockGrant(tx);
+          if (!still) return;
+          await deleteHealthColumns(userId, 'heart', tx);
+          await tx
+            .update(googleConnection)
+            .set({ scopes: withoutScope(still.scopes, HEART_SCOPE) })
+            .where(sameGrant(userId, grant));
+        },
+      });
+    }
   } catch (err) {
     const code = errorCode(err);
     if (code === 'invalid_grant') {

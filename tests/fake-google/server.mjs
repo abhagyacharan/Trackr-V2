@@ -1,6 +1,6 @@
 // A fake Google for tests: OAuth consent, token, revoke and the Health API v4 endpoints Trackr
-// uses (identity, the four dailyRollUp types, and M6's sleep reconcile and the daily resting
-// heart rate and HRV lists), with the response shapes the spike saw (decisions 2026-12-14) and
+// uses (identity, the four dailyRollUp types, M6's sleep reconcile and the daily resting heart
+// rate and HRV lists, and M8's heart rate reconcile and active calories rollUp), with the response shapes the spike saw (decisions 2026-12-14) and
 // the M6 docs describe (spec m6-sleep-heart "What Google offers"). Dependency-free. Integration tests import `startFakeGoogle()`; the
 // e2e suite runs this file (`node tests/fake-google/server.mjs`, port FAKE_GOOGLE_PORT, 3199).
 //
@@ -12,6 +12,8 @@
 //                                      GET  /v4/users/me/dataTypes/sleep/dataPoints:reconcile
 //                                      GET  /v4/users/me/dataTypes/daily-resting-heart-rate/dataPoints
 //                                      GET  /v4/users/me/dataTypes/daily-heart-rate-variability/dataPoints
+//                                      GET  /v4/users/me/dataTypes/heart-rate/dataPoints:reconcile
+//                                      POST /v4/users/me/dataTypes/active-energy-burned/dataPoints:rollUp
 //
 // Scopes: consent grants what was asked minus `withhold` (the person unticked sleep and/or heart
 // rate); `withdrawn` takes a scope away from every grant later (the person removed it at
@@ -49,7 +51,7 @@ const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-
  * @property {number} rollupDelayMs  dailyRollUp answers after this long (in-flight tests).
  * @property {('sleep' | 'heart')[]} withhold  Scopes the next consent leaves unticked.
  * @property {('sleep' | 'heart')[]} withdrawn  Scopes taken from every grant (403 on their reads).
- * @property {number | null} maxPageSize  Caps the page size of the M6 reads (paging tests).
+ * @property {number | null} maxPageSize  Caps the page size of the M6 and M8 reads (paging tests).
  * @property {number} sleepOffsetS  UTC offset (s) of the fake's sleep sessions.
  * @property {{ type: string; reason: string } | null} healthForbidden  Reads of that data type
  *   (e.g. 'daily-heart-rate-variability') answer 403 PERMISSION_DENIED with that ErrorInfo
@@ -60,6 +62,18 @@ const MAX_RANGE_DAYS = { steps: 90, distance: 90, 'total-calories': 14, 'active-
  *   unknown shape (Trackr skips and counts it).
  * @property {'sleep' | 'heart' | null} brokenHealth  That group answers a body that is not a
  *   `{ dataPoints }` response (parse-error tests).
+ * @property {number} heartRateEveryS  Seconds between heart rate readings (whole seconds).
+ * @property {{ from: string; to: string } | null} heartRateGap  No readings between these instants.
+ * @property {boolean} heartRateEmpty  No heart rate readings at all.
+ * @property {string | null} heartRateSyncedTo  Readings (and active calories) exist only before
+ *   this instant: the watch has synced up to here. null: everything is there.
+ * @property {boolean} heartRateDoubled  Every reading comes twice, as from a second device.
+ * @property {string[] | null} heartRateSets  The instants sets were logged: the heart rate peaks
+ *   there. null: a set every 3 minutes.
+ * @property {number} heartRateDelayMs  Heart rate answers after this long (in-flight tests).
+ * @property {403 | 429 | 500 | 503 | null} heartRateStatus  Heart rate reads alone answer this
+ *   status; 403 is a missing scope (any other 403: `healthForbidden` with type 'heart-rate').
+ * @property {429 | 500 | 503 | null} caloriesStatus  Active calories reads alone answer this status.
  */
 
 /** @returns {Control} */
@@ -82,6 +96,15 @@ const defaultControl = () => ({
   healthForbidden: null,
   missingHealthDates: [],
   junkHealthPoints: false,
+  heartRateEveryS: 5,
+  heartRateGap: null,
+  heartRateEmpty: false,
+  heartRateSyncedTo: null,
+  heartRateDoubled: false,
+  heartRateSets: null,
+  heartRateDelayMs: 0,
+  heartRateStatus: null,
+  caloriesStatus: null,
 });
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -175,6 +198,55 @@ export function fakeHealthDay(healthUserId, date, offsetS = 0) {
   };
 }
 
+/** By default a set is logged every 3 minutes (on the clock). */
+const SET_EVERY_MS = 180_000;
+
+/**
+ * The deterministic heart rate (bpm) while lifting: it climbs for the 40 s of a set to a peak of
+ * 138 to 152 when the set is logged, then falls back towards about 95 over the rest.
+ * `sets` are the instants (epoch ms) sets were logged; null for one every 3 minutes.
+ */
+export function fakeHeartRate(healthUserId, atMs, sets = null) {
+  const before = sets
+    ? Math.max(-Infinity, ...sets.filter((s) => s <= atMs))
+    : Math.floor(atMs / SET_EVERY_MS) * SET_EVERY_MS;
+  const after = sets ? Math.min(Infinity, ...sets.filter((s) => s > atMs)) : before + SET_EVERY_MS;
+  const rest = 92 + (hash(`rest|${healthUserId}`) % 6);
+  const over = (set) => 138 + (hash(`set|${healthUserId}|${set}`) % 15) - rest;
+  const falling = before === -Infinity ? 0 : over(before) * Math.exp((before - atMs) / 45_000);
+  const climb = (40_000 - (after - atMs)) / 40_000;
+  const rising = climb > 0 ? over(after) * climb : 0;
+  return Math.round(rest + Math.max(falling, rising));
+}
+
+/** When the fake has readings in [fromMs, toMs), oldest first: whole multiples of `everyS`. */
+function readingTimes(fromMs, toMs, control) {
+  if (control.heartRateEmpty) return [];
+  const step = control.heartRateEveryS * 1000;
+  const end = control.heartRateSyncedTo
+    ? Math.min(toMs, Date.parse(control.heartRateSyncedTo))
+    : toMs;
+  const gap = control.heartRateGap;
+  const out = [];
+  for (let at = Math.ceil(fromMs / step) * step; at < end; at += step) {
+    if (gap && at >= Date.parse(gap.from) && at < Date.parse(gap.to)) continue;
+    out.push(at);
+    if (control.heartRateDoubled) out.push(at);
+  }
+  return out;
+}
+
+const heartRatePoint = (healthUserId, atMs, sets) => ({
+  heartRate: {
+    sampleTime: { physicalTime: isoMs(atMs), utcOffset: '0s' },
+    metadata: { motionContext: 'ACTIVE', sensorLocation: 'WRIST' },
+    beatsPerMinute: String(fakeHeartRate(healthUserId, atMs, sets)),
+  },
+});
+
+/** Active calories the fake burns per minute (a fraction, as Google sends kcal). */
+export const FAKE_KCAL_PER_MIN = 7.3;
+
 const offsetDuration = (offsetS) => `${offsetS}s`;
 
 /** The sleep data points (main sleep and nap) that end on local `date`. */
@@ -244,6 +316,20 @@ function dateRangeFilter(filter, field) {
     `^${f} >= "(\\d{4}-\\d{2}-\\d{2})" AND ${f} < "(\\d{4}-\\d{2}-\\d{2})"$`,
   ).exec(filter ?? '');
   return m ? { start: m[1], end: m[2] } : null;
+}
+
+/** An RFC 3339 instant (not a bare date) → epoch ms, else NaN. */
+const instantMs = (s) =>
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/.test(s ?? '')
+    ? Date.parse(s)
+    : NaN;
+
+/** Parses `{field} >= "a" AND {field} < "b"` (instants); null when it is not that. */
+function instantRangeFilter(filter, field) {
+  const f = field.replace(/\./g, '\\.');
+  const m = new RegExp(`^${f} >= "([^"]+)" AND ${f} < "([^"]+)"$`).exec(filter ?? '');
+  const ok = m && Number.isFinite(instantMs(m[1])) && Number.isFinite(instantMs(m[2]));
+  return ok && instantMs(m[1]) < instantMs(m[2]) ? { start: m[1], end: m[2] } : null;
 }
 
 /** A 403 PERMISSION_DENIED with an ErrorInfo `reason` other than a missing scope. */
@@ -336,6 +422,7 @@ export async function startFakeGoogle(opts = {}) {
   const grants = new Map(); // grant id → { healthUserId, scope, revoked }
   let seq = 0;
   let rollupsStarted = 0;
+  let heartReadsStarted = 0;
 
   const newGrant = (healthUserId, scope) => {
     const id = `g${++seq}`;
@@ -352,6 +439,7 @@ export async function startFakeGoogle(opts = {}) {
     Object.assign(control, defaultControl());
     calls.length = 0;
     rollupsStarted = 0;
+    heartReadsStarted = 0;
     codes.clear();
     accessTokens.clear();
     refreshTokens.clear();
@@ -550,17 +638,26 @@ export async function startFakeGoogle(opts = {}) {
               field: 'daily_heart_rate_variability.date',
               reconcile: false,
             },
+            'heart-rate': {
+              group: 'heart',
+              field: 'heart_rate.sample_time.physical_time',
+              reconcile: true,
+            },
           }[type];
           call.dataType = type;
           const p = url.searchParams;
           call.filter = p.get('filter') ?? '';
           if (p.get('pageSize')) call.pageSize = p.get('pageSize');
           if (p.get('pageToken')) call.pageToken = p.get('pageToken');
-          // Trackr reads sleep with reconcile and the daily types with list; anything else is
-          // a mistake the test should see.
+          // Trackr reads sleep and heart rate with reconcile and the daily types with list;
+          // anything else is a mistake the test should see.
           if (!spec || Boolean(reconcile) !== spec.reconcile)
             return send(404, { error: { code: 404 } });
-          if (!scopeOf(g).split(' ').includes(GROUP_SCOPE[spec.group])) {
+          const heartRate = type === 'heart-rate';
+          if (
+            !scopeOf(g).split(' ').includes(GROUP_SCOPE[spec.group]) ||
+            (heartRate && control.heartRateStatus === 403)
+          ) {
             return send(403, PERMISSION_DENIED, {
               'www-authenticate': `Bearer realm="https://accounts.google.com/", error="insufficient_scope", scope="${GROUP_SCOPE[spec.group]}"`,
             });
@@ -568,13 +665,41 @@ export async function startFakeGoogle(opts = {}) {
           if (control.healthForbidden?.type === type) {
             return send(403, forbidden(control.healthForbidden.reason));
           }
-          const r = dateRangeFilter(call.filter, spec.field);
+          if (heartRate && control.heartRateStatus) {
+            return send(control.heartRateStatus, statusError(control.heartRateStatus));
+          }
+          const r = heartRate
+            ? instantRangeFilter(call.filter, spec.field)
+            : dateRangeFilter(call.filter, spec.field);
           if (!r || r.end <= r.start) {
             return send(400, { error: { code: 400, status: 'INVALID_ARGUMENT' } });
           }
           call.start = r.start;
           call.end = r.end;
           if (control.brokenHealth === spec.group) return send(200, { dataPoints: 'not a list' });
+          if (heartRate) {
+            heartReadsStarted += 1;
+            if (control.heartRateDelayMs > 0) {
+              await new Promise((done) => setTimeout(done, control.heartRateDelayMs));
+            }
+            // Newest first; only the page asked for is built (a day at 1 s is 86,400 points).
+            const times = readingTimes(instantMs(r.start), instantMs(r.end), control).reverse();
+            const sets = control.heartRateSets?.map((s) => Date.parse(s)) ?? null;
+            const size = Math.min(
+              Number(p.get('pageSize') || 1440),
+              control.maxPageSize ?? 10_000,
+              10_000,
+            );
+            const from = Number(p.get('pageToken') || 0);
+            const page = times
+              .slice(from, from + size)
+              .map((at) => heartRatePoint(g.healthUserId, at, sets));
+            if (control.junkHealthPoints) page.push({ unknownShape: {} });
+            return send(200, {
+              ...(page.length ? { dataPoints: page } : {}),
+              ...(from + size < times.length ? { nextPageToken: String(from + size) } : {}),
+            });
+          }
           const offsetS = control.sleepOffsetS;
           const points = [];
           // Newest first; days without a value are left out.
@@ -658,6 +783,39 @@ export async function startFakeGoogle(opts = {}) {
           }
           return send(200, points.length ? { rollupDataPoints: points } : {});
         }
+
+        if (
+          url.pathname === '/v4/users/me/dataTypes/active-energy-burned/dataPoints:rollUp' &&
+          req.method === 'POST'
+        ) {
+          call.type = 'active-energy-burned';
+          if (control.caloriesStatus) {
+            return send(control.caloriesStatus, statusError(control.caloriesStatus));
+          }
+          const body = JSON.parse((await readBody(req)) || '{}');
+          const start = instantMs(body?.range?.startTime);
+          const end = instantMs(body?.range?.endTime);
+          const windowS = Number(/^(\d+(?:\.\d+)?)s$/.exec(body?.windowSize ?? '')?.[1]);
+          // Trackr asks for the workout as one window; more is a mistake the test should see.
+          if (!(start < end) || !(windowS >= 1) || start + windowS * 1000 < end) {
+            return send(400, { error: { code: 400, status: 'INVALID_ARGUMENT' } });
+          }
+          call.start = body.range.startTime;
+          call.end = body.range.endTime;
+          const synced = readingTimes(start, end, { ...control, heartRateGap: null });
+          const until = Math.min(end, Date.parse(control.heartRateSyncedTo ?? body.range.endTime));
+          const window = { startTime: body.range.startTime, endTime: body.range.endTime };
+          return send(200, {
+            rollupDataPoints: [
+              synced.length
+                ? {
+                    ...window,
+                    activeEnergyBurned: { kcalSum: ((until - start) / 60_000) * FAKE_KCAL_PER_MIN },
+                  }
+                : window,
+            ],
+          });
+        }
         return send(404, { error: { code: 404 } });
       }
 
@@ -684,6 +842,8 @@ export async function startFakeGoogle(opts = {}) {
     },
     /** dailyRollUp requests received so far (counted on arrival, before any delay). */
     rollupsStarted: () => rollupsStarted,
+    /** Heart rate requests received so far (counted after auth, before any delay). */
+    heartReadsStarted: () => heartReadsStarted,
     /** Every refresh token issued so far, oldest first. */
     refreshTokens: () => [...refreshTokens.keys()],
     close: () =>

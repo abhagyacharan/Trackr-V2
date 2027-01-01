@@ -9,8 +9,10 @@ import type { HealthDayValues } from './types';
 // they cannot read rather than failing the whole response. A day Google leaves out gets no
 // entry here, so it stays null (never 0).
 
+type HealthType = 'sleep' | 'resting-hr' | 'hrv' | 'heart-rate' | 'active-calories';
+
 export class HealthParseError extends Error {
-  constructor(type: 'sleep' | 'resting-hr' | 'hrv', options?: { cause?: unknown }) {
+  constructor(type: HealthType, options?: { cause?: unknown }) {
     super(`Unexpected dataPoints response for ${type}`, options);
     this.name = 'HealthParseError';
   }
@@ -67,7 +69,7 @@ const envelopeSchema = z.object({
   dataPoints: z.array(z.unknown()).optional().default([]),
 });
 
-function pointsOf(type: 'sleep' | 'resting-hr' | 'hrv', json: unknown): unknown[] {
+function pointsOf(type: HealthType, json: unknown): unknown[] {
   const parsed = envelopeSchema.safeParse(json);
   if (!parsed.success) throw new HealthParseError(type, { cause: parsed.error });
   return parsed.data.dataPoints;
@@ -283,4 +285,62 @@ export function parseHrv(
     },
     onSkip,
   );
+}
+
+// ---- M8: heart rate and active calories during a workout (spec m8-workouts "wp3"; shapes from
+// developers.google.com/health, 2027-01-01)
+
+/** One heart rate reading: when (epoch ms) and beats per minute. */
+export type HeartReading = { at: number; bpm: number };
+
+/** A wrist sensor outside these is an error, not a heart rate. */
+const BPM_MIN = 20;
+const BPM_MAX = 250;
+
+const heartRatePointSchema = z.object({
+  heartRate: z.object({
+    sampleTime: z.object({ physicalTime: instantSchema }),
+    beatsPerMinute: num,
+  }),
+});
+
+/**
+ * One heart-rate page → its readings, in Google's order. Unreadable points are skipped and counted
+ * to `onSkip`; values outside 20..250 bpm are dropped.
+ */
+export function parseHeartRate(json: unknown, onSkip?: (skipped: number) => void): HeartReading[] {
+  const out: HeartReading[] = [];
+  let skipped = 0;
+  for (const raw of pointsOf('heart-rate', json)) {
+    const p = heartRatePointSchema.safeParse(raw);
+    if (!p.success) {
+      skipped += 1;
+      continue;
+    }
+    const { sampleTime, beatsPerMinute: bpm } = p.data.heartRate;
+    if (bpm >= BPM_MIN && bpm <= BPM_MAX) out.push({ at: sampleTime.physicalTime, bpm });
+  }
+  onSkip?.(skipped);
+  return out;
+}
+
+const activeCaloriesSchema = z.object({
+  rollupDataPoints: z
+    .array(z.object({ activeEnergyBurned: z.object({ kcalSum: num }).optional() }))
+    .optional()
+    .default([]),
+});
+
+/**
+ * An active-energy-burned rollUp → kcal (rounded), or null when Google has none for the range
+ * (no window, a window without the value, or 0).
+ */
+export function parseActiveCalories(json: unknown): number | null {
+  const parsed = activeCaloriesSchema.safeParse(json);
+  if (!parsed.success) throw new HealthParseError('active-calories', { cause: parsed.error });
+  const kcal = parsed.data.rollupDataPoints.reduce(
+    (sum, p) => sum + (p.activeEnergyBurned?.kcalSum ?? 0),
+    0,
+  );
+  return Math.round(kcal) || null;
 }

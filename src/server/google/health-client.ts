@@ -129,8 +129,15 @@ export async function dailyRollUp(
 
 /** Sleep allows at most 25 points per page (list and reconcile). */
 export const SLEEP_PAGE_SIZE = 25;
+/** The most points Google sends per page for the other types. */
+export const MAX_PAGE_SIZE = 10_000;
 /** A loop guard: more pages than this for one window is not a response we trust. */
 const MAX_PAGES = 50;
+/**
+ * The same for heart rate. 24 hours at one reading a second is 86,400 points: 9 full pages, or 60
+ * if Google ever falls back to its default page of 1,440.
+ */
+const MAX_HEART_RATE_PAGES = 100;
 
 const Page = z.looseObject({
   dataPoints: z.array(z.unknown()).optional(),
@@ -138,17 +145,18 @@ const Page = z.looseObject({
 });
 
 /**
- * GET `path` with `query`, following nextPageToken; → `{ dataPoints }` of every page. A 403 is
- * GoogleError('permission_denied'); other failures map like the activity calls.
+ * GET `path` with `query`, following nextPageToken; yields each page's `{ dataPoints }` as it
+ * arrives. A 403 is GoogleError('permission_denied') when the scope is missing, else 'forbidden';
+ * other failures map like the activity calls.
  */
-async function readAllPages(
+async function* readPages(
   accessToken: string,
   path: string,
   query: Record<string, string>,
-): Promise<{ dataPoints: unknown[] }> {
-  const dataPoints: unknown[] = [];
+  maxPages = MAX_PAGES,
+): AsyncGenerator<{ dataPoints: unknown[] }, void> {
   let pageToken = '';
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; page < maxPages; page++) {
     const url = new URL(`${api()}/${path}`);
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
     if (pageToken) url.searchParams.set('pageToken', pageToken);
@@ -161,11 +169,22 @@ async function readAllPages(
     if (!res.ok) throw await healthError(res);
     const parsed = Page.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new GoogleError('parse');
-    dataPoints.push(...(parsed.data.dataPoints ?? []));
+    yield { dataPoints: parsed.data.dataPoints ?? [] };
     pageToken = parsed.data.nextPageToken ?? '';
-    if (!pageToken) return { dataPoints };
+    if (!pageToken) return;
   }
   throw new GoogleError('parse');
+}
+
+/** Every page of readPages joined into one `{ dataPoints }`. */
+async function readAllPages(
+  accessToken: string,
+  path: string,
+  query: Record<string, string>,
+): Promise<{ dataPoints: unknown[] }> {
+  const dataPoints: unknown[] = [];
+  for await (const page of readPages(accessToken, path, query)) dataPoints.push(...page.dataPoints);
+  return { dataPoints };
 }
 
 const ErrorReasons = z.object({
@@ -231,4 +250,58 @@ export function readHrv(
   return readAllPages(accessToken, 'users/me/dataTypes/daily-heart-rate-variability/dataPoints', {
     filter: range('daily_heart_rate_variability.date', start, endExclusive),
   });
+}
+
+// ---- M8: heart rate and active calories during a workout (spec m8-workouts "wp3"; reference read
+// 2027-01-01: developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints).
+
+/**
+ * GET /users/me/dataTypes/heart-rate/dataPoints:reconcile?filter=heart_rate.sample_time
+ * .physical_time in [startIso, endIso)&pageSize=10000: one `{ dataPoints }` per page for
+ * parseHeartRate, so a long workout is never held whole. Reconcile, not list: list returns every
+ * source, so two devices would give every moment twice. Needs the heart scope.
+ */
+export function readHeartRate(
+  accessToken: string,
+  startIso: string,
+  endIso: string,
+): AsyncGenerator<{ dataPoints: unknown[] }, void> {
+  return readPages(
+    accessToken,
+    'users/me/dataTypes/heart-rate/dataPoints:reconcile',
+    {
+      filter: range('heart_rate.sample_time.physical_time', startIso, endIso),
+      pageSize: String(MAX_PAGE_SIZE),
+    },
+    MAX_HEART_RATE_PAGES,
+  );
+}
+
+/**
+ * POST /users/me/dataTypes/active-energy-burned/dataPoints:rollUp for [startIso, endIso) as one
+ * window. → the raw JSON for parseActiveCalories. Needs the activity scope only. This type and not
+ * total-calories: Google's guide names it for a workout, and total-calories fills gaps with an
+ * estimate from the resting rate, so it answers a number even when no watch was worn.
+ */
+export async function readActiveCalories(
+  accessToken: string,
+  startIso: string,
+  endIso: string,
+): Promise<unknown> {
+  const seconds = Math.max(1, Math.ceil((Date.parse(endIso) - Date.parse(startIso)) / 1000));
+  const res = await googleFetch(
+    `${api()}/users/me/dataTypes/active-energy-burned/dataPoints:rollUp`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        range: { startTime: startIso, endTime: endIso },
+        windowSize: `${seconds}s`,
+      }),
+    },
+  );
+  if (!res.ok) throw await healthError(res);
+  const json: unknown = await res.json().catch(() => undefined);
+  if (json === undefined) throw new GoogleError('parse');
+  return json;
 }
