@@ -387,7 +387,7 @@ function Header({
         </p>
         {start ? <div className="mt-5">{start}</div> : null}
         {manage ? (
-          <Button variant="secondary" asChild className={cn('self-start', start ? 'mt-1' : 'mt-4')}>
+          <Button variant="secondary" asChild className={cn('self-start', start ? 'mt-3' : 'mt-4')}>
             <Link href={MANAGE_HREF}>
               <SlidersHorizontal />
               Manage Fitbit

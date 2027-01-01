@@ -73,7 +73,7 @@ function Frame({ offline, children }: { offline: boolean; children: React.ReactN
         >
           <ArrowLeft />
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg leading-[var(--leading-lg)] font-extrabold text-ink">
+        <h1 className="min-w-0 flex-1 truncate font-display text-xl leading-[1.0625] font-extrabold text-ink uppercase">
           Activities
         </h1>
       </header>

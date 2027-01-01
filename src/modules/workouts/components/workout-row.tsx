@@ -35,13 +35,17 @@ export function formatLength(ms: number): string {
   return h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
 }
 
+/** Under this age a date says no year: in January last month's would all carry one. */
+const YEAR_AFTER_MS = 300 * 86_400_000;
+
 /** "Today, 17:31", "Fri 11 Dec, 07:10": its date, and when it started in the profile's zone. */
 export function whenText(
   w: Pick<Row, 'date' | 'startedAt'>,
   today: string,
   timeZone: string,
 ): string {
-  const day = w.date === today ? 'Today' : formatDay(w.date, 'short', today);
+  const old = Date.parse(today) - Date.parse(w.date) > YEAR_AFTER_MS;
+  const day = w.date === today ? 'Today' : formatDay(w.date, 'short', old ? today : undefined);
   return `${day}, ${format(new TZDate(new Date(w.startedAt), timeZone), 'HH:mm')}`;
 }
 

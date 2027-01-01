@@ -74,7 +74,7 @@ export function ActivityTiles({
             <span
               aria-hidden="true"
               className={cn(
-                'mt-[2px] block font-display text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums lg:text-2xl lg:leading-[var(--leading-2xl)]',
+                'mt-[2px] block font-display text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums [--number-flow-mask-height:0.05em] lg:text-2xl lg:leading-[var(--leading-2xl)]',
                 stale ? 'text-muted' : 'text-act',
               )}
             >

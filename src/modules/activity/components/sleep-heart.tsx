@@ -27,7 +27,7 @@ import {
 
 const TILE = 'grid content-start rounded-md bg-surface px-[14px] py-3';
 const NUM =
-  'mt-[2px] block font-display text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums lg:text-2xl lg:leading-[var(--leading-2xl)]';
+  'mt-[2px] block font-display [--number-flow-mask-height:0.05em] text-head-desk leading-[1.05] font-extrabold whitespace-nowrap tabular-nums lg:text-2xl lg:leading-[var(--leading-2xl)]';
 const SMALL = 'ml-[3px] font-body text-sm leading-none font-bold text-muted';
 
 /** A duration shown "7 h 12" (or `long`: "7 h 12 m") and read "7 hours 12 minutes". */
