@@ -13,7 +13,7 @@ import type { WorkoutInput } from './schema';
 import { workoutTitle } from './titles';
 import type { Pause, WorkoutDto, WorkoutHeart, WorkoutRow, WorkoutSummary } from './types';
 
-/** A finish is capped here, as on the server. */
+/** A finish is capped here, never refused (the server uses this file's limits and clipping too). */
 export const MAX_WORKOUT_MS = 24 * 3_600_000;
 
 const ms = (iso: string) => Date.parse(iso);

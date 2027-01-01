@@ -189,6 +189,7 @@ function lengthReason(now: WorkoutRow, prev: WorkoutRow): Reason {
  * day): `first`; a PR or the total up 5 % or more: `better`; down 5 % or more: `lighter`; else
  * `same`; other kinds: `plain`, the length and the difference. Under it at most three reasons:
  * the PRs, the comparison, then that morning's Ready.
+ * Weights with no set logged, now or last time: `plain`, there is nothing to compare.
  * The comparison multiplies, so a previous total of 0 never divides: any weight after none is
  * up, none after none is the same.
  */
@@ -212,6 +213,9 @@ export function howItWent(summary: SummaryInput, opts: { units?: Units } = {}): 
     return went('first', `Your first timed ${noun}`, prs ?? length, next, ready);
   }
   if (!weights) return went('plain', lengthTitle(w), lengthReason(w, prev), ready);
+
+  if (w.sets === 0) return went('plain', lengthTitle(w), [b('No sets logged')], ready);
+  if (prev.sets === 0) return went('plain', lengthTitle(w), prs, ready);
 
   const total = totalReason(w, prev, units);
   const up = w.totalG > prev.totalG && w.totalG * 100 >= prev.totalG * (100 + PCT);

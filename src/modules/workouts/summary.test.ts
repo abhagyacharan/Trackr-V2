@@ -195,6 +195,14 @@ describe('howItWent: rules 2 to 4, weights', () => {
     expect(reasons(summary({ totalG: 0, sets: 0 }, {}))).toHaveLength(1);
   });
 
+  it('compares nothing when no set was logged, now or last time', () => {
+    const now = howItWent(summary({ sets: 0, totalG: 0 }, {}));
+    expect(now).toMatchObject({ tone: 'plain', title: '1 hour 4 minutes of Push' });
+    expect(now.reasons.map(text)).toEqual(['No sets logged']);
+    const last = howItWent(summary({}, { sets: 0, totalG: 0 }));
+    expect(last).toMatchObject({ tone: 'plain', title: '1 hour 4 minutes of Push', reasons: [] });
+  });
+
   it('names two lifts at most, each by its best PR set, and keeps the capital of a name', () => {
     const rdl = exercise({ name: 'Romanian deadlift' });
     const tbar = exercise({ name: 'T-bar row' });

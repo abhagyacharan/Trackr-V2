@@ -19,7 +19,7 @@ import {
 export type UseWorkout = {
   /** The running activity (this device's changes included), whatever day it started; null: none. */
   running: WorkoutDto | null;
-  /** Its name: the split day recorded for its date (Push), else the kind. */
+  /** Its name: the split day of its date (Push; before the first set, the planned one), else the kind. */
   title: string | null;
   /** The last set logged inside it (ISO). */
   lastSetAt: string | null;

@@ -19,6 +19,11 @@ import { computeReady } from '@/modules/insights/ready';
 import type { SyncError } from '@/modules/sync/schema';
 import { addDays, isAcceptedDate, todayIn } from '@/modules/today/dates';
 import { HEART_STEP_S, heartState } from '@/modules/workouts/heart-state';
+import {
+  clampEnd as clampEndMs,
+  MAX_WORKOUT_MS,
+  normalisePauses as clipPauses,
+} from '@/modules/workouts/local';
 import { cursorOf, type WorkoutCursor, type WorkoutInput } from '@/modules/workouts/schema';
 import { workoutTitle } from '@/modules/workouts/titles';
 import type {
@@ -47,37 +52,15 @@ import {
 
 /** A start may be this far ahead of the server's clock. */
 const START_SLACK_MS = 5 * 60_000;
-/** A finish is capped here, never refused. */
-export const MAX_WORKOUT_MS = 24 * 3_600_000;
 export const WORKOUTS_PAGE = 20;
 
 // ---- Writes (inside the mutation's transaction)
 
-/** An end the table accepts: after the start, at most 24 hours later. */
-function clampEnd(startedAt: Date, endedAt: Date): Date {
-  const start = startedAt.getTime();
-  return new Date(Math.min(Math.max(endedAt.getTime(), start + 1), start + MAX_WORKOUT_MS));
-}
+const clampEnd = (startedAt: Date, endedAt: Date) =>
+  new Date(clampEndMs(startedAt.getTime(), endedAt.getTime()));
 
-/**
- * Pauses as stored (ISO in UTC): clipped to the workout, empty ones dropped, an open one closed
- * at the finish. They come in order and do not overlap (WorkoutInput checks it).
- */
-function normalisePauses(pauses: readonly Pause[], startedAt: Date, endedAt: Date | null): Pause[] {
-  const start = startedAt.getTime();
-  const end = endedAt?.getTime() ?? Infinity;
-  const out: Pause[] = [];
-  for (const p of pauses) {
-    const from = Math.max(Date.parse(p.from), start);
-    const to = Math.min(p.to === null ? Infinity : Date.parse(p.to), end);
-    if (to <= from) continue;
-    out.push({
-      from: new Date(from).toISOString(),
-      to: to === Infinity ? null : new Date(to).toISOString(),
-    });
-  }
-  return out;
-}
+const normalisePauses = (pauses: readonly Pause[], startedAt: Date, endedAt: Date | null) =>
+  clipPauses(pauses, startedAt.getTime(), endedAt?.getTime() ?? null);
 
 const samePauses = (a: readonly Pause[], b: readonly Pause[]) =>
   a.length === b.length && a.every((p, i) => p.from === b[i].from && p.to === b[i].to);

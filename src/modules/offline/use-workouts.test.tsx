@@ -209,7 +209,10 @@ describe('useWorkouts', () => {
     act(() => void window.dispatchEvent(new Event('online')));
     await waitFor(() => expect(server.workouts.size).toBe(2));
     await waitFor(() => expect(second.result.current.list.status).toBe('ready'));
-    expect(second.result.current.list.items.map((w) => w.id)).toEqual([all[1].id, all[2].id]);
+    // The list may answer before the delete is applied; the read after the batch fills the page.
+    await waitFor(() =>
+      expect(second.result.current.list.items.map((w) => w.id)).toEqual([all[1].id, all[2].id]),
+    );
     second.unmount();
   });
 

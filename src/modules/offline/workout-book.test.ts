@@ -407,7 +407,7 @@ describe('small things', () => {
     await p.e.close();
   });
 
-  it('is named by the split day once it is recorded', async () => {
+  it('is named by the planned split day at once, then by the recorded one', async () => {
     const p = phone();
     const push = {
       id: vid(),
@@ -426,7 +426,7 @@ describe('small things', () => {
     await settle(e);
     p.state.online = false;
     await e.workouts.start('weights');
-    expect(e.workouts.view().title).toBe('Weight training');
+    expect(e.workouts.view().title).toBe('Push');
     log(e);
     expect(e.workouts.view().title).toBe('Push');
     await e.close();

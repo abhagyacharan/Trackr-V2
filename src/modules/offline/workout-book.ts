@@ -218,7 +218,12 @@ export class WorkoutBook {
   }
 
   private titleOf(w: WorkoutDto): string {
-    return workoutTitle(w, recordedDay(this.engine.view(w.date).data ?? undefined));
+    const day = this.engine.view(w.date).data ?? undefined;
+    // Before the first set no day is recorded: the one Today shows, which that set will record.
+    const planned = day?.nextUp.isRest
+      ? undefined
+      : day?.splitDays.find((d) => d.id === day.nextUp.dayId && !d.isRest);
+    return workoutTitle(w, recordedDay(day) ?? planned?.name ?? null);
   }
 
   private lastSetAt(w: WorkoutDto): string | null {
