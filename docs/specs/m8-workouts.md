@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; building. Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; built and reviewed on `feat/m8-workouts` the same day, not merged. Not checked yet: a real workout on the S24 Ultra, and real heart rate and calories from Google. Live heart rate is out (decisions 2027-01-01).
 
 ## Goal
 
@@ -77,7 +77,7 @@ Start, log sets, finish and see the summary, also offline; the timer survives a 
 
 - **Heart rate picks its own version:** a workout is `full` when at least 60 % of its 15-second steps have a reading (pauses left out), else `sparse` (average and highest only). So the build does not wait for the first real workout; that workout only tunes the 60 %.
 - **Fell in a minute** = the highest value from the set's `logged_at` minus 30 s to plus 15 s, less the value 60 s after that peak. No value within 15 s of either: nothing is shown for that set.
-- **When heart rate is read:** after every successful Google sync, for own workouts that ended in the last 3 days and are not complete. Complete means readings reach the last minute of the workout, or 48 hours have passed. Changing the times reads it again. Check now is the existing sync (1 per 5 minutes).
+- **When heart rate is read:** after every successful Google sync, for own workouts that ended in the last 3 days and are not complete. Complete means readings reach the last minute of the workout, or 48 hours have passed. Changing the times reads it again, however long ago it ended. When Google has ended the connection, a heart rate not read yet says so and offers Reconnect (`expired`). Check now is the existing sync (1 per 5 minutes).
 - **Calories for a run** show only if Google answers them for a time range (checked in wp3 against the docs and the first real run); otherwise the card has two numbers, not an empty third.
 
 ## Contracts (frozen)
@@ -94,7 +94,7 @@ type WorkoutDto = {
 type WorkoutRow = WorkoutDto & {
   title: string; activeMs: number; sets: number; totalG: number; prs: number; avgBpm: number | null;
 };
-type HeartState = 'full' | 'sparse' | 'waiting' | 'missing' | 'none' | 'denied';
+type HeartState = 'full' | 'sparse' | 'waiting' | 'missing' | 'expired' | 'none' | 'denied';
 type WorkoutHeart = {
   state: HeartState; avg: number | null; max: number | null; caloriesKcal: number | null;
   stepS: 15; series: (number | null)[]; // from startedAt; empty unless full

@@ -13,14 +13,16 @@
 | 3 | System design | done 2026-12-13 | `docs/architecture.md` |
 | 4 | Design system | done 2026-12-14 (B1 · Calibrated) | `docs/design/DESIGN.md` |
 | 5 | Screens | done 2026-12-14 (approved) | `docs/design/screens/` |
-| 6 | Build | M0 done 2026-12-15; M1 merged 2026-12-15 (PR #14), gym check next; M2 merged 2026-12-16 (PR #15), phone check next; M3 merged 2026-12-17 (PR #23); M4 merged 2026-12-17 (PR #27); M5 merged 2026-12-17 (PR #32); M6 merged 2026-12-18 (PR #36), live and checked with the Fitbit Air; M7 Insights merged 2026-12-18 (PR #41), live; next: Launch (`/ship`) | milestones in CLAUDE.md (now: Launch) |
+| 6 | Build | M0 done 2026-12-15; M1 merged 2026-12-15 (PR #14), gym check next; M2 merged 2026-12-16 (PR #15), phone check next; M3 merged 2026-12-17 (PR #23); M4 merged 2026-12-17 (PR #27); M5 merged 2026-12-17 (PR #32); M6 merged 2026-12-18 (PR #36), live and checked with the Fitbit Air; M7 Insights merged 2026-12-18 (PR #41), live; M8 workouts built 2027-01-01, not merged; next: Launch (`/ship`) | milestones in CLAUDE.md (now: Launch) |
 | 7 | Ship | started 2026-12-18 (checklist written; outside steps with the maker) | `docs/launch-checklist.md` |
 | 8 | Retro | not started | `docs/retrospective.md` |
 
-## Handoff (2026-12-26, website on the phone)
+## Handoff (2027-01-01, M8 workouts built)
 
-- **Done:** M0–M7 merged and live; the portfolio entry is live. 0a Home rebuilt below 1024 px on `fix/landing-phone` (spec `docs/specs/landing.md`, decisions 2026-12-26), checked in emulated Chrome at 360, 384, 412, 768 and 832 (landscape) px, plus 1440.
-- **Next, the maker** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
+- **Done:** M8 on `feat/m8-workouts` (worktree `.claude/worktrees/m8-workouts`): start an activity, train, finish, summary with heart rate on the sets; 3a with six tiles and the metric menu. Built with `/build`, reviewed, every finding of weight fixed (decisions 2027-01-01). Not merged, not live. Live heart rate is out for now.
+- **Also not merged:** the rebuilt website on `feat/site-calibrated` (main checkout). Both branches edit this file, `CLAUDE.md` and `docs/decisions.md`: keep both sides when the second one merges. That branch also has the fix that only the newest PR of a day keeps its badge (`7726db9`); until it lands, a first session's PR count looks high.
+- **Next for M8:** the maker says yes to a pull request; then a real workout on the S24 Ultra with the Fitbit Air. It answers how dense Google's readings are (the 60 % rule), how late they come, and whether active calories come for a time range.
+- **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
   1. Google sign-in for everyone: a second Cloud project `Trackr Sign-in`, published, its client in the VM's `.env` (1.2, 1.3). Until then only test users can sign in with Google.
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).
   3. Read /privacy and /terms; check the contact address is the right one (3.1, 3.2).
@@ -28,5 +30,5 @@
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24.
-- **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.
+- **Open:** Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24. Known and accepted in M8: two devices can overwrite each other's finish; a lift outside the day's list is logged from Today, not from the training screen.
+- **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299).
