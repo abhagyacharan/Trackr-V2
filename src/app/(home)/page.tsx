@@ -6,11 +6,26 @@ import { LandingPage } from '@/modules/landing/landing-page';
 import { isGoogleEnabled } from '@/server/auth/auth';
 import { contactEmail, env } from '@/server/env';
 
-export const metadata: Metadata = {
-  title: 'Trackr: log the number you beat',
-  description:
-    'A gym log for people who lift. Two taps between sets, a PR that flags itself, and a streak that forgives the days you miss. Free, installs like an app.',
-};
+const title = 'Trackr: log the number you beat';
+const description =
+  'A gym log for people who lift. Two taps between sets, a PR that flags itself, and a streak that forgives the days you miss. Free, installs like an app.';
+
+/** Read at request time: the link preview needs the site's own address, which the build has not. */
+export function generateMetadata(): Metadata {
+  const image = {
+    url: '/landing/preview.jpg',
+    width: 1200,
+    height: 630,
+    alt: 'Log the number you beat, next to two Trackr screens: a bench press chart and today’s workout',
+  };
+  return {
+    metadataBase: new URL(env.BETTER_AUTH_URL),
+    title,
+    description,
+    openGraph: { type: 'website', siteName: 'Trackr', title, description, images: [image] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
+  };
+}
 
 /**
  * 0a Home: the website at / for signed-out visitors (signed-in visitors go to /today in the

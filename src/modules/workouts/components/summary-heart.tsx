@@ -7,6 +7,7 @@ import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { cn } from '@/lib/cn';
 import { CONNECT_HREF } from '@/modules/activity/components/connect-card';
 import { clockTime, formatInt } from '@/modules/activity/components/format';
+import { badgeSetIds } from '@/modules/lifts/pr';
 import type { Units } from '@/modules/lifts/units';
 import { SectionHead } from '@/modules/progress/components/parts';
 import { setText } from '@/modules/today/summary';
@@ -194,13 +195,14 @@ function Chart({
   const end = w.endedAt ?? new Date(start + heart.series.length * heart.stepS * 1000).toISOString();
   // The first PR, else the first set; a set that went (deleted, new times) falls back to that.
   const [chosenId, setChosenId] = React.useState<string | null>(null);
+  const badges = badgeSetIds(sets);
   const found = sets.findIndex((s) => s.id === chosenId);
   const index =
     found >= 0
       ? found
       : Math.max(
           0,
-          sets.findIndex((s) => s.prKind !== null),
+          sets.findIndex((s) => badges.has(s.id)),
         );
   const set = sets[index];
   const choose = (i: number) => {
@@ -221,7 +223,7 @@ function Chart({
         marks={sets.map((s) => ({
           id: s.id,
           at: Date.parse(s.loggedAt) - start,
-          pr: s.prKind !== null,
+          pr: badges.has(s.id),
         }))}
         selected={set ? index : null}
         onSelect={choose}
@@ -245,7 +247,7 @@ function Chart({
               {exercise
                 ? `${exercise.name}, ${setText(set, exercise.kind, units)}`
                 : `Set ${index + 1}`}
-              {set.prKind !== null ? (
+              {badges.has(set.id) ? (
                 <>
                   {' · '}
                   <span className="text-pr">PR</span>

@@ -166,7 +166,7 @@ test.describe('auth screens 0a-0g', () => {
       'href',
       '/signup?next=%2Fsettings',
     );
-    await expect(page.locator('.iron').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    await expect(page.locator('.hero').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/signin?next=%2Fsettings',
     );
@@ -182,10 +182,82 @@ test.describe('auth screens 0a-0g', () => {
     );
   });
 
-  test('0a Home: the first how-it-works step is lit and its screen shown', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('.step').first()).toHaveClass(/\bcur\b/);
-    await expect(page.locator('.stage .screen').first()).toHaveClass(/\bon\b/);
+  test('0a Home: pick a lift and log it, by the app’s rules', async ({ page }) => {
+    await page.goto('/?gl=0');
+    const sheet = page.locator('.sheet');
+    const signal = page.getByRole('switch', { name: 'Gym signal' });
+    await expect(page.getByRole('heading', { name: /Pick the day/ })).toBeVisible();
+    await sheet.getByRole('radio', { name: 'Pull' }).click();
+    await expect(sheet.getByRole('button', { name: /Barbell row/ })).toBeVisible();
+    await sheet.getByRole('radio', { name: 'Push' }).click();
+    await sheet.getByRole('button', { name: /Bench press/ }).click();
+    await expect(page.getByRole('heading', { name: /Two taps/ })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '62.5 × 5', exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: '2.5 kg more' }).click();
+    await signal.click();
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '65 × 5, PR, waiting to sync' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /No signal/ })).toBeVisible();
+    await signal.click();
+    await expect(sheet.getByRole('button', { name: '65 × 5, PR', exact: true })).toBeVisible();
+    // beaten again: the new set takes the PR, the old one gives it up
+    await sheet.getByRole('button', { name: '2.5 kg more' }).click();
+    await sheet.getByRole('button', { name: 'Log set' }).click();
+    await expect(sheet.getByRole('button', { name: '67.5 × 5, PR', exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '65 × 5', exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Back to Push' }).click();
+    await expect(sheet.getByRole('button', { name: /Bench press/ })).toBeFocused();
+  });
+
+  test('0a Home: the week moves its split along, and Your data is one screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await page.goto('/?gl=0');
+    const days = page.getByRole('group', { name: 'Days you train this week' });
+    const split = () => days.locator('b').allTextContents();
+    await days.scrollIntoViewIfNeeded();
+    await expect.poll(split).toEqual(['Push', 'Pull', 'Legs', 'Rest', 'Upper', 'Lower', 'Rest']);
+    await expect(page.locator('#streak')).toContainText('5 of 5 this week');
+    // miss Tuesday: Wednesday takes its workout; train Thursday instead and the plate is full
+    await days.getByRole('button', { name: /Tue/ }).click();
+    expect(await split()).toEqual(['Push', 'Rest', 'Pull', 'Rest', 'Legs', 'Upper', 'Rest']);
+    await expect(page.locator('#streak')).toContainText('4 of 5 this week');
+    await days.getByRole('button', { name: /Thu/ }).click();
+    await expect(page.locator('#streak')).toContainText('The week counts and the plate is full.');
+
+    await page.goto('/?gl=0#yours');
+    await expect(page.getByRole('heading', { name: 'Your data. Your call.' })).toBeInViewport({
+      ratio: 1,
+    });
+    for (const tile of await page.locator('.tile').all())
+      await expect(tile).toBeInViewport({ ratio: 1 });
+  });
+
+  test('0a Home with the 3D stage: scrolling loads the bar', async ({ page }) => {
+    test.slow(); // drawn in software where there is no graphics card
+    await page.setViewportSize({ width: 1100, height: 640 });
+    await page.goto('/?gl=1');
+    await expect(page.locator('html')).toHaveAttribute('data-stage', 'on', { timeout: 60_000 });
+    const kg = (i: number) => page.locator(`[data-kg="${i}"]`);
+    await expect(kg(0)).toHaveText('20');
+    const to = (selector: string, screens: number) =>
+      page.evaluate(
+        ([s, n]) => {
+          const top = document.querySelector(s)!.getBoundingClientRect().top;
+          window.scrollTo({ top: top + window.scrollY + n * window.innerHeight });
+        },
+        [selector, screens] as const,
+      );
+    await to('[data-runway="0"]', 0.5);
+    await expect(kg(0)).toHaveText('50', { timeout: 30_000 });
+    // PRs starts at the first set, before anything turns red
+    await to('.climb', 0.05);
+    await expect(page.locator('.nav').getByRole('link', { name: 'PRs' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await to('[data-runway="3"]', 0.5);
+    await expect(kg(3)).toHaveText('160', { timeout: 30_000 });
   });
 
   test('0a Home on a phone: nothing overflows and Start free lands on the sign-up buttons', async ({
@@ -199,13 +271,9 @@ test.describe('auth screens 0a-0g', () => {
       await page.goto('/');
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(wide).toBeLessThanOrEqual(0);
-      // the hero's words stay under the headline (the barbell sits in the gap between them)
-      const gap = await page.evaluate(() => {
-        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-        return box('.iron .low').top - box('.iron h1').bottom;
-      });
-      expect(gap).toBeGreaterThan(100);
-      await page.locator('.iron').getByRole('link', { name: 'Start free' }).click();
+      const start = page.locator('.hero').getByRole('link', { name: 'Start free' });
+      await expect(start).toBeInViewport({ ratio: 1 });
+      await start.click();
       await expect(page.getByRole('link', { name: 'Sign up with email' })).toBeInViewport();
     }
   });
@@ -220,8 +288,8 @@ test.describe('auth screens 0a-0g', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const path of ['/', '/signup', '/signin']) {
       test(`axe: ${path} in ${scheme}`, async ({ page }) => {
-        // Reduced motion: 0a Home's headings and rows rise in (from near-transparent) as they are
-        // scrolled to; axe would read them mid-rise. Reduced motion draws them in their end state.
+        // Reduced motion: 0a Home stands still, every section on its own colour; with the 3D stage
+        // the colour is on a canvas axe cannot read.
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);

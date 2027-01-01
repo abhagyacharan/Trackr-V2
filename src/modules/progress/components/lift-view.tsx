@@ -23,6 +23,7 @@ import {
 } from '@/modules/exercises/components/exercise-form-sheet';
 import { clockTime } from '@/modules/activity/components/format';
 import { LogSheet, type LogTarget } from '@/modules/lifts/components/log-sheet';
+import { badgeSetId } from '@/modules/lifts/pr';
 import type { Units } from '@/modules/lifts/units';
 import { useLift } from '@/modules/offline/use-progress';
 import { Pencil } from '@/modules/today/components/icons';
@@ -501,7 +502,7 @@ function Filled({
                 </span>
                 <span className="mt-2 flex flex-wrap gap-[6px]">
                   {day.sets.map((s) => {
-                    const pr = s.prKind !== null;
+                    const pr = s.id === badgeSetId(day.sets);
                     const best = s.id === day.bestSetId;
                     return (
                       <span

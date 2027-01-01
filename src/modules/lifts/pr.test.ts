@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computePrs, e1rmG, type PrInputSet } from './pr';
+import { badgeSetId, badgeSetIds, computePrs, e1rmG, type PrInputSet } from './pr';
 
 let n = 0;
 const set = (date: string, weightKg: number, reps: number, at?: string): PrInputSet => {
@@ -206,5 +206,39 @@ describe('computePrs: the first day (spec m5-polish)', () => {
       [false, 'both'],
       [false, null],
     ]);
+  });
+});
+
+describe('badgeSetId', () => {
+  it('is the newest record of the day, and the one before it once that is deleted', () => {
+    const day = [60, 62.5, 65, 50].map((kg, i) =>
+      set('2026-12-03', kg, 5, `2026-12-03T10:0${i}:00Z`),
+    );
+    const flagged = (sets: PrInputSet[]) =>
+      computePrs([set('2026-12-01', 55, 5), ...sets]).filter((r) => !r.firstLog);
+    expect(flagged(day).map((r) => r.prKind)).toEqual(['both', 'both', 'both', null]);
+    expect(badgeSetId(flagged(day))).toBe(day[2]!.id);
+    expect(badgeSetId(flagged(day.slice(0, 2)))).toBe(day[1]!.id);
+  });
+  it('is nobody without a record', () => {
+    expect(badgeSetId([])).toBeUndefined();
+    expect(badgeSetId([{ id: 'a', prKind: null }])).toBeUndefined();
+  });
+
+  it('over several lifts and days: one each, none without a PR', () => {
+    const s = (id: string, exerciseId: string, prKind: 'e1rm' | null, date = '2026-12-14') => ({
+      id,
+      exerciseId,
+      date,
+      prKind,
+    });
+    const sets = [
+      s('a', 'bench', 'e1rm'),
+      s('b', 'row', null),
+      s('c', 'bench', 'e1rm'),
+      s('d', 'bench', null),
+      s('e', 'bench', 'e1rm', '2026-12-15'),
+    ];
+    expect([...badgeSetIds(sets)]).toEqual(['c', 'e']);
   });
 });
