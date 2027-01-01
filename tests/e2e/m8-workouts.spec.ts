@@ -14,9 +14,12 @@ async function setUp(page: Page, baseURL: string) {
   await signUpOnboarded(page, baseURL, { split: /Push \/ Pull \/ Legs/ });
 }
 
+/** Measured once the data is in and has faded in: half faded, its colours are not the real ones. */
 async function expectAxeClean(page: Page) {
-  await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.playState !== 'running'),
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[aria-busy="true"]') &&
+      document.getAnimations().every((a) => a.playState !== 'running'),
   );
   const results = await new AxeBuilder({ page }).analyze();
   const bad = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
