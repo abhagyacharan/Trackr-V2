@@ -462,6 +462,26 @@ describe('the shared summary page', () => {
     box.remove();
   });
 
+  it('/activity/now takes over the server page cleanly when the phone already read its copy', async () => {
+    window.history.replaceState(null, '', '/activity/now');
+    const html = renderToString(page());
+    const engine = getEngine(userId);
+    const stop = engine.watch(DAY);
+    await waitFor(() => expect(engine.cachedDays()).toHaveLength(1));
+    const box = document.body.appendChild(document.createElement('div'));
+    box.innerHTML = html;
+    const errors: unknown[] = [];
+    let root: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(box, page(), { onRecoverableError: (e) => errors.push(e) });
+    });
+    await waitFor(() => expect(box.textContent).toContain('Nothing is running'));
+    expect(errors).toEqual([]);
+    act(() => root.unmount());
+    stop();
+    box.remove();
+  });
+
   it('at its own address it is not a page', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     window.history.replaceState(null, '', '/activity/summary');

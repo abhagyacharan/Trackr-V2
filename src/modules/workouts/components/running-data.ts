@@ -15,8 +15,15 @@ const noSubscribe = () => () => {};
 export function useUnits(today: string): Units | null {
   const engine = useOfflineEngine();
   const { data } = useToday(today);
-  // Offline just after midnight today has no copy yet: another day's says it too.
-  return data?.profile.units ?? engine?.cachedDays()[0]?.profile.units ?? null;
+  // Offline just after midnight today has no copy yet: another day's says it too. Through the store
+  // hook, so the first render in the browser is the server's (nothing known), however fast the
+  // phone's own copy was read.
+  const cached = React.useSyncExternalStore(
+    engine ? engine.subscribe : noSubscribe,
+    () => engine?.cachedDays()[0]?.profile.units ?? null,
+    () => null,
+  );
+  return data?.profile.units ?? cached;
 }
 
 /**

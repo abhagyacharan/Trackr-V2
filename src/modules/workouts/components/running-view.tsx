@@ -229,7 +229,7 @@ function Running({
             className={cn(lifts && tone)}
             onClick={() => onFinish()}
           >
-            <Stop />
+            <Stop size={16} />
             Finish
           </Button>
         </div>
