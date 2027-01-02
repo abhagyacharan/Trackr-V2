@@ -19,7 +19,7 @@ import {
 export type UseWorkout = {
   /** The running activity (this device's changes included), whatever day it started; null: none. */
   running: WorkoutDto | null;
-  /** Its name: the split day of its date (Push; before the first set, the planned one), else the kind. */
+  /** Its name: the user's own, else the split day of its date (Push; before the first set, the planned one), else the kind. */
   title: string | null;
   /** The last set logged inside it (ISO). */
   lastSetAt: string | null;
@@ -44,6 +44,10 @@ export type UseWorkout = {
   undoFinish(id: string): Promise<void>;
   /** False when nothing changed: the end is not after the start, or the workout is unknown. */
   setTimes(id: string, startedAt: string, endedAt: string): Promise<boolean>;
+  /** Another name, and the split day its date counts as (rename.ts); false when it is unknown. */
+  rename(id: string, name: string | null, splitDayId?: string | null): Promise<boolean>;
+  /** Another session of its date is named by the split, so a rename leaves that day alone. */
+  sharesDay(w: Pick<WorkoutDto, 'id' | 'date'>): boolean;
   /** Deletes it, running or finished; its sets stay. */
   remove(id: string): Promise<void>;
   /** "Keep going": not asked again for 4 hours (kept on this device). */
@@ -150,6 +154,9 @@ export function useWorkout(): UseWorkout {
       undoFinish: (id: string) => book?.undoFinish(id) ?? missing(),
       setTimes: (id: string, startedAt: string, endedAt: string) =>
         book?.setTimes(id, startedAt, endedAt) ?? missing(),
+      rename: (id: string, name: string | null, splitDayId?: string | null) =>
+        book?.rename(id, name, splitDayId) ?? missing(),
+      sharesDay: (w: Pick<WorkoutDto, 'id' | 'date'>) => book?.sharesDay(w) ?? false,
       remove: (id: string) => book?.remove(id) ?? missing(),
       keepGoing: () => book?.keepGoing(),
       dismissRefused: () => book?.dismissRefused(),

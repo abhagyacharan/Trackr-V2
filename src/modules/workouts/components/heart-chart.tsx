@@ -18,9 +18,21 @@ export type HeartMark = {
   pr: boolean;
 };
 
+/** A stretch of the session named over the line: the sets, or the steady cardio after them. */
+export type HeartChartPart = {
+  /** Milliseconds after the start. */
+  from: number;
+  to: number;
+  name: string;
+  /** Blue and shaded; the sets are ink. */
+  cardio: boolean;
+};
+
 export const HEART_PAD = { left: 34, right: 6, top: 14, bottom: 54 } as const;
 /** The prototype's 190 px and a line for "PR" between the squares and the times. */
 export const HEART_H = 202;
+/** More room at the top for the parts' names. */
+export const PARTS_H = 24;
 /** "PR" under two sets closer than this would run together: the first one says it. */
 const PR_GAP = 18;
 
@@ -60,6 +72,7 @@ export function HeartChart({
   from,
   to,
   marks,
+  parts = [],
   selected,
   onSelect,
   summary,
@@ -73,6 +86,8 @@ export function HeartChart({
   to: string;
   /** The sets, in time order. */
   marks: readonly HeartMark[];
+  /** Named over the line, in time order. */
+  parts?: readonly HeartChartPart[];
   /** The chosen set's index; null with no sets. */
   selected: number | null;
   onSelect: (index: number) => void;
@@ -94,8 +109,11 @@ export function HeartChart({
     return () => ro.disconnect();
   }, []);
 
-  const { left, right, top, bottom } = HEART_PAD;
-  const base = HEART_H - bottom;
+  const { left, right, bottom } = HEART_PAD;
+  const extra = parts.length ? PARTS_H : 0;
+  const top = HEART_PAD.top + extra;
+  const height = HEART_H + extra;
+  const base = height - bottom;
   const stepMs = stepS * 1000;
   const { lo, hi, ticks } = React.useMemo(() => heartScale(series), [series]);
   const x = (ms: number) =>
@@ -147,7 +165,7 @@ export function HeartChart({
       className={cn('rounded-sm', FOCUS)}
     >
       <svg
-        viewBox={`0 0 ${w} ${HEART_H}`}
+        viewBox={`0 0 ${w} ${height}`}
         aria-hidden="true"
         data-chart=""
         className={cn(
@@ -157,7 +175,40 @@ export function HeartChart({
         onPointerDown={sets ? pick : undefined}
       >
         {/* the whole chart takes the press, not only what is drawn */}
-        <rect width={w} height={HEART_H} fill="transparent" />
+        <rect width={w} height={height} fill="transparent" />
+        {parts.map((p) => {
+          const [x1, x2] = [x(p.from), x(p.to)];
+          const y1 = top - 18;
+          return (
+            <g key={p.name} data-part={p.name}>
+              {p.cardio ? (
+                <rect
+                  x={x1}
+                  y={y1}
+                  width={x2 - x1}
+                  height={base - y1}
+                  className="fill-act opacity-[.12]"
+                />
+              ) : null}
+              <line
+                x1={x1}
+                x2={x2}
+                y1={y1}
+                y2={y1}
+                strokeWidth={2}
+                className={p.cardio ? 'stroke-act' : 'stroke-ink'}
+              />
+              <text
+                x={p.cardio ? x2 : x1}
+                y={y1 - 8}
+                textAnchor={p.cardio ? 'end' : 'start'}
+                className="fill-muted text-chart font-semibold"
+              >
+                {p.name}
+              </text>
+            </g>
+          );
+        })}
         {ticks.map((v) => (
           <text
             key={v}
@@ -241,12 +292,12 @@ export function HeartChart({
             className="fill-act stroke-surface"
           />
         ) : null}
-        <text x={left} y={HEART_H - 6} className="fill-muted text-chart font-semibold">
+        <text x={left} y={height - 6} className="fill-muted text-chart font-semibold">
           {from}
         </text>
         <text
           x={w - right}
-          y={HEART_H - 6}
+          y={height - 6}
           textAnchor="end"
           className="fill-muted text-chart font-semibold"
         >

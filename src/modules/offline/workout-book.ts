@@ -318,6 +318,33 @@ export class WorkoutBook {
     return run;
   }
 
+  /** Another session of its date takes its name from the split, so that day is not this one's. */
+  sharesDay(w: Pick<WorkoutDto, 'id' | 'date'>): boolean {
+    const { running } = this.current();
+    return [...this.rows().rows, ...(running ? [running] : [])].some(
+      (r) => r.id !== w.id && r.date === w.date && r.kind === 'weights' && r.name == null,
+    );
+  }
+
+  /**
+   * Another name for a running or finished one (null: none of its own), and for weight training the
+   * split day its date now counts as (rename.ts; left out: not touched). False when the workout is
+   * not known on this device.
+   */
+  rename(id: string, name: string | null, splitDayId?: string | null): Promise<boolean> {
+    return this.change(async () => {
+      const w = await this.find(id);
+      if (!w) return false;
+      // Undo after this brings back the clock, not the old name.
+      const before = this.beforeFinish.get(id);
+      if (before) this.beforeFinish.set(id, { ...before, name });
+      const day = splitDayId === undefined || this.sharesDay(w) ? {} : { splitDayId };
+      const workout = { ...inputOf(storedWorkout(inputOf({ ...w, name }), w.date)), ...day };
+      this.engine.queueWorkouts([{ type: 'workout.upsert', mid: newId(), workout }]);
+      return true;
+    });
+  }
+
   private upsert(...workouts: WorkoutDto[]): void {
     this.engine.queueWorkouts(
       workouts.map((w) => ({

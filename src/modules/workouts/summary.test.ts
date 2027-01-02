@@ -6,6 +6,7 @@ import {
   formatTotal,
   howItWent,
   liftRows,
+  newLifts,
   type Reason,
   type SummaryInput,
 } from './summary';
@@ -75,7 +76,75 @@ describe('workoutTitle', () => {
     expect(workoutTitle({ kind: 'weights' }, 'Push')).toBe('Push');
     expect(workoutTitle({ kind: 'weights' }, null)).toBe('Weight training');
     expect(workoutTitle({ kind: 'running' }, 'Push')).toBe('Running');
+    expect(workoutTitle({ kind: 'weights', name: 'Full body' }, 'Push')).toBe('Full body');
+    expect(workoutTitle({ kind: 'walking', name: 'Treadmill' }, null)).toBe('Treadmill');
+    expect(workoutTitle({ kind: 'weights', name: null }, 'Push')).toBe('Push');
     expect(WORKOUT_KINDS.every((k) => WORKOUT_TITLES[k])).toBe(true);
+  });
+});
+
+describe('howItWent: new lifts, steady cardio and names', () => {
+  const curl = exercise({ name: 'Dumbbell curl' });
+  const first = [press, curl].map((e) =>
+    setDto({ exerciseId: e.id, prKind: 'e1rm', firstLog: true, loggedAt: '2026-12-14T18:18:00Z' }),
+  );
+  /** 49 minutes around 110, the last set at 47, then 15 minutes around 146. */
+  const heart = {
+    state: 'full',
+    avg: 120,
+    max: 150,
+    caloriesKcal: null,
+    stepS: 15,
+    series: [...Array<number>(196).fill(110), ...Array<number>(60).fill(146)],
+  } as const;
+  const cardio = '*15 minutes of steady cardio* after your sets, 146 bpm on average';
+
+  it('a first session has new lifts, no PRs', () => {
+    const s = summary({ title: 'Full body' }, null, {
+      sets: first,
+      exercises: [press, curl],
+      heart: { ...heart, series: [...heart.series] },
+      ready: NORMAL,
+    });
+    expect(newLifts(s)).toBe(2);
+    expect(liftRows(s).map((r) => r.pr)).toEqual([false, false]);
+    expect(howItWent(s).title).toBe('Your first timed Full body');
+    expect(reasons(s)).toEqual([
+      '*2 new lifts.* Next time, each has a number to beat',
+      cardio,
+      'You came in *at your normal*: 7 h 12 asleep, resting heart rate 58',
+    ]);
+  });
+
+  it('a new lift alone is not stronger, and a PR is named before it', () => {
+    const one = { sets: [first[1]], exercises: [curl] };
+    const same = summary({}, { totalG: 3_605_000 }, one);
+    expect(howItWent(same).tone).toBe('same');
+    expect(reasons(same)[1]).toBe('*1 new lift.* Next time, it has a number to beat');
+    const both = summary({ prs: 1 }, {}, { sets: [pr, first[1]], exercises: [press, curl] });
+    expect(newLifts(both)).toBe(1);
+    expect(reasons(both)[0]).toBe('*1 PR:* incline dumbbell press, 20 × 6');
+  });
+
+  it('cardio comes after the comparison', () => {
+    const s = summary(
+      { prs: 1 },
+      {},
+      {
+        sets: [pr, setDto({ exerciseId: press.id, loggedAt: '2026-12-14T18:15:00Z' })],
+        exercises: [press],
+        heart: { ...heart, series: [...heart.series] },
+      },
+    );
+    expect(reasons(s)[2]).toBe(cardio);
+  });
+
+  it('another kind with a name is called by it', () => {
+    const walk = { kind: 'walking', title: 'Treadmill', activeMs: 32 * MIN } as const;
+    expect(howItWent(summary(walk, null)).title).toBe('Your first timed Treadmill');
+    const s = summary(walk, { ...walk, activeMs: 28 * MIN });
+    expect(howItWent(s).title).toBe('32 minutes of Treadmill');
+    expect(reasons(s)[0]).toBe('*4 minutes longer* than your last Treadmill, Mon 30 Nov');
   });
 });
 

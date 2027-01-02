@@ -173,11 +173,58 @@ describe('localRow and localSummary', () => {
       sets: 2,
       totalG: 240_000,
       prs: 1,
+      muscles: { chest: 2 },
       avgBpm: null,
     });
     // both ends count
     const edges = workout({ startedAt: at('18:10'), endedAt: at('18:20') });
     expect(localRow(edges, source({ boots: [boot] }), 0).sets).toBe(2);
+  });
+
+  it('its own name comes first, and an upsert without one keeps it', () => {
+    const named = { ...w, name: 'Full body' };
+    expect(localRow(named, source({ boots: [boot] }), 0).title).toBe('Full body');
+    // Sent by a copy that does not know the name: the server's row has it.
+    const known = row({ id: w.id, name: 'Full body', title: 'Full body' });
+    expect(localRow(w, source({ boots: [boot], baseRow: known }), 0)).toMatchObject({
+      name: 'Full body',
+      title: 'Full body',
+    });
+    expect(reduceWorkouts({ ...named, endedAt: null }, [upsert(w)], ctx).changed.get(w.id)).toEqual(
+      named,
+    );
+    expect(inputOf(named).name).toBe('Full body');
+    expect(inputOf(w)).not.toHaveProperty('name');
+  });
+
+  it("a lift's first day is not a counted PR; sets count per muscle", () => {
+    const chest = { ...press, muscle: 'chest' as const };
+    const first = sets.map((s) => ({ ...s, firstLog: true }));
+    const b = {
+      ...boot,
+      exercises: [chest, { ...pushUp, muscle: null }],
+      todaySets: first,
+    };
+    expect(localRow(w, source({ boots: [b] }), 0)).toMatchObject({
+      prs: 0,
+      muscles: { chest: 1, none: 1 },
+    });
+  });
+
+  it('bests hold every set known here, later ones and the server’s too', () => {
+    const later = bootstrap({
+      date: '2026-12-20',
+      exercises: [{ ...press, bestByReps: { 6: 22_500, 8: 15_000 } }],
+    });
+    const base = {
+      ...localSummary(w, source({ boots: [boot] }), 0),
+      bests: { [press.id]: { 6: 21_000, 12: 12_500 } },
+    };
+    expect(localSummary(w, source({ boots: [later, boot], base }), 0).bests![press.id]).toEqual({
+      6: 22_500,
+      8: 15_000,
+      12: 12_500,
+    });
   });
 
   it('a Rest day or no recorded day: Weight training', () => {

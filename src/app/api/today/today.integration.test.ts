@@ -110,9 +110,26 @@ describe('GET /api/today: the bootstrap', () => {
         position: 0,
         exerciseIds: [press, bench],
         lastTrained: today(),
+        trainedBefore: day(-4),
       },
-      { id: pull, name: 'Pull', isRest: false, position: 1, exerciseIds: [], lastTrained: day(-2) },
-      { id: rest, name: 'Rest', isRest: true, position: 2, exerciseIds: [], lastTrained: null },
+      {
+        id: pull,
+        name: 'Pull',
+        isRest: false,
+        position: 1,
+        exerciseIds: [],
+        lastTrained: day(-2),
+        trainedBefore: null,
+      },
+      {
+        id: rest,
+        name: 'Rest',
+        isRest: true,
+        position: 2,
+        exerciseIds: [],
+        lastTrained: null,
+        trainedBefore: null,
+      },
     ]);
     // Today's first set recorded the next day after Pull (2 days ago): the Rest entry was
     // taken by yesterday, so the rotation wrapped to Push.

@@ -110,6 +110,12 @@ const button = (name: string | RegExp) => screen.getAllByRole('button', { name }
 const press_ = async (name: string | RegExp) => {
   await act(async () => void fireEvent.click(button(name)));
 };
+/** Opens More (by keyboard, as Radix listens for it) and picks an item. */
+async function pick(item: string) {
+  fireEvent.keyDown(button('More'), { key: 'Enter' });
+  const row = await screen.findByRole('menuitem', { name: item });
+  await act(async () => void fireEvent.click(row));
+}
 /** Finish, then yes to the question it asks. */
 async function finish() {
   await press_('Finish');
@@ -396,7 +402,7 @@ describe('Delete on 3c', () => {
     logged('18:36:48');
     show();
     await screen.findAllByText(/since your last set/);
-    await press_('Delete activity');
+    await pick('Delete activity');
     let sheet = await screen.findByRole('dialog', { name: 'Delete this activity?' });
     expect(sheet.textContent).toContain('The time goes. The 2 sets you logged stay in your log.');
     await act(
@@ -405,7 +411,7 @@ describe('Delete on 3c', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(server.workouts.has(w.id)).toBe(true);
 
-    await press_('Delete activity');
+    await pick('Delete activity');
     sheet = await screen.findByRole('dialog', { name: 'Delete this activity?' });
     await act(
       async () =>
@@ -415,6 +421,31 @@ describe('Delete on 3c', () => {
     expect(screen.queryByText('Nothing is running')).toBeNull();
     await waitFor(() => expect(server.workouts.has(w.id)).toBe(false));
     expect(server.sets.size).toBe(2);
+  });
+});
+
+describe('Rename on 3c', () => {
+  it('names the running one at once, keeps the clock, and the finish says the new name', async () => {
+    const w = running();
+    logged('18:30:00');
+    show();
+    await screen.findAllByText(/since your last set/);
+    await pick('Rename');
+    const sheet = await screen.findByRole('dialog', { name: 'Rename' });
+    await act(
+      async () => void fireEvent.click(within(sheet).getByRole('radio', { name: 'Full body' })),
+    );
+    await act(
+      async () => void fireEvent.click(within(sheet).getByRole('button', { name: 'Save name' })),
+    );
+    await screen.findAllByRole('heading', { name: 'Full body' });
+    await waitFor(() =>
+      expect(server.workouts.get(w.id)).toMatchObject({ name: 'Full body', endedAt: null }),
+    );
+    expect(screen.getAllByText(/since your last set/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await finish();
+    await screen.findByText('Full body finished');
   });
 });
 

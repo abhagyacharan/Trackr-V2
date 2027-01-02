@@ -159,7 +159,7 @@ erDiagram
 | `google_connection` | `user_id` (PK) | `user_id` | yes (token revoked after the delete commits, best effort) | status and dates only, never tokens | tokens encrypted with `TOKEN_ENC_KEY`; separate from Better Auth's sign-in `account` row |
 | `activity_day` | `user_id` | `(user_id, date)` | yes; also on Google disconnect | yes | values as Google returns them, rounded to integers |
 | `health_day` (M6) | `user_id` | `(user_id, date)` | yes; also on Google disconnect, and a group's columns when its scope is withdrawn | yes (`healthDays`, `health_days.csv`) | the main night keyed by its wake date (asleep, in bed, deep, light, REM, awake minutes; bed and wake instants), resting heart rate (bpm) and HRV (ms, rounded); all nullable |
-| `workout` (M8) | `user_id` | `id` (client-made), `(id, user_id)`; one running per user (partial unique index where `ended_at is null`) | yes | yes (`workouts`, `workouts.csv`) | kind, start, end, pauses (jsonb), floating `date`; its sets are the `lift_set` rows logged inside it, no column on them |
+| `workout` (M8) | `user_id` | `id` (client-made), `(id, user_id)`; one running per user (partial unique index where `ended_at is null`) | yes | yes (`workouts`, `workouts.csv`) | kind, `name` (null: named after its split day or kind), start, end, pauses (jsonb), floating `date`; its sets are the `lift_set` rows logged inside it, no column on them |
 | `workout_heart` (M8) | `user_id` | `workout_id` (PK), composite FK `(workout_id, user_id)` | yes (cascade from `workout`); also on Google disconnect and when the heart scope is withdrawn | yes (`workoutHeart`, `workout_heart.csv`) | average, highest, active calories, one value per 15 s; only for the time of an activity |
 | Better Auth tables | `userId` | per the library | yes (cascade from `user`) | email, name, created date, sign-in methods | sessions in the DB; passwords hashed by Better Auth (see decisions: argon2id) |
 
@@ -221,7 +221,7 @@ Derived, not stored: next-up day, streak, gym days per week, bests by rep count,
 | `set.delete` | `id` | delete if owned (missing = applied); recompute PR flags |
 | `habit.tick` | `habitId, date, done: boolean` | set state (insert or delete) |
 | `day.choose` | `date, splitDayId: uuid \| null` | upsert `workout_day.split_day_id` |
-| `workout.upsert` (M8) | `workout: { id, kind, startedAt, endedAt, pauses }` | the whole state, insert or update if owned; a second running one ends the earlier; new times drop its heart rate, which is read again |
+| `workout.upsert` (M8) | `workout: { id, kind, startedAt, endedAt, pauses, name?, splitDayId? }` | the whole state, insert or update if owned; a second running one ends the earlier; new times drop its heart rate, which is read again; `splitDayId` sets the date's `workout_day` (own day only; `null` with a name means no split day); without `name` the stored one stays |
 | `workout.delete` (M8) | `id` | delete if owned (missing = applied); its sets stay |
 
 ### Server actions

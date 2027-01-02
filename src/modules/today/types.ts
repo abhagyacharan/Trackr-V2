@@ -55,6 +55,11 @@ export type SplitDayDto = {
   exerciseIds: string[];
   /** Latest date (≤ `date`) this day was done with at least one set; null if never. */
   lastTrained: string | null;
+  /**
+   * The date it was done before `lastTrained`; null if never, left out of older cached copies. What
+   * next up follows once the latest one is renamed away (workouts/rename.ts). Added 2027-01-02.
+   */
+  trainedBefore?: string | null;
 };
 
 export type TodayBootstrap = {

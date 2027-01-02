@@ -96,9 +96,12 @@
 | Activity row | 3a, 3e | ours (`workout-row.tsx`): links in a list, as 2a's rows | PRs in words as well as red |
 | Big clock and its totals | 3c | ours (`running-clock.tsx`): a `role="timer"` that re-renders alone once a second | time worked out from saved times, never counted up; NumberFlow would roll every second |
 | Training lists | 3c | 1a's `ExerciseRow` and the log sheet, in `running-view.tsx` | fades out under Log next set, plain fade |
+| More menu on an activity | 3c, 3d | `dropdown-menu` (`activity-menu.tsx`) | Rename, Edit times (3d only), Delete; the sheet opens once the menu has given the focus back |
+| Rename | 3c, 3d | `responsive-sheet` with `toggle-group` chips and `text-field` (`rename-sheet.tsx`) | the line above Save says what happens to next up (`rename.ts`) |
+| Sets per muscle | 3d | ours (`summary-muscles.tsx`): plain bars, the number in words beside them | a list for screen readers |
 | Finish?, Still going?, delete, edit times | 3c, 3d | `responsive-sheet` (`finish-sheet.tsx`, `running-still-going.tsx`, `delete-sheet.tsx`, `edit-times-sheet.tsx`) | delete is the solid red button; times are native time fields; Finish always asks, its clock running on |
 | Summary cards | 3d | ours (`summary-view.tsx`), rows as 2b's | PRs in words as well as red |
-| Heart chart | 3d | ours (`heart-chart.tsx`), an SVG like the other charts | sets marked under the axis; Left / Right go through them; every state on `/dev/kit` |
+| Heart chart | 3d | ours (`heart-chart.tsx`), an SVG like the other charts | sets marked under the axis; Left / Right go through them; a line over it names the sets and steady cardio when there is any; every state on `/dev/kit` |
 | Toast with Undo | 1b, habits | shadcn `sonner` | sits above the island |
 | Animated numbers | 1b, 1a, 2a | NumberFlow | |
 

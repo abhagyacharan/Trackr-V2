@@ -3,6 +3,7 @@ import {
   Clock as LucideClock,
   Ellipsis as LucideEllipsis,
   Pause as LucidePause,
+  Pencil as LucidePencil,
   Play as LucidePlay,
   Square as LucideSquare,
   Trash2 as LucideTrash2,
@@ -25,6 +26,7 @@ export const ChevronLeft = token(LucideChevronLeft); // left: Set before
 export const Clock = token(LucideClock); // clock: Edit times
 export const Ellipsis = token(LucideEllipsis); // more
 export const Pause = token(LucidePause); // pause
+export const Pencil = token(LucidePencil); // pencil: Rename
 export const Play = token(LucidePlay); // play: Resume
 export const Stop = token(LucideSquare); // stop: Finish
 export const Trash = token(LucideTrash2); // trash: Delete activity

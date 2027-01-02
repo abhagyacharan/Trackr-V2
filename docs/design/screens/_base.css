@@ -456,7 +456,7 @@ html.bare *, html.bare *::before, html.bare *::after { animation-duration: 0s !i
 .chip-filter .ico { margin-left: -2px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin: var(--space-3) 0 0; padding: 0; }
 .chip-filter { color: var(--ink); cursor: pointer; min-width: var(--tap); justify-content: center; }
-.chip-filter[aria-pressed="true"] { background: var(--ink); color: var(--background); }
+.chip-filter[aria-pressed="true"], .chip-filter[aria-checked="true"] { background: var(--ink); color: var(--background); }
 .dialog.wide:has(> .chips) { width: 640px; } /* 1d: seven muscle chips on one row */
 
 /* ---------- M7 insights (added 2026-12-18) ---------- */

@@ -32,6 +32,8 @@ export const workout = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     kind: text('kind', { enum: WORKOUT_KINDS }).notNull(),
+    // The user's own name for it (Rename); null: the split day of its date, else the kind.
+    name: text('name'),
     // Floating: the day it started, in the profile's time zone at that time.
     date: date('date').notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
@@ -47,6 +49,7 @@ export const workout = pgTable(
       .where(sql`${t.endedAt} is null`),
     index('workout_user_started_at_idx').on(t.userId, t.startedAt.desc().nullsFirst()),
     check('workout_kind_check', sql`${t.kind} in (${KIND_LIST})`),
+    check('workout_name_check', sql`char_length(${t.name}) between 1 and 40`),
     check(
       'workout_ended_at_check',
       sql`${t.endedAt} > ${t.startedAt} and ${t.endedAt} - ${t.startedAt} <= interval '24 hours'`,

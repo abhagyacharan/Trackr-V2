@@ -10,8 +10,15 @@ import type { ExerciseDto, SetDto, TodayBootstrap } from '@/modules/today/types'
 import { activeMs } from './clock';
 import { HEART_STEP_S } from './heart-state';
 import type { WorkoutInput } from './schema';
-import { workoutTitle } from './titles';
-import type { Pause, WorkoutDto, WorkoutHeart, WorkoutRow, WorkoutSummary } from './types';
+import { sameTitle, workoutTitle } from './titles';
+import type {
+  MuscleSets,
+  Pause,
+  WorkoutDto,
+  WorkoutHeart,
+  WorkoutRow,
+  WorkoutSummary,
+} from './types';
 
 /** A finish is capped here, never refused (the server uses this file's limits and clipping too). */
 export const MAX_WORKOUT_MS = 24 * 3_600_000;
@@ -46,6 +53,8 @@ export function storedWorkout(input: WorkoutInput, date: string): WorkoutDto {
   return {
     id: input.id,
     kind: input.kind,
+    // Left out when it is not known here (an older copy), as it is then sent.
+    ...(input.name === undefined ? {} : { name: input.name }),
     date,
     startedAt: iso(start),
     endedAt: end === null ? null : iso(end),
@@ -54,9 +63,17 @@ export function storedWorkout(input: WorkoutInput, date: string): WorkoutDto {
 }
 
 /** The upsert body of a workout. */
-export const inputOf = ({ id, kind, startedAt, endedAt, pauses }: WorkoutDto): WorkoutInput => ({
+export const inputOf = ({
   id,
   kind,
+  name,
+  startedAt,
+  endedAt,
+  pauses,
+}: WorkoutDto): WorkoutInput => ({
+  id,
+  kind,
+  ...(name === undefined ? {} : { name }),
   startedAt,
   endedAt,
   pauses,
@@ -112,7 +129,8 @@ export function reduceWorkouts(
     // A change of time zone does not move a workout already stored.
     const sameStart = old !== null && ms(old.startedAt) === ms(w.startedAt);
     let next = storedWorkout(
-      w,
+      // Without a name it keeps the one it has.
+      w.name === undefined && old?.name !== undefined ? { ...w, name: old.name } : w,
       sameStart ? old.date : todayIn(ctx.timeZone, new Date(w.startedAt)),
     );
     if (next.endedAt !== null) {
@@ -229,17 +247,24 @@ function asOf(e: ExerciseDto, date: string, sets: readonly SetDto[]): ExerciseDt
   return { ...e, lastSession, bestByReps, bestE1rmG };
 }
 
+/** A PR the summary counts: a lift's first day is marked when it is logged, and has nothing to beat. */
+export const isCountedPr = (s: Pick<SetDto, 'prKind' | 'firstLog'>): boolean =>
+  s.prKind !== null && !s.firstLog;
+
 /** What sets add up to: both dumbbells counted, bodyweight left out of the weight. */
 export function totalsOf(
   sets: readonly SetDto[],
-  exercises: ReadonlyMap<string, Pick<ExerciseDto, 'kind' | 'perDumbbell'>>,
-): Pick<WorkoutRow, 'sets' | 'totalG' | 'prs'> {
+  exercises: ReadonlyMap<string, Pick<ExerciseDto, 'kind' | 'perDumbbell' | 'muscle'>>,
+): Required<Pick<WorkoutRow, 'sets' | 'totalG' | 'prs' | 'muscles'>> {
   let totalG = 0;
+  const muscles: MuscleSets = {};
   for (const s of sets) {
     const e = exercises.get(s.exerciseId);
     if (e?.kind === 'weights') totalG += s.weightG * s.reps * (e.perDumbbell ? 2 : 1);
+    const muscle = e?.muscle ?? 'none';
+    muscles[muscle] = (muscles[muscle] ?? 0) + 1;
   }
-  return { sets: sets.length, totalG, prs: sets.filter((s) => s.prKind !== null).length };
+  return { sets: sets.length, totalG, prs: sets.filter(isCountedPr).length, muscles };
 }
 
 const sameTimes = (a: WorkoutDto, b: WorkoutDto) =>
@@ -255,17 +280,20 @@ function build(w: WorkoutDto, src: LocalSource, nowMs: number) {
   const sets = knownSets(src.boots, src.mutations, src.base?.sets).filter((s) => setIsInside(w, s));
   // Its day was never cached here: the server's last numbers are better than none.
   const counted = day || src.base || !known;
-  const { sets: n, totalG, prs } = counted ? totalsOf(sets, exercises) : known;
+  const { sets: n, totalG, prs, muscles } = counted ? totalsOf(sets, exercises) : known;
+  const name = w.name === undefined ? known?.name : w.name;
   const row: WorkoutRow = {
     ...w,
+    ...(name === undefined ? {} : { name }),
     title:
-      w.kind === 'weights' && recordedDay(day) === null && known?.date === w.date
+      name == null && w.kind === 'weights' && recordedDay(day) === null && known?.date === w.date
         ? known.title
-        : workoutTitle(w, recordedDay(day)),
+        : workoutTitle({ kind: w.kind, name }, recordedDay(day)),
     activeMs: activeMs(w, nowMs),
     sets: n,
     totalG,
     prs,
+    ...(muscles ? { muscles } : {}),
     // New times: the server drops the heart rate and reads it again.
     avgBpm: known && sameTimes(known, w) ? known.avgBpm : null,
   };
@@ -277,14 +305,14 @@ export function localRow(w: WorkoutDto, src: LocalSource, nowMs: number): Workou
   return build(w, src, nowMs).row;
 }
 
-/** The last finished one before `w` of the same kind (and day, for weights). */
+/** The last finished one before `w` of the same kind and name. */
 function previousOf(w: WorkoutRow, rows: readonly WorkoutRow[]): WorkoutRow | null {
   const earlier = rows.filter(
     (r) =>
       r.id !== w.id &&
       r.endedAt !== null &&
       r.kind === w.kind &&
-      (w.kind !== 'weights' || r.title === w.title) &&
+      sameTitle(r.title, w.title) &&
       newerThan(w, r) > 0,
   );
   return earlier.reduce<WorkoutRow | null>(
@@ -309,6 +337,23 @@ function localHeart(w: WorkoutDto, src: LocalSource): WorkoutHeart {
   return { state, avg: null, max: null, caloriesKcal: null, stepS: HEART_STEP_S, series: [] };
 }
 
+/** Rep count → heaviest weight over every set known here, whatever its date (WorkoutSummary.bests). */
+function bestsOf(id: string, src: LocalSource, sets: readonly SetDto[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  const add = (reps: number, weightG: number) => {
+    out[reps] = Math.max(out[reps] ?? 0, weightG);
+  };
+  const known = [
+    src.base?.bests?.[id],
+    ...src.boots.map((b) => b.exercises.find((e) => e.id === id)?.bestByReps),
+  ];
+  for (const bests of known) {
+    for (const [reps, weightG] of Object.entries(bests ?? {})) add(Number(reps), weightG);
+  }
+  for (const s of sets) if (s.exerciseId === id) add(s.reps, s.weightG);
+  return out;
+}
+
 /** A workout's summary (3d) from what is on this device. */
 export function localSummary(w: WorkoutDto, src: LocalSource, nowMs: number): LocalSummary {
   const { row, sets, exercises, day } = build(w, src, nowMs);
@@ -316,16 +361,18 @@ export function localSummary(w: WorkoutDto, src: LocalSource, nowMs: number): Lo
   const previous = previousOf(row, src.rows ?? []);
   // The server looked already, for this start and name.
   const looked =
-    !!base && base.workout.startedAt === w.startedAt && base.workout.title === row.title;
+    !!base && base.workout.startedAt === w.startedAt && sameTitle(base.workout.title, row.title);
+  const ids = [...new Set(sets.map((s) => s.exerciseId))];
   const out: LocalSummary = {
     workout: row,
     previous,
     ready: base?.workout.date === w.date ? base.ready : (day?.ready ?? null),
     sets,
-    exercises: [...new Set(sets.map((s) => s.exerciseId))]
+    exercises: ids
       .flatMap((id) => exercises.get(id) ?? [])
       .map((e) => asOf(e, w.date, sets))
       .sort((a, b) => nameKey(a.name).localeCompare(nameKey(b.name))),
+    bests: Object.fromEntries(ids.map((id) => [id, bestsOf(id, src, sets)])),
     heart: localHeart(w, src),
   };
   if (!previous && !src.rowsComplete && !looked) out.previousUnknown = true;

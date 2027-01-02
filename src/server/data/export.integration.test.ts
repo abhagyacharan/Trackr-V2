@@ -72,7 +72,10 @@ async function filledUser(tag: string) {
   const session = await addWorkoutWithHeart(u.userId);
   await db
     .update(schema.workout)
-    .set({ pauses: [{ from: '2026-01-01T10:10:00.000Z', to: '2026-01-01T10:12:00.000Z' }] })
+    .set({
+      name: `${tag} legs`,
+      pauses: [{ from: '2026-01-01T10:10:00.000Z', to: '2026-01-01T10:12:00.000Z' }],
+    })
     .where(eq(schema.workout.id, session));
   await db
     .update(schema.workoutHeart)
@@ -224,6 +227,7 @@ describe('buildExport', () => {
       {
         id: a.session,
         kind: 'weights',
+        name: 'usera legs',
         date: '2026-01-01',
         startedAt: '2026-01-01T10:00:00.000Z',
         endedAt: '2026-01-01T11:00:00.000Z',
@@ -441,17 +445,18 @@ describe('exportCsvZip', () => {
       ['2026-01-02', '', '', '', '', '', '', '', '', '60', '', '2026-01-02T03:00:00.000Z'],
     ]);
     expect(files['workouts.csv']).toEqual([
-      ['id', 'kind', 'date', 'started_at', 'ended_at', 'pauses'],
+      ['id', 'kind', 'name', 'date', 'started_at', 'ended_at', 'pauses'],
       [
         a.session,
         'weights',
+        'usera legs',
         '2026-01-01',
         '2026-01-01T10:00:00.000Z',
         '2026-01-01T11:00:00.000Z',
         expect.any(String),
       ],
     ]);
-    expect(JSON.parse(files['workouts.csv']![1]![5]!)).toEqual(data.workouts[0]!.pauses);
+    expect(JSON.parse(files['workouts.csv']![1]![6]!)).toEqual(data.workouts[0]!.pauses);
     expect(files['workout_heart.csv']).toEqual([
       ['workout_id', 'avg_bpm', 'max_bpm', 'calories_kcal', 'series', 'complete', 'synced_at'],
       [a.session, '118', '151', '310', '[null,96,101]', 'true', '2026-01-01T12:00:00.000Z'],

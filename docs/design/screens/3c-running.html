@@ -41,6 +41,10 @@ Notes (M8, spec docs/specs/m8-workouts.md section 1):
   .scr .footbar::before { content: ""; position: absolute; left: 0; right: 0; top: -40px; bottom: 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, var(--background) 52px); }
   .scr .body.no-dock { padding-bottom: 194px; }
   .ask { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
+  .menu { position: absolute; right: 12px; top: 100px; width: 220px; }
+  .desk .menu { left: 156px; right: auto; top: 110px; }
+  .names { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0; }
+  .names-note { margin: var(--space-3) 0 var(--space-5); }
 </style>
 </head>
 <body>
@@ -59,8 +63,12 @@ const facts = (o) => o.lift ? `<div class="facts"><span><b class="num">${o.t || 
 const list = (o) => o.lift ? A.exList(EX, { trained: !o.fresh, pending: o.off !== undefined }) : '';
 const pair = (o) => `<div class="pair"><button class="btn btn-secondary">${I(o.paused ? 'play' : 'pause')}${o.paused ? 'Resume' : 'Pause'}</button>${o.lift ? `<button class="btn btn-secondary">${I('stop')}Finish</button>` : `<button class="btn btn-primary">${I('stop')}Finish</button>`}</div>`;
 const log = (o) => o.lift ? `<button class="btn btn-primary btn-big btn-block">${o.fresh ? 'Log first set' : 'Log next set'}</button>` : '';
-const bin = `<button class="icon-btn" aria-label="Delete activity">${I('trash')}</button>`;
-const over = (o, v) => o.ask === 'delete'
+/* Rename is here too (2027-01-02): the split day locks at the first set, the name does not. */
+const bin = `<button class="icon-btn" aria-label="More">${I('more')}</button>`;
+const over = (o, v) => o.ask === 'menu'
+  ? `<div class="popover menu" role="menu"><button class="row" role="menuitem">${I('pencil')}<span class="grow nm">Rename</span></button><button class="row danger" role="menuitem">${I('trash')}<span class="grow nm">Delete activity</span></button></div>`
+  : o.ask === 'rename' ? W.rename(v, { sel: 'Full body' })
+  : o.ask === 'delete'
   ? W.overlay(v, 'Delete this activity?', `<div class="sh-head"><div class="grow"><h2>Delete this activity?</h2><p>The time goes. The 6 sets you logged stay in your log.</p></div></div><div class="ask"><button class="btn btn-delete btn-block">${I('trash')}Delete activity</button><button class="btn btn-secondary btn-block">Keep going</button></div>`)
   : o.ask === 'finish'
     /* Finish asks first, so a stray touch never ends it (the maker, 2027-01-02). The clock runs on behind it; it ends when Finish activity is tapped. */
@@ -79,7 +87,7 @@ K.mount({ id: '3c', name: 'Running', kind: 'page', states: [
   both('filled', 'Between sets', L), both('fresh', 'Just started', { ...L, fresh: true }), both('paused', 'Paused', { ...L, paused: true }),
   both('long', 'Over an hour', { ...L, t: '1:04:12', rest: '12:45' }),
   both('run', 'Running (no lifts)', { kind: 'Running', t: '24:08', from: '07:10' }), both('runpaused', 'Running, paused', { kind: 'Running', t: '24:08', paused: true }),
-  both('offline', 'Offline', { ...L, off: 6 }), both('delete', 'Delete', { ...L, ask: 'delete' }), both('finish', 'Finish', { ...L, ask: 'finish' }), both('finishrun', 'Finish a run', { kind: 'Running', t: '24:08', from: '07:10', ask: 'finish' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
+  both('menu', 'Menu open', { ...L, ask: 'menu' }), both('rename', 'Rename', { ...L, ask: 'rename' }), both('renamed', 'Renamed', { ...L, kind: 'Full body' }), both('offline', 'Offline', { ...L, off: 6 }), both('delete', 'Delete', { ...L, ask: 'delete' }), both('finish', 'Finish', { ...L, ask: 'finish' }), both('finishrun', 'Finish a run', { kind: 'Running', t: '24:08', from: '07:10', ask: 'finish' }), both('still', 'Still going?', { ...L, t: '4:00:00', rest: '2:56:10', ask: 'still' }),
   bar('bar', 'The bar on other tabs', { trained: true }), bar('barpaused', 'The bar, paused', { trained: true }, true),
 ] });
 </script>

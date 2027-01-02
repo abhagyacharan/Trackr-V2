@@ -14,6 +14,14 @@ Notes (M8, spec docs/specs/m8-workouts.md section 2):
 - "Fell" is the drop in the minute after a set. Said as a number, never as fitness or recovery.
 - Two versions to settle with the first real workout: every set on the line (filled), or only average and highest (sparse).
 - A lighter day is said plainly and is not red: red is a PR or an error.
+
+Changed 2027-01-02, after the maker's first gym day (next to Google Health it said little more than Google does):
+- Steady cardio after the last set is told apart from the sets: 10 minutes or more in which the heart rate stays within
+  about 10 bpm. It is named over the line, shaded, and has its own row. Nothing to log. No such stretch: no parts, as before.
+- Sets per muscle, with last time's count when there is one.
+- Each lift says what to try next time: one more rep, or the next weight once 12 reps are done. Always a PR by our rule.
+- A lift's first time is not called a PR in the headline or the count: "6 new lifts". The red disc stays on later PRs only.
+- More has Rename (also in 3c). A name outside the split leaves the split where it was; sessions are compared by name.
 -->
 <html lang="en-GB">
 <head>
@@ -39,7 +47,7 @@ Notes (M8, spec docs/specs/m8-workouts.md section 2):
   .pick p b { display: block; }
   .lift { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); padding: var(--space-3) 14px; align-items: center; }
   .lift .nm { font-weight: 700; line-height: 1.2; }
-  .lift .r { display: flex; gap: var(--space-2); align-items: center; }
+  .lift .r { display: flex; justify-content: flex-end; gap: var(--space-2); align-items: center; }
   .lift .num { font-size: var(--text-num-row); line-height: 1; white-space: nowrap; }
   .lift .s { grid-column: 1 / -1; font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--muted); }
   .lift .s i { font-style: normal; color: var(--act); font-weight: 700; }
@@ -48,7 +56,22 @@ Notes (M8, spec docs/specs/m8-workouts.md section 2):
   .menu { position: absolute; right: 12px; top: 100px; width: 220px; }
   .desk .menu { left: 156px; right: auto; top: 150px; }
   .times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin: var(--space-4) 0 var(--space-5); }
+  .parts { display: grid; gap: 2px; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
+  .parts p { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--muted); }
+  .parts b { color: var(--ink); }
+  .parts i { font-style: normal; font-weight: 700; color: var(--act); }
+  .mus { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); align-items: center; }
+  .mus .nm { font-weight: 700; }
+  .mus .bar { height: 10px; border-radius: var(--radius-sm); background: var(--well); overflow: hidden; }
+  .mus .bar i { display: block; height: 100%; background: var(--ink); border-radius: inherit; }
+  .mus .v { text-align: right; font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
+  .mus .v .num { font-size: var(--text-num-row); line-height: 1; color: var(--ink); margin-right: 4px; }
+  .lift .s.l { grid-column: 1; }
+  .lift .try { font-size: var(--text-sm); line-height: var(--leading-sm); color: var(--muted); text-align: right; white-space: nowrap; align-self: start; }
+  .lift .try b { color: var(--ink); }
   .acts2 { display: grid; gap: var(--space-2); margin-top: var(--space-5); }
+  .names { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0; }
+  .names-note { margin: var(--space-3) 0 var(--space-5); }
 </style>
 </head>
 <body>
@@ -56,16 +79,23 @@ Notes (M8, spec docs/specs/m8-workouts.md section 2):
 <script src="_workouts.js"></script>
 <script src="_kit.js"></script>
 <script>
-const { I } = A, S = W.stats, R = W.runStats;
+const { I } = A, S = W.stats, R = W.runStats, F = W.fb;
+const first = (o) => o.went === 'first';
 const WENT = {
   better: ['Stronger than your last Push', ['<b>1 PR:</b> incline dumbbell press, 20 × 6', '<b>225 kg more</b> in total than Mon 30 Nov, in 4 minutes less', 'You came in <b>at your normal</b>: 7 h 12 asleep, resting heart rate 58']],
   lighter: ['Lighter than your last Push', ['<b>310 kg less</b> in total than Mon 30 Nov, with 2 sets fewer', 'No lift went below its last weight', 'You came in <b>below your normal</b>: 5 h 40 asleep, your normal is 7 h 10']],
-  first: ['Your first timed Push', ['<b>1 PR:</b> incline dumbbell press, 20 × 6', 'Next time, this compares the two sessions']],
+  first: ['Your first timed Full body', ['<b>6 new lifts.</b> Next time, each has a number to beat', `<b>15 minutes of steady cardio</b> after your sets, ${F.parts[1][4]} bpm on average`, 'You came in <b>well rested</b>: resting heart rate 56, your normal is 61']],
   run: ['32 minutes of running', ['<b>4 minutes longer</b> than your last run, Fri 27 Nov', 'You came in <b>at your normal</b>: 6 h 48 asleep, resting heart rate 59']],
 };
 const went = (k) => `<section class="card went"><p class="t-lg">${WENT[k][0]}</p><ul>${WENT[k][1].map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
 const lighter = (o) => o.went === 'lighter';
-const four = (o) => o.run ? '' : `<div class="four"><span><b class="num">${o.went === 'lighter' ? '52' : '1:04'}</b>${lighter(o) ? 'minutes' : 'hours'}</span><span><b class="num">${lighter(o) ? 16 : 19}</b>sets</span><span><b class="num">${lighter(o) ? '3,070' : '3,605'}</b>kg in total</span><span><b class="num${lighter(o) ? '' : ' pr'}">${lighter(o) ? 0 : 1}</b>${lighter(o) ? 'PRs' : 'PR'}</span></div>`;
+const four = (o) => {
+  if (o.run) return '';
+  const c = lighter(o) ? [['52', 'minutes'], [16, 'sets'], ['3,070', 'kg in total'], [0, 'PRs']]
+    : first(o) ? [['1:12', 'hours'], [F.sets.length, 'sets'], [F.stats.kg.toLocaleString('en-GB'), 'kg in total'], [F.lifts.length, 'new lifts']]
+    : [['1:04', 'hours'], [19, 'sets'], ['3,605', 'kg in total'], [1, 'PR', 'pr']];
+  return `<div class="four">${c.map(([n, l, k]) => `<span><b class="num${k ? ` ${k}` : ''}">${n}</b>${l}</span>`).join('')}</div>`;
+};
 const v3 = (rows) => `<div class="hr3">${rows.map(([n, u, l]) => `<span><b class="num">${n}<small>${u}</small></b>${l}</span>`).join('')}</div>`;
 const heart = (o, w) => {
   const h = '<div class="sec-h"><h2>Heart rate</h2></div>';
@@ -75,31 +105,46 @@ const heart = (o, w) => {
   if (o.hr === 'missing') return `${h}<div class="empty"><p class="t-base">No heart rate for this time</p><p class="t-sm muted">Nothing came from your Fitbit. It may have been off your wrist, or not connected yet.</p></div>`;
   if (o.run) return `${h}<div class="card">${v3([[R.avg, 'bpm', 'average'], [R.max, 'bpm', 'highest'], ['384', 'kcal', 'calories']])}${W.hrChart({ data: W.RUN, sets: [], w, from: '07:10', to: '07:42', label: `Heart rate during the run, average ${R.avg}, highest ${R.max}` })}</div>`;
   if (o.hr === 'sparse') return `${h}<div class="card">${v3([[S.avg, 'bpm', 'average'], [S.max, 'bpm', 'highest']])}<p class="t-sm muted">Your Fitbit recorded too few readings to place them on your sets.</p></div>`;
-  const sel = o.sel ?? 4, x = W.SETS[sel];
-  return `${h}<div class="card">${v3([[S.avg, 'bpm', 'average'], [S.max, 'bpm', 'highest'], [S.fall, 'bpm', 'fell a minute after a set']])}
-    ${W.hrChart({ sel, w, label: `Heart rate over the session, average ${S.avg}, highest ${S.max}, with 19 sets marked. Chosen: ${x.lift}, set ${x.n}` })}
-    <div class="pick"><button class="icon-btn" aria-label="Set before">${I('left')}</button><p aria-live="polite"><b>${x.lift}, ${x.txt}${x.pr ? ' · <span class="c-pr">PR</span>' : ''}</b><span class="muted">${x.peak} bpm, fell ${x.fall} in a minute</span></p><button class="icon-btn" aria-label="Next set">${I('right')}</button></div></div>`;
+  const f = first(o), ST = f ? F.stats : S, sets = f ? F.sets : W.SETS;
+  const sel = o.sel ?? 4, x = sets[sel];
+  return `${h}<div class="card">${v3([[ST.avg, 'bpm', 'average'], [ST.max, 'bpm', 'highest'], [ST.fall, 'bpm', 'fell a minute after a set']])}
+    ${W.hrChart({ sel, w, ...(f ? { data: F.hr, sets, parts: F.parts, h: 214, to: '18:43' } : {}), label: `Heart rate over the session, average ${ST.avg}, highest ${ST.max}, with ${sets.length} sets marked${f ? ', then 15 minutes of steady cardio' : ''}. Chosen: ${x.lift}, set ${x.n}` })}
+    <div class="pick"><button class="icon-btn" aria-label="Set before">${I('left')}</button><p aria-live="polite"><b>${x.lift}, ${x.txt}${x.pr ? ' · <span class="c-pr">PR</span>' : ''}</b><span class="muted">${x.peak} bpm, fell ${x.fall} in a minute</span></p><button class="icon-btn" aria-label="Next set">${I('right')}</button></div>${f ? `<div class="parts">${F.parts.map(([, , n, m, bpm], i) => `<p><b>${n}</b><span>${m} min · <i>${bpm} bpm</i>${i ? '' : ' average'}</span></p>`).join('')}</div>` : ''}</div>`;
 };
-const lifts = (o) => o.run ? '' : `<div class="sec-h"><h2>Lifts</h2><span class="cnt">3 m 15 average rest</span></div><div class="list">${W.LIFTS.map((l) => { const pr = l.pr && !lighter(o); return `<div class="lift"><span class="nm">${l.name}</span><span class="r">${pr ? '<span class="disc" aria-label="PR">PR</span>' : ''}<span class="num">${lighter(o) && l.last ? l.last : l.best}</span></span><span class="s">${l.sets.length - (lighter(o) && ['Incline dumbbell press', 'Bench press', 'Cable lateral raise'].includes(l.name) ? 1 : 0)} sets · ${l.last ? `last ${l.last}, ${l.when}` : 'first log'}${!o.hr && !lighter(o) ? `<br><i>Up to ${l.peak} bpm</i>, fell ${l.fall} in a minute` : ''}</span></div>`; }).join('')}</div>`;
-const title = (o) => o.run ? 'Running' : 'Push';
-const when = (o) => o.run ? 'Fri 11 Dec · 07:10 to 07:42' : lighter(o) ? 'Sun 13 Dec · 17:31 to 18:23' : 'Sun 13 Dec · 17:31 to 18:35';
+const muscles = (o) => {
+  if (o.run) return '';
+  const n = {}, was = first(o) ? {} : { Chest: 10, Shoulders: 6, Arms: 2 };
+  (first(o) ? F.lifts : W.LIFTS).forEach((l) => { n[l.muscle] = (n[l.muscle] || 0) + l.sets.length; });
+  if (lighter(o)) { n.Chest -= 2; n.Shoulders -= 1; }
+  const rows = Object.entries(n).sort((a, b) => b[1] - a[1]), top = rows[0][1];
+  return `<div class="sec-h"><h2>Sets per muscle</h2></div><div class="card mus">${rows.map(([m, k]) => `<span class="nm">${m}</span><span class="bar" aria-hidden="true"><i style="width:${(k / top) * 100}%"></i></span><span class="v"><b class="num">${k}</b>${was[m] ? `last ${was[m]}` : ''}</span>`).join('')}</div>`;
+};
+const lifts = (o) => {
+  if (o.run) return '';
+  const less = (l) => lighter(o) && ['Incline dumbbell press', 'Bench press', 'Cable lateral raise'].includes(l.name) ? 1 : 0;
+  return `<div class="sec-h"><h2>Lifts</h2><span class="cnt">3 m 15 average rest</span></div><div class="list">${(first(o) ? F.lifts : W.LIFTS).map((l) => `<div class="lift"><span class="nm">${l.name}</span><span class="r">${l.pr && !lighter(o) && !first(o) ? '<span class="disc" aria-label="PR">PR</span>' : ''}<span class="num">${lighter(o) && l.last ? l.last : l.best}</span></span>
+    <span class="s l">${l.sets.length - less(l)} sets · ${l.last ? `last ${l.last}, ${l.when}` : 'first log'}</span><span class="try">next, try <b>${W.nextTry(l.best)}</b></span>${!o.hr && !lighter(o) ? `<span class="s"><i>Up to ${l.peak} bpm</i>, fell ${l.fall} in a minute</span>` : ''}</div>`).join('')}</div>`;
+};
+const title = (o) => o.run ? 'Running' : o.name || (first(o) ? 'Full body' : 'Push');
+const when = (o) => o.run ? 'Fri 11 Dec · 07:10 to 07:42' : lighter(o) ? 'Sun 13 Dec · 17:31 to 18:23' : first(o) ? 'Sun 13 Dec · 17:31 to 18:43' : 'Sun 13 Dec · 17:31 to 18:35';
 const more = `<button class="icon-btn" aria-label="More">${I('more')}</button>`;
-const over = (o, v) => o.menu ? `<div class="popover menu" role="menu"><button class="row" role="menuitem">${I('clock')}<span class="grow nm">Edit times</span></button><button class="row danger" role="menuitem">${I('trash')}<span class="grow nm">Delete activity</span></button></div>`
+const over = (o, v) => o.menu ? `<div class="popover menu" role="menu"><button class="row" role="menuitem">${I('pencil')}<span class="grow nm">Rename</span></button><button class="row" role="menuitem">${I('clock')}<span class="grow nm">Edit times</span></button><button class="row danger" role="menuitem">${I('trash')}<span class="grow nm">Delete activity</span></button></div>`
   : o.edit ? W.overlay(v, 'Edit times', `<div class="sh-head"><div class="grow"><h2>Edit times</h2><p>Sunday 13 December</p></div><button class="btn btn-ghost">Cancel</button></div><div class="times"><label class="field"><span class="lbl">Started</span><input class="input" type="time" value="17:31"></label><label class="field${o.edit === 'bad' ? ' is-error' : ''}"><span class="lbl">Finished</span><input class="input" type="time" value="${o.edit === 'bad' ? '17:12' : '18:35'}"></label></div>${o.edit === 'bad' ? `<p class="sheet-err" role="alert" style="margin:-8px 0 20px">${I('info')}The finish has to be after the start.</p>` : ''}<button class="btn btn-primary btn-block">Save times</button>`)
   : o.del ? W.overlay(v, 'Delete this activity?', `<div class="sh-head"><div class="grow"><h2>Delete this activity?</h2><p>Its time and heart rate go. Your 19 sets stay in your log.</p></div></div><div class="acts2"><button class="btn btn-delete btn-block">${I('trash')}Delete activity</button><button class="btn btn-secondary btn-block">Keep it</button></div>`)
-  : o.toast ? A.toast('Push finished') : '';
+  : o.rename ? W.rename(v, o.rename)
+  : o.toast ? A.toast(o.toast === true ? 'Push finished' : o.toast) : '';
 const sk = '<div aria-busy="true" aria-label="Loading summary"><div class="sk-block" style="height:140px"></div><div class="sk-block" style="height:64px;margin-top:8px"></div><div class="sk-block" style="height:330px;margin-top:54px"></div></div>';
 const key = (o) => (o.run ? 'run' : o.went || 'better');
-const phone = (o) => A.phoneSub({ title: title(o), actions: more, active: 'Activity', off: o.off ?? null, body: o.loading ? sk : `<p class="t-sm muted" style="margin:0 4px 12px">${when(o)}</p>${went(key(o))}${four(o)}${heart(o, 326)}${lifts(o)}`, after: over(o, 'phone') });
+const phone = (o) => A.phoneSub({ title: title(o), actions: more, active: 'Activity', off: o.off ?? null, body: o.loading ? sk : `<p class="t-sm muted" style="margin:0 4px 12px">${when(o)}</p>${went(key(o))}${four(o)}${heart(o, 326)}${muscles(o)}${lifts(o)}`, after: over(o, 'phone') });
 const desk = (o) => A.desk({ active: 'Activity', off: o.off ?? null,
   panel: `<a class="btn btn-ghost" style="margin:-8px 0 12px -12px;align-self:flex-start" href="3e-activities.html?view=desktop">${I('back')}Activities</a><div style="display:flex;justify-content:space-between;align-items:center"><h1 class="pt">${title(o)}</h1>${more}</div><p class="date" style="margin-top:6px">${when(o)}</p>${o.loading ? '' : `<div style="margin-top:var(--space-5)">${went(key(o))}</div>`}`,
-  main: o.loading ? `<div class="col">${sk}</div>` : o.run ? `<div class="col">${heart(o, 640)}</div>` : `<div class="cols"><div>${four(o).replace('class="four"', 'class="four" style="margin-top:0"')}${heart(o, 520)}</div><div>${lifts(o)}</div></div>`, after: over(o, 'desktop') });
+  main: o.loading ? `<div class="col">${sk}</div>` : o.run ? `<div class="col">${heart(o, 640)}</div>` : `<div class="cols"><div>${four(o).replace('class="four"', 'class="four" style="margin-top:0"')}${heart(o, 520)}${muscles(o)}</div><div>${lifts(o)}</div></div>`, after: over(o, 'desktop') });
 const both = (k, label, o) => ({ key: k, label, phone: () => phone(o), desktop: () => desk(o) });
 K.mount({ id: '3d', name: 'Summary', kind: 'page', states: [
   both('filled', 'With heart rate', {}), both('set', 'Another set chosen', { sel: 7 }), both('sparse', 'Too few readings', { hr: 'sparse' }),
-  both('waiting', 'Just finished', { hr: 'wait', toast: true }), both('lighter', 'Lighter day', { went: 'lighter', hr: 'wait' }), both('first', 'First time', { went: 'first', hr: 'wait' }),
+  both('waiting', 'Just finished', { hr: 'wait', toast: true }), both('lighter', 'Lighter day', { went: 'lighter', hr: 'wait' }), both('first', 'First time, cardio after', { went: 'first', sel: 7 }),
   both('nofitbit', 'No Fitbit', { hr: 'none' }), both('denied', 'Heart not allowed', { hr: 'deny' }), both('missing', 'None recorded', { hr: 'missing' }),
-  both('run', 'A run', { run: true }), both('menu', 'Menu open', { menu: true }), both('edit', 'Edit times', { edit: 'ok' }), both('editbad', 'Edit times, error', { edit: 'bad' }), both('delete', 'Delete', { del: true }),
+  both('run', 'A run', { run: true }), both('menu', 'Menu open', { menu: true }), both('rename', 'Rename', { rename: {} }), both('renamefull', 'Rename, Full body', { rename: { sel: 'Full body' } }), both('renameday', 'Rename, another day', { rename: { sel: 'Pull' } }), both('renameown', 'Rename, your own', { rename: { own: 'Back and arms' } }), both('renamed', 'Renamed', { went: 'first', sel: 7, toast: 'Renamed to Full body. Push is next' }), both('edit', 'Edit times', { edit: 'ok' }), both('editbad', 'Edit times, error', { edit: 'bad' }), both('delete', 'Delete', { del: true }),
   both('offline', 'Offline', { hr: 'wait', off: 0 }), both('loading', 'Loading', { loading: true }),
 ] });
 </script>

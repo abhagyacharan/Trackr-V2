@@ -99,7 +99,7 @@ export async function upsertWorkout(
   timeZone: string,
   now: Date,
 ): Promise<SyncError | null> {
-  const { id, kind } = input;
+  const { id, kind, name } = input;
   const startedAt = new Date(input.startedAt);
   if (startedAt.getTime() > now.getTime() + START_SLACK_MS) return 'invalid_date';
   const startDate = todayIn(timeZone, startedAt);
@@ -147,6 +147,8 @@ export async function upsertWorkout(
   const sameStart = old?.startedAt.getTime() === startedAt.getTime();
   const values = {
     kind,
+    // Left out by an older app: undefined, so an update keeps the stored name.
+    name,
     // Floating: a later change of time zone does not move a workout already stored.
     date: old && sameStart ? old.date : startDate,
     startedAt,
@@ -164,6 +166,9 @@ export async function upsertWorkout(
     })
     .returning({ id: workout.id });
   if (written.length === 0) return 'not_found';
+  if (kind === 'weights' && input.splitDayId !== undefined) {
+    await setSplitDay(q, userId, { id, date: values.date }, input.splitDayId);
+  }
 
   // Its stored heart rate covers the old times: emptied, so the next sync reads it again. The row
   // stays, not complete: that is what asks for it however long ago the activity ended.
@@ -183,6 +188,47 @@ export async function upsertWorkout(
   return null;
 }
 
+/**
+ * The split day a rename makes the workout's date count as (null: none). Apart from `day.choose`,
+ * whose trained-day lock is there to stop a stray tap; this one is asked for by name. Nothing
+ * happens when the day is not one of the user's training days (the rename itself stands), or when
+ * another session of the date still takes its name from the split.
+ */
+async function setSplitDay(
+  q: Q,
+  userId: string,
+  w: { id: string; date: string },
+  splitDayId: string | null,
+): Promise<void> {
+  if (splitDayId !== null) {
+    const [day] = await q
+      .select({ id: splitDay.id })
+      .from(splitDay)
+      .where(
+        and(eq(splitDay.id, splitDayId), eq(splitDay.userId, userId), eq(splitDay.isRest, false)),
+      );
+    if (!day) return;
+  }
+  const [other] = await q
+    .select({ id: workout.id })
+    .from(workout)
+    .where(
+      and(
+        eq(workout.userId, userId),
+        eq(workout.date, w.date),
+        eq(workout.kind, 'weights'),
+        isNull(workout.name),
+        ne(workout.id, w.id),
+      ),
+    )
+    .limit(1);
+  if (other) return;
+  await q
+    .insert(workoutDay)
+    .values({ userId, date: w.date, splitDayId })
+    .onConflictDoUpdate({ target: [workoutDay.userId, workoutDay.date], set: { splitDayId } });
+}
+
 /** Deletes the user's workout and, by cascade, its heart rate. Sets stay; missing is fine. */
 export async function deleteWorkout(q: Q, userId: string, id: string): Promise<void> {
   await q.delete(workout).where(and(eq(workout.id, id), eq(workout.userId, userId)));
@@ -193,6 +239,7 @@ export async function deleteWorkout(q: Q, userId: string, id: string): Promise<v
 const workoutColumns = {
   id: workout.id,
   kind: workout.kind,
+  name: workout.name,
   date: workout.date,
   startedAt: workout.startedAt,
   endedAt: workout.endedAt,
@@ -202,6 +249,7 @@ const workoutColumns = {
 type Stored = {
   id: string;
   kind: WorkoutKind;
+  name: string | null;
   date: string;
   startedAt: Date;
   endedAt: Date | null;
@@ -211,6 +259,7 @@ type Stored = {
 const toWorkoutDto = (w: Stored): WorkoutDto => ({
   id: w.id,
   kind: w.kind,
+  name: w.name,
   date: w.date,
   startedAt: w.startedAt.toISOString(),
   endedAt: w.endedAt?.toISOString() ?? null,
@@ -228,12 +277,17 @@ export async function getRunningWorkout(userId: string): Promise<WorkoutDto | nu
 }
 
 /** The split day recorded for the workout's date; a Rest day names nothing that was trained. */
-const dayIdSql = sql<string | null>`case when ${splitDay.isRest} then null else ${splitDay.id} end`;
+const dayNameSql = sql<
+  string | null
+>`case when ${splitDay.isRest} then null else ${splitDay.name} end`;
+
+/** workoutTitle without the kind's own name, in small letters: sessions called the same compare. */
+const titleKeySql = sql`lower(coalesce(${workout.name},
+  case when ${workout.kind} = 'weights' then ${dayNameSql} end))`;
 
 const rowColumns = {
   ...workoutColumns,
-  splitDayId: dayIdSql,
-  dayName: sql<string | null>`case when ${splitDay.isRest} then null else ${splitDay.name} end`,
+  dayName: dayNameSql,
   avgBpm: workoutHeart.avgBpm,
   maxBpm: workoutHeart.maxBpm,
 };
@@ -258,7 +312,7 @@ const selectRows = () =>
     )
     .$dynamic();
 
-type Totals = { sets: number; totalG: number; prs: number };
+type Totals = Required<Pick<WorkoutRow, 'sets' | 'totalG' | 'prs' | 'muscles'>>;
 
 /** Per workout id, what its sets add up to (started_at <= logged_at <= ended_at, own sets). */
 async function totalsOf(userId: string, ids: string[]): Promise<Map<string, Totals>> {
@@ -266,13 +320,16 @@ async function totalsOf(userId: string, ids: string[]): Promise<Map<string, Tota
   const rows = await db
     .select({
       id: workout.id,
+      muscle: exercise.muscle,
       sets: sql<number>`count(*)`.mapWith(Number),
       // bigint: reps times grams of a long session can pass an integer's range
       totalG: sql<number>`sum(case when ${exercise.kind} = 'weights'
         then ${liftSet.weightG}::bigint * ${liftSet.reps}
           * case when ${exercise.perDumbbell} then 2 else 1 end
         else 0 end)`.mapWith(Number),
-      prs: sql<number>`count(${liftSet.prKind})`.mapWith(Number),
+      prs: sql<number>`count(${liftSet.prKind}) filter (where not ${liftSet.firstLog})`.mapWith(
+        Number,
+      ),
     })
     .from(workout)
     .innerJoin(
@@ -288,8 +345,17 @@ async function totalsOf(userId: string, ids: string[]): Promise<Map<string, Tota
       and(eq(exercise.id, liftSet.exerciseId), eq(exercise.userId, liftSet.userId)),
     )
     .where(and(eq(workout.userId, userId), inArray(workout.id, ids)))
-    .groupBy(workout.id);
-  return new Map(rows.map(({ id, ...t }) => [id, t]));
+    .groupBy(workout.id, exercise.muscle);
+  const out = new Map<string, Totals>();
+  for (const r of rows) {
+    const t = out.get(r.id) ?? { sets: 0, totalG: 0, prs: 0, muscles: {} };
+    t.sets += r.sets;
+    t.totalG += r.totalG;
+    t.prs += r.prs;
+    t.muscles[r.muscle ?? 'none'] = r.sets;
+    out.set(r.id, t);
+  }
+  return out;
 }
 
 /** End (or now) minus start minus pauses. */
@@ -303,7 +369,7 @@ function activeMsOf(w: Stored, now: Date): number {
 }
 
 function toRow(w: Joined, totals: Map<string, Totals>, now: Date): WorkoutRow {
-  const t = totals.get(w.id) ?? { sets: 0, totalG: 0, prs: 0 };
+  const t = totals.get(w.id) ?? { sets: 0, totalG: 0, prs: 0, muscles: {} };
   return {
     ...toWorkoutDto(w),
     title: workoutTitle(w, w.dayName),
@@ -363,9 +429,10 @@ export async function getWorkoutSummary(
             lt(workout.startedAt, w.startedAt),
             and(eq(workout.startedAt, w.startedAt), lt(workout.id, w.id)),
           ),
-          w.kind === 'weights'
-            ? sql`${dayIdSql} is not distinct from ${w.splitDayId}::uuid`
-            : undefined,
+          // As sameTitle compares (local.ts previousOf); null: both go by the kind's own name.
+          sql`${titleKeySql} is not distinct from lower(${
+            w.name ?? (w.kind === 'weights' ? w.dayName : null)
+          }::text)`,
         ),
       )
       .orderBy(desc(workout.startedAt), desc(workout.id))
@@ -396,7 +463,7 @@ export async function getWorkoutSummary(
   ]);
 
   const exerciseIds = [...new Set(setRows.map((s) => s.exerciseId))];
-  const [totals, exerciseRows, history] = await Promise.all([
+  const [totals, exerciseRows, history, bestRows] = await Promise.all([
     totalsOf(userId, prev ? [w.id, prev.id] : [w.id]),
     exerciseIds.length
       ? db
@@ -406,7 +473,21 @@ export async function getWorkoutSummary(
           .orderBy(asc(exercise.nameKey))
       : [],
     exerciseHistory(db, userId, w.date, exerciseIds),
+    // Over every date, so "next, try" on an old summary still beats what came after it.
+    exerciseIds.length
+      ? db
+          .select({
+            exerciseId: liftSet.exerciseId,
+            reps: liftSet.reps,
+            best: sql<number>`max(${liftSet.weightG})`.mapWith(Number),
+          })
+          .from(liftSet)
+          .where(and(eq(liftSet.userId, userId), inArray(liftSet.exerciseId, exerciseIds)))
+          .groupBy(liftSet.exerciseId, liftSet.reps)
+      : [],
   ]);
+  const bests: Record<string, Record<number, number>> = {};
+  for (const r of bestRows) (bests[r.exerciseId] ??= {})[r.reps] = r.best;
 
   return {
     workout: toRow(w, totals, now),
@@ -414,6 +495,7 @@ export async function getWorkoutSummary(
     ready: grants && (grants.sleep || grants.heart) ? computeReady(health, w.date, grants) : null,
     sets: setRows.map(toSetDto),
     exercises: exerciseRows.map((e) => toExerciseDto(e, history)),
+    bests,
     heart: toHeart(w, heart ?? null, { granted: grants?.heart ?? null, expired }, now),
   };
 }

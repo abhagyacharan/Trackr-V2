@@ -50,6 +50,13 @@
       "when": 1798806065914,
       "tag": "0006_m8_workouts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798906068295,
+      "tag": "0007_rename_workout",
+      "breakpoints": true
     }
   ]
 }
