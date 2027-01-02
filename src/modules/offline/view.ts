@@ -4,7 +4,7 @@
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
 import { computePrs, prKindAfter, prOrder } from '@/modules/lifts/pr';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
-import { addDays } from '@/modules/today/dates';
+import { addDays, todayIn } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
 import type { ExerciseDto, PrKind, SetDto, TodayBootstrap } from '@/modules/today/types';
 import { reduceWorkouts } from '@/modules/workouts/local';
@@ -128,6 +128,8 @@ export type ApplyOptions = {
  *   one of that name (the server would refuse it with `exercise_exists`).
  * - habit.tick on the date sets that habit's `doneToday` (a habit not listed is ignored: it
  *   was archived or removed, and the server will reject the tick).
+ * - a workout.upsert with `splitDayId` (a rename) on the date sets `chosenDayId` too; null leaves
+ *   next up as it was, and a later set does not record a day again.
  * - workout.upsert / workout.delete (any date) change the running workout by the server's rule:
  *   the one started last runs (reduceWorkouts). Finished ones are not in a bootstrap.
  * - `week.gymDates` (the streak) follows the sets: a set.upsert adds its date when it falls
@@ -153,6 +155,16 @@ export function applyMutations(
   /** Exercises whose sets on the date a queued, unanswered mutation changed (see reflagFirstDays). */
   const changed = new Set<string>();
 
+  const running = boot.workout;
+  /** The day was given up by a rename (the server has it stored as none): no set records one. */
+  let noDay = running?.kind === 'weights' && running.name != null && running.date === boot.date;
+  const trained = (dayId: string) => {
+    splitDays = splitDays.map((d) =>
+      d.id === dayId && (d.lastTrained === null || d.lastTrained < boot.date)
+        ? { ...d, lastTrained: boot.date, trainedBefore: d.lastTrained }
+        : d,
+    );
+  };
   const choose = (dayId: string | null) => {
     chosenDayId = dayId;
     if (dayId === null) return; // next up without a chosen day needs history only the server has
@@ -192,6 +204,17 @@ export function applyMutations(
         if (m.date === boot.date) choose(m.splitDayId);
         break;
       }
+      case 'workout.upsert': {
+        const { kind, startedAt, splitDayId } = m.workout;
+        if (kind !== 'weights' || splitDayId === undefined) break;
+        if (todayIn(boot.profile.timeZone, new Date(startedAt)) !== boot.date) break;
+        // The server follows only one of the user's training days.
+        if (splitDayId && !splitDays.some((d) => d.id === splitDayId && !d.isRest)) break;
+        choose(splitDayId);
+        noDay = splitDayId === null;
+        if (splitDayId && todaySets.length > 0) trained(splitDayId);
+        break;
+      }
       case 'set.upsert': {
         const s = m.set;
         const at = todaySets.findIndex((x) => x.id === s.id);
@@ -212,18 +235,11 @@ export function applyMutations(
         const dto: SetDto = { ...s, prKind: flags.prKind, firstLog: flags.firstLog };
         const wasEmpty = todaySets.length === 0;
         todaySets = at >= 0 ? todaySets.map((x, i) => (i === at ? dto : x)) : [...todaySets, dto];
-        if (wasEmpty && chosenDayId === null && nextUpOut.dayId !== null) {
+        if (wasEmpty && !noDay && chosenDayId === null && nextUpOut.dayId !== null) {
           const day = nextUpOut.isRest ? nextUpOut.trainAnyway : nextUpOut.dayId;
           if (day) choose(day);
         }
-        if (chosenDayId) {
-          const id = chosenDayId;
-          splitDays = splitDays.map((d) =>
-            d.id === id && (d.lastTrained === null || d.lastTrained < boot.date)
-              ? { ...d, lastTrained: boot.date }
-              : d,
-          );
-        }
+        if (chosenDayId) trained(chosenDayId);
         break;
       }
     }

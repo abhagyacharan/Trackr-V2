@@ -299,6 +299,84 @@ describe('applyMutations', () => {
   });
 });
 
+describe('applyMutations: a rename', () => {
+  const day = (name: string, position: number, isRest = false) => ({
+    id: vid(),
+    name,
+    isRest,
+    position,
+    exerciseIds: [],
+    lastTrained: null,
+  });
+  const [push, pull, rest] = [day('Push', 0), day('Pull', 1), day('Rest', 2, true)];
+  const ex = exercise();
+  const boot = bootstrap({
+    splitDays: [push, pull, rest],
+    chosenDayId: push.id,
+    nextUp: { dayId: push.id, isRest: false, trainAnyway: null },
+    exercises: [ex],
+    todaySets: [setDto({ exerciseId: ex.id, loggedAt: at(10) })],
+  });
+  const rename = (splitDayId: string | null | undefined, startedAt = at(9)): Mutation => ({
+    type: 'workout.upsert',
+    mid: vid(),
+    workout: {
+      id: vid(),
+      kind: 'weights',
+      name: 'Full body',
+      startedAt,
+      endedAt: at(11),
+      pauses: [],
+      ...(splitDayId === undefined ? {} : { splitDayId }),
+    },
+  });
+
+  it('moves the day to another split day, or gives it up without moving next up', () => {
+    const moved = applyMutations(boot, [rename(pull.id)]);
+    expect(moved).toMatchObject({ chosenDayId: pull.id, nextUp: { dayId: pull.id } });
+    expect(moved.splitDays[1].lastTrained).toBe(DATE);
+    expect(applyMutations(boot, [rename(null)])).toMatchObject({
+      chosenDayId: null,
+      nextUp: { dayId: push.id },
+    });
+  });
+
+  it('does nothing without a day, on another date, or for a day that is not a training day', () => {
+    for (const m of [
+      rename(undefined),
+      rename(pull.id, '2026-12-01T09:00:00.000Z'),
+      rename(rest.id),
+      rename(vid()),
+    ]) {
+      expect(applyMutations(boot, [m]).chosenDayId).toBe(push.id);
+    }
+  });
+
+  it('a first set after it does not record the day, also once the server has the rename', () => {
+    const empty = { ...boot, chosenDayId: null, todaySets: [] };
+    const first = upsert({
+      id: vid(),
+      exerciseId: ex.id,
+      date: DATE,
+      weightG: 60_000,
+      reps: 5,
+      loggedAt: at(10),
+    });
+    expect(applyMutations(empty, [first]).chosenDayId).toBe(push.id);
+    expect(applyMutations(empty, [rename(null), first]).chosenDayId).toBeNull();
+    const workout = {
+      id: vid(),
+      kind: 'weights' as const,
+      name: 'Full body',
+      date: DATE,
+      startedAt: at(9),
+      endedAt: null,
+      pauses: [],
+    };
+    expect(applyMutations({ ...empty, workout }, [first]).chosenDayId).toBeNull();
+  });
+});
+
 describe('applyMutations: habit ticks', () => {
   const habit = (over: { id?: string; doneToday?: boolean } = {}) => ({
     id: over.id ?? vid(),

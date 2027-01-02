@@ -10,6 +10,8 @@ import { formatDay } from '@/modules/today/format-date';
 import { bestSet, setText } from '@/modules/today/summary';
 import type { ExerciseDto, SetDto } from '@/modules/today/types';
 import { pausedMs } from './clock';
+import { isCountedPr } from './local';
+import { heartParts } from './steady-cardio';
 import { WORKOUT_TITLES } from './titles';
 import type { Pause, WorkoutKind, WorkoutRow, WorkoutSummary } from './types';
 
@@ -42,12 +44,11 @@ const NOUN: Record<Exclude<WorkoutKind, 'weights'>, string> = {
   other: 'activity of this kind',
 };
 
+/** Called by more than its kind: a split day, or the user's own name. */
+const isNamed = (w: WorkoutRow): boolean => w.title !== WORKOUT_TITLES[w.kind];
+
 const nounOf = (w: WorkoutRow): string =>
-  w.kind !== 'weights'
-    ? NOUN[w.kind]
-    : w.title === WORKOUT_TITLES.weights
-      ? 'weight training session'
-      : w.title;
+  isNamed(w) ? w.title : w.kind === 'weights' ? 'weight training session' : NOUN[w.kind];
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const minutes = (ms: number) => Math.round(ms / 60_000);
@@ -79,13 +80,37 @@ function inSentence(name: string): string {
 function prReason(s: SummaryInput, units: Units): Reason | null {
   if (s.workout.prs === 0) return null;
   const named = liftRows(s).flatMap((r) => {
-    const best = bestSet(r.sets.filter((x) => x.prKind !== null));
+    const best = bestSet(r.sets.filter(isCountedPr));
     return best ? [`${inSentence(r.name)}, ${setText(best, r.exercise.kind, units)}`] : [];
   });
   const count = plural(s.workout.prs, 'PR');
   if (named.length === 0) return [b(count)];
   const more = named.length > 2 ? ` and ${plural(named.length - 2, 'more lift')}` : '';
   return [b(`${count}:`), t(` ${named.slice(0, 2).join('; ')}${more}`)];
+}
+
+/** How many lifts were logged for the first time: they have nothing to beat yet, so no PR. */
+export const newLifts = (s: Pick<WorkoutSummary, 'sets' | 'exercises'>): number =>
+  liftRows(s).filter((r) => r.sets.every((x) => x.firstLog)).length;
+
+/** "6 new lifts. Next time, each has a number to beat". */
+function newLiftsReason(s: SummaryInput): Reason | null {
+  const n = newLifts(s);
+  if (n === 0) return null;
+  return [
+    b(`${plural(n, 'new lift')}.`),
+    t(` Next time, ${n === 1 ? 'it' : 'each'} has a number to beat`),
+  ];
+}
+
+/** "15 minutes of steady cardio after your sets, 146 bpm on average". */
+function cardioReason(s: SummaryInput): Reason | null {
+  const cardio = heartParts(s)?.cardio;
+  if (!cardio) return null;
+  return [
+    b(`${durationSpoken(minutes(cardio.to - cardio.from))} of steady cardio`),
+    t(` after your sets, ${cardio.avg} bpm on average`),
+  ];
 }
 
 /** "225 kg more in total than Mon 30 Nov, in 4 minutes less". */
@@ -164,11 +189,7 @@ const lengthText = (w: WorkoutRow): string => {
 
 /** What was done, inside a sentence: "running", "Push", "weight training". */
 const activityWord = (w: WorkoutRow): string =>
-  w.kind === 'other'
-    ? 'activity'
-    : w.kind === 'weights' && w.title !== WORKOUT_TITLES.weights
-      ? w.title
-      : w.title.toLowerCase();
+  isNamed(w) ? w.title : w.kind === 'other' ? 'activity' : w.title.toLowerCase();
 
 /** "32 minutes of running", "1 hour 4 minutes of Push". */
 const lengthTitle = (w: WorkoutRow): string => `${lengthText(w)} of ${activityWord(w)}`;
@@ -185,10 +206,11 @@ function lengthReason(now: WorkoutRow, prev: WorkoutRow): Reason {
 }
 
 /**
- * How it went, by the spec's rules (first match): no earlier one of the same kind (and split
- * day): `first`; a PR or the total up 5 % or more: `better`; down 5 % or more: `lighter`; else
+ * How it went, by the spec's rules (first match): no earlier one of the same kind and name:
+ * `first`; a PR or the total up 5 % or more: `better`; down 5 % or more: `lighter`; else
  * `same`; other kinds: `plain`, the length and the difference. Under it at most three reasons:
- * the PRs, the comparison, then that morning's Ready.
+ * the PRs (else the new lifts), the comparison, steady cardio after the sets, then that morning's
+ * Ready.
  * Weights with no set logged, now or last time: `plain`, there is nothing to compare.
  * The comparison multiplies, so a previous total of 0 never divides: any weight after none is
  * up, none after none is the same.
@@ -203,29 +225,35 @@ export function howItWent(summary: SummaryInput, opts: { units?: Units } = {}): 
     title,
     reasons: reasons.filter((r) => r !== null).slice(0, MAX_REASONS),
   });
-  const prs = weights ? prReason(summary, units) : null;
+  const news = weights ? newLiftsReason(summary) : null;
+  const prs = weights ? (prReason(summary, units) ?? news) : null;
+  const cardio = cardioReason(summary);
   const ready = readyReason(summary.ready);
 
   if (!prev) {
-    if (summary.previousUnknown) return went('plain', lengthTitle(w), prs, ready);
+    if (summary.previousUnknown) return went('plain', lengthTitle(w), prs, cardio, ready);
     const length: Reason | null = weights ? null : [b(lengthText(w)), t(` of ${activityWord(w)}`)];
-    const next: Reason = [t('Next time, this compares the two sessions')];
-    return went('first', `Your first timed ${noun}`, prs ?? length, next, ready);
+    // The new lifts say it already.
+    const next: Reason | null =
+      prs !== null && prs === news ? null : [t('Next time, this compares the two sessions')];
+    return went('first', `Your first timed ${noun}`, prs ?? length, next, cardio, ready);
   }
   if (!weights) return went('plain', lengthTitle(w), lengthReason(w, prev), ready);
 
   if (w.sets === 0) return went('plain', lengthTitle(w), [b('No sets logged')], ready);
-  if (prev.sets === 0) return went('plain', lengthTitle(w), prs, ready);
+  if (prev.sets === 0) return went('plain', lengthTitle(w), prs, cardio, ready);
 
   const total = totalReason(w, prev, units);
   const up = w.totalG > prev.totalG && w.totalG * 100 >= prev.totalG * (100 + PCT);
   const down = w.totalG < prev.totalG && w.totalG * 100 <= prev.totalG * (100 - PCT);
-  if (w.prs > 0 || up) return went('better', `Stronger than your last ${noun}`, prs, total, ready);
+  if (w.prs > 0 || up) {
+    return went('better', `Stronger than your last ${noun}`, prs, total, cardio, ready);
+  }
   if (down) {
     const kept = keptWeights(summary) ? [t('No lift went below its last weight')] : null;
-    return went('lighter', `Lighter than your last ${noun}`, total, kept, ready);
+    return went('lighter', `Lighter than your last ${noun}`, total, kept, cardio, ready);
   }
-  return went('same', `About the same as your last ${noun}`, total, ready);
+  return went('same', `About the same as your last ${noun}`, total, news, cardio, ready);
 }
 
 export type LiftRow = {
@@ -237,6 +265,7 @@ export type LiftRow = {
   count: number;
   /** The last session before this one; null: first log. Its text as `best`. */
   last: { date: string; best: SetDto } | null;
+  /** Beat something: never on the lift's first day. */
   pr: boolean;
   /** In logged order. */
   sets: SetDto[];
@@ -258,7 +287,7 @@ export function liftRows(summary: Pick<WorkoutSummary, 'sets' | 'exercises'>): L
         best,
         count: sets.length,
         last: lastBest ? { date: exercise.lastSession!.date, best: lastBest } : null,
-        pr: sets.some((s) => s.prKind !== null),
+        pr: sets.some(isCountedPr),
         sets,
       },
     ];

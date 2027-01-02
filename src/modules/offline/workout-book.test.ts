@@ -153,6 +153,89 @@ describe('offline and across a reload', () => {
   });
 });
 
+describe('rename', () => {
+  const split = (names: string[]) =>
+    names.map((name, position) => ({
+      id: vid(),
+      name,
+      isRest: false,
+      position,
+      exerciseIds: [],
+      lastTrained: null,
+    }));
+
+  it('works offline while it runs, survives Finish, Undo and a reload, and reaches the server', async () => {
+    const p = phone();
+    const [push, pull] = split(['Push', 'Pull']);
+    p.server.boot = {
+      exercises: [bench],
+      splitDays: [push, pull],
+      nextUp: { dayId: push.id, isRest: false, trainAnyway: null },
+    };
+    const e = p.make();
+    await settle(e);
+    p.state.online = false;
+    const { id } = await e.workouts.start('weights');
+    expect(e.workouts.view().title).toBe('Push');
+    expect(await e.workouts.rename(id, 'Full body', null)).toBe(true);
+    expect(e.workouts.view().title).toBe('Full body');
+    // The first set does not make the day Push again.
+    p.clock('18:10:00');
+    log(e);
+    expect(e.view(DATE).data).toMatchObject({ chosenDayId: null, nextUp: { dayId: push.id } });
+
+    p.clock('18:40:00');
+    await e.workouts.finish();
+    await e.workouts.rename(id, 'Back and arms', null);
+    await e.workouts.undoFinish(id);
+    expect(running(e)).toMatchObject({ endedAt: null, name: 'Back and arms' });
+    await e.workouts.finish();
+    await e.workouts.rename(id, 'Pull', pull.id);
+    expect(e.view(DATE).data).toMatchObject({ chosenDayId: pull.id });
+    expect(e.workouts.rows().rows[0]).toMatchObject({ id, title: 'Pull' });
+    await e.flushWrites();
+    await e.close();
+
+    const e2 = p.make();
+    await e2.ready;
+    expect(e2.workouts.rows().rows[0]).toMatchObject({ id, title: 'Pull' });
+    p.state.online = true;
+    await settle(e2);
+    expect(p.server.workouts.get(id)).toMatchObject({ name: 'Pull', endedAt: at('18:40') });
+    expect(upserts(p.server.sent).map((w) => w.splitDayId)).toEqual([
+      undefined,
+      null,
+      undefined,
+      null,
+      undefined,
+      undefined,
+      pull.id,
+    ]);
+    // New times keep the name.
+    await e2.workouts.setTimes(id, at('17:50'), at('18:40'));
+    await settle(e2);
+    expect(p.server.workouts.get(id)).toMatchObject({ name: 'Pull', startedAt: at('17:50') });
+    await e2.close();
+  });
+
+  it('leaves the split day to another session of the date, and an unknown one alone', async () => {
+    const p = await offlinePhone();
+    const a = await p.e.workouts.start('weights');
+    p.clock('18:20:00');
+    await p.e.workouts.finish();
+    expect(p.e.workouts.sharesDay(a)).toBe(false);
+    p.clock('19:00:00');
+    const b = await p.e.workouts.start('weights');
+    expect(p.e.workouts.sharesDay(a)).toBe(true);
+    await p.e.workouts.rename(a.id, 'Full body', null);
+    expect(upserts(p.e.overlay()).at(-1)).not.toHaveProperty('splitDayId');
+    // The first one has its own name now, so the day is the second one's.
+    expect(p.e.workouts.sharesDay(b)).toBe(false);
+    expect(await p.e.workouts.rename(vid(), 'Arms')).toBe(false);
+    await p.e.close();
+  });
+});
+
 describe('setTimes', () => {
   it('changes a finished one; refuses nonsense, an unknown id, and a start in the future', async () => {
     const p = await offlinePhone();

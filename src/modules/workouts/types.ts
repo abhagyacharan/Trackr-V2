@@ -1,5 +1,6 @@
 // M8 workouts (spec m8-workouts "Contracts (frozen)"). Fields may be added; never renamed or
 // removed. Client-safe.
+import type { Muscle } from '@/modules/exercises/catalog';
 import type { ReadyDto } from '@/modules/insights/types';
 import type { ExerciseDto, SetDto } from '@/modules/today/types';
 
@@ -22,6 +23,11 @@ export type WorkoutDto = {
   /** Client-made UUIDv7. */
   id: string;
   kind: WorkoutKind;
+  /**
+   * The user's own name for it (Rename). Null: none. Left out of copies kept from before names
+   * existed: not known here. Added 2027-01-02.
+   */
+  name?: string | null;
   /** Floating date it started, YYYY-MM-DD (worked out by the server). */
   date: string;
   startedAt: string;
@@ -30,8 +36,13 @@ export type WorkoutDto = {
   pauses: Pause[];
 };
 
+export type MuscleSets = Partial<Record<Muscle | 'none', number>>;
+
 export type WorkoutRow = WorkoutDto & {
-  /** Weights: the split day recorded for the date, else "Weight training". Others: the kind. */
+  /**
+   * Its name. Without one, weights: the split day recorded for the date, else "Weight training";
+   * others: the kind.
+   */
   title: string;
   /** End (or now) minus start minus pauses. */
   activeMs: number;
@@ -39,8 +50,10 @@ export type WorkoutRow = WorkoutDto & {
   sets: number;
   /** Weight times reps in grams: both dumbbells counted, bodyweight exercises left out. */
   totalG: number;
-  /** Sets inside it with a PR. */
+  /** Sets inside it with a PR, a lift's first day left out (a first time has nothing to beat). */
   prs: number;
+  /** Sets per muscle group; `none`: exercises without one. Added 2027-01-02. */
+  muscles?: MuscleSets;
   avgBpm: number | null;
 };
 
@@ -63,7 +76,7 @@ export type WorkoutHeart = {
 
 export type WorkoutSummary = {
   workout: WorkoutRow;
-  /** The last finished one before it of the same kind (and split day, for weights). */
+  /** The last finished one before it of the same kind and title. */
   previous: WorkoutRow | null;
   /** Ready on its date; null without a sleep or heart grant. */
   ready: ReadyDto | null;
@@ -71,6 +84,11 @@ export type WorkoutSummary = {
   sets: SetDto[];
   /** The exercises of `sets`, by name; `lastSession` is before the workout's date. */
   exercises: ExerciseDto[];
+  /**
+   * Per exercise of `sets`, rep count → heaviest weight_g over every set ever, later ones
+   * included: what "next, try" has to beat. Added 2027-01-02.
+   */
+  bests?: Record<string, Record<number, number>>;
   heart: WorkoutHeart;
 };
 

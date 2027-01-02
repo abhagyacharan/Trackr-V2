@@ -6,7 +6,7 @@ import { signUpOnboarded } from './helpers';
 /**
  * M8 workouts (spec m8-workouts): start an activity, train, finish and read its summary, also
  * with no network; the bar on the other tabs; heart rate from the faked Health API on the sets;
- * edit times and delete; another user's activity is a plain 404. The fake's control state is
+ * edit times and delete; another name, which next up follows; another user's activity is a plain 404. The fake's control state is
  * global, so this file only uses its defaults (a reading every 5 seconds).
  */
 async function setUp(page: Page, baseURL: string) {
@@ -66,6 +66,23 @@ async function logSet(page: Page, phone: boolean) {
 
 const idIn = (page: Page) => new URL(page.url()).pathname.split('/').pop()!;
 const SUMMARY_URL = /\/activity\/[0-9a-f-]{36}$/;
+
+/** More, then Rename, by keyboard or by press; answers the open sheet. */
+async function openRename(page: Page, keyboard = false) {
+  await button(page, 'More').click();
+  const item = page.getByRole('menuitem', { name: 'Rename' });
+  await expect(item).toBeVisible();
+  if (keyboard) {
+    await page.keyboard.press('ArrowDown');
+    await expect(item).toBeFocused();
+    await page.keyboard.press('Enter');
+  } else {
+    await item.click();
+  }
+  const sheet = page.getByRole('dialog', { name: 'Rename' });
+  await expect(sheet.getByRole('button', { name: 'Save name' })).toBeVisible();
+  return sheet;
+}
 
 type Summary = {
   data: {
@@ -193,13 +210,83 @@ test('offline: start, log, close the app, finish and read the summary; it syncs 
   await again.reload();
   await expect(heading(again, 'Push')).toBeVisible();
   await expect(again.getByText('60 × 5').locator('visible=true').first()).toBeVisible();
+  // A new name needs no network either.
+  const sheet = await openRename(again);
+  await sheet.getByRole('radio', { name: 'Full body' }).click();
+  await sheet.getByRole('button', { name: 'Save name' }).click();
+  await expect(heading(again, 'Full body')).toBeVisible();
 
   await context.setOffline(false);
   await expect
     .poll(async () => (await summary(again, id))?.workout.endedAt ?? null, { timeout: 20_000 })
     .not.toBeNull();
   const got = (await summary(again, id))!;
-  expect(got.workout).toMatchObject({ title: 'Push', sets: 1 });
+  expect(got.workout.sets).toBe(1);
+  await expect.poll(async () => (await summary(again, id))?.workout.title).toBe('Full body');
+  await expect.poll(() => nextUp(again)).toEqual({ chosen: null, next: 'Push' });
+});
+
+/** Next up on the server, by name. */
+const nextUp = async (page: Page) => {
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(Date.now());
+  const res = await page.request.get(`/api/today?date=${date}`);
+  const { data } = (await res.json()) as {
+    data: {
+      chosenDayId: string | null;
+      nextUp: { dayId: string | null };
+      splitDays: { id: string; name: string }[];
+    };
+  };
+  const name = (id: string | null) => data.splitDays.find((d) => d.id === id)?.name ?? null;
+  return { chosen: name(data.chosenDayId), next: name(data.nextUp.dayId) };
+};
+
+test('rename: another split day while training, Full body after it, and own words', async ({
+  page,
+  baseURL,
+}, info) => {
+  await setUp(page, baseURL!);
+  await page.goto('/activity');
+  await start(page);
+  await logSet(page, info.project.name === 'phone');
+
+  // While training: it was the Pull day after all.
+  let sheet = await openRename(page, true);
+  await expect(sheet.getByRole('radio', { name: 'Push' })).toBeChecked();
+  await expectAxeClean(page);
+  await sheet.getByRole('radio', { name: 'Pull' }).click();
+  await expect(sheet.getByTestId('rename-note')).toContainText('Legs is next');
+  await sheet.getByRole('button', { name: 'Save name' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(heading(page, 'Pull')).toBeVisible();
+  await expect.poll(async () => (await nextUp(page)).chosen).toBe('Pull');
+
+  await finish(page);
+  await expect(page).toHaveURL(SUMMARY_URL);
+  const id = idIn(page);
+  await expect(page.getByText('Your first timed Pull').locator('visible=true')).toBeVisible();
+
+  // On the summary: every muscle, so no day of the split, and the split has not moved.
+  sheet = await openRename(page);
+  await sheet.getByRole('radio', { name: 'Full body' }).click();
+  await expect(sheet.getByTestId('rename-note')).toContainText('Push is next');
+  await sheet.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Renamed to Full body. Push is next')).toBeVisible();
+  await expect(heading(page, 'Full body')).toBeVisible();
+  await expect.poll(async () => (await summary(page, id))?.workout.title).toBe('Full body');
+  await expect.poll(() => nextUp(page)).toEqual({ chosen: null, next: 'Push' });
+  await expectAxeClean(page);
+
+  // Own words, kept after a reload; Today still has the set.
+  sheet = await openRename(page);
+  await sheet.getByRole('textbox', { name: 'Or your own name' }).fill('  Back and arms ');
+  await sheet.getByRole('button', { name: 'Save name' }).click();
+  await expect(heading(page, 'Back and arms')).toBeVisible();
+  await expect.poll(async () => (await summary(page, id))?.workout.title).toBe('Back and arms');
+  await page.reload();
+  await expect(heading(page, 'Back and arms')).toBeVisible();
+  await page.goto('/today');
+  await expect(page.getByText('60 × 5').locator('visible=true').first()).toBeVisible();
 });
 
 test('deleting keeps the sets; a missing or another user’s activity is the same 404', async ({

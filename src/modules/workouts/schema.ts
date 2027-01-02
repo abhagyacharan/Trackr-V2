@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { WORKOUT_KINDS } from './types';
 
 export const MAX_PAUSES = 200;
+export const MAX_NAME = 40;
 
 /** ISO 8601 with an offset or Z, like a set's loggedAt. */
 const Instant = z.iso.datetime({ offset: true });
@@ -20,6 +21,14 @@ function pausesInOrder(pauses: { from: string; to: string | null }[]): boolean {
   });
 }
 
+/** A name is one line of text: control characters are refused (Postgres cannot store them all). */
+const Name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_NAME)
+  .regex(/^\P{Cc}*$/u);
+
 /**
  * The whole state of a workout. Only broken input is refused here; the server clips pauses to
  * the workout, closes an open one at the finish and caps the finish at 24 hours.
@@ -28,6 +37,14 @@ export const WorkoutInput = z
   .object({
     id: z.uuidv7(),
     kind: z.enum(WORKOUT_KINDS),
+    /** Left out (an older app): the stored name stays. Null: no name of its own. */
+    name: Name.nullable().optional(),
+    /**
+     * Sent only with a rename of weight training: the split day its date now counts as, null for
+     * none, so next up stays where it was. Left out: the day is not touched. Not followed when
+     * the day is not the user's or another session of that date is named by it.
+     */
+    splitDayId: z.uuid().nullable().optional(),
     startedAt: Instant,
     endedAt: Instant.nullable(),
     pauses: z

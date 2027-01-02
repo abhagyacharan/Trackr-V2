@@ -188,14 +188,19 @@ export async function lastTrainingBefore(
   return row ? { date: row.date, splitDayId: row.splitDayId! } : null;
 }
 
-/** Per split day, the latest gym day on or before `date` it was done. */
+/** Per split day, the latest gym day on or before `date` it was done, and the one before that. */
 export async function lastTrainedByDay(
   q: Q,
   userId: string,
   date: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, { last: string; before: string | null }>> {
+  const newest = sql`array_agg(${workoutDay.date}::text order by ${workoutDay.date} desc)`;
   const rows = await q
-    .select({ splitDayId: workoutDay.splitDayId, last: sql<string>`max(${workoutDay.date})` })
+    .select({
+      splitDayId: workoutDay.splitDayId,
+      last: sql<string>`(${newest})[1]`,
+      before: sql<string | null>`(${newest})[2]`,
+    })
     .from(workoutDay)
     .where(
       and(
@@ -206,7 +211,7 @@ export async function lastTrainedByDay(
       ),
     )
     .groupBy(workoutDay.splitDayId);
-  return new Map(rows.map((r) => [r.splitDayId!, String(r.last)]));
+  return new Map(rows.map(({ splitDayId, ...r }) => [splitDayId!, r]));
 }
 
 /**

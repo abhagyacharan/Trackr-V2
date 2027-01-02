@@ -20,9 +20,10 @@ export const MAX_SUMMARIES = 20;
 /** A cached list younger than this is not fetched again just to know the last session. */
 const WARM_MS = 60 * 60 * 1000;
 
-const dtoOf = ({ id, kind, date, startedAt, endedAt, pauses }: WorkoutDto): WorkoutDto => ({
+const dtoOf = ({ id, kind, name, date, startedAt, endedAt, pauses }: WorkoutDto): WorkoutDto => ({
   id,
   kind,
+  ...(name === undefined ? {} : { name }),
   date,
   startedAt,
   endedAt,

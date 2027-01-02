@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/sonner';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
+import { useOpenAfterMount } from '@/lib/use-open-after-mount';
 import { clockTime } from '@/modules/activity/components/format';
 import type { Units } from '@/modules/lifts/units';
 import { useToday } from '@/modules/offline/use-today';
@@ -26,12 +27,14 @@ import { useTodayDate } from '@/modules/today/use-today-date';
 import { activeMs, formatClock, isPaused, restMs } from '../clock';
 import { formatTotal } from '../summary';
 import type { WorkoutDto } from '../types';
+import { ActivityMenu, type ActivitySheet } from './activity-menu';
 import { DeleteSheet } from './delete-sheet';
 import { FinishSheet } from './finish-sheet';
 import { ACTIVITY_HREF, showSummary } from './running-address';
 import { BigClock, ClockText } from './running-clock';
 import { useTraining, useUnits, type Training } from './running-data';
-import { Pause, Play, Stop, Trash } from './running-icons';
+import { RenameSheet } from './rename-sheet';
+import { Pause, Play, Stop } from './running-icons';
 import { useLogging } from './running-log';
 import { StillGoing } from './running-still-going';
 
@@ -42,7 +45,7 @@ const PHONE_H =
 
 /**
  * 3c While training (spec m8-workouts §1, screen 3c): the running activity's clocks, pause,
- * finish and delete; for weight training also the day's lifts with the existing log sheet. The
+ * finish, rename and delete; for weight training also the day's lifts with the existing log sheet. The
  * clocks are worked out from saved times (running-clock.tsx), so closing Trackr never loses them.
  * Everything goes through the offline client; Finish asks first, then shows the summary in place, with Undo.
  */
@@ -183,23 +186,25 @@ function Running({
 }) {
   const training = useTraining(w, today);
   const logging = useLogging(today);
-  const [deleting, setDeleting] = React.useState(false);
+  const [sheet, setSheet] = React.useState<ActivitySheet | null>(null);
+  const [opens, setOpens] = React.useState(0);
+  const renameOpen = useOpenAfterMount(opens, sheet === 'rename');
+  const close = (o: boolean) => {
+    if (!o) setSheet(null);
+  };
   const [finishing, setFinishing] = React.useState(false);
   const lifts = w.kind === 'weights';
   const paused = isPaused(w);
   const clock = { workout: w, training, lastSetAt, units, timeZone };
 
-  const trash = (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Delete activity"
-      aria-haspopup="dialog"
+  const menu = (
+    <ActivityMenu
       disabled={leaving}
-      onClick={() => setDeleting(true)}
-    >
-      <Trash />
-    </Button>
+      onPick={(next) => {
+        setOpens((n) => n + 1);
+        setSheet(next);
+      }}
+    />
   );
   const buttons = (panel: boolean) => {
     const tone = panel && 'light:bg-surface';
@@ -250,7 +255,7 @@ function Running({
       <ShellPanel>
         <div className="flex items-center justify-between gap-2">
           <h1 className={PANEL_H}>{title}</h1>
-          {trash}
+          {menu}
         </div>
         <Clocks {...clock} panel />
         {lifts ? <Facts {...clock} panel /> : null}
@@ -258,7 +263,7 @@ function Running({
       </ShellPanel>
 
       <PhoneHeader title={title} back="Back, keeps running">
-        {trash}
+        {menu}
       </PhoneHeader>
       {offline ? <OfflineLine sets={day.pendingIds.size} show="phone" /> : null}
       {notes}
@@ -301,10 +306,17 @@ function Running({
       {logging.sheets}
       <DeleteSheet
         running
-        open={deleting && !leaving}
-        onOpenChange={setDeleting}
+        open={sheet === 'delete' && !leaving}
+        onOpenChange={close}
         sets={training.sets}
         onDelete={onDelete}
+      />
+      <RenameSheet
+        key={opens}
+        open={renameOpen && !leaving}
+        onOpenChange={close}
+        workout={{ id: w.id, kind: w.kind, date: w.date, title }}
+        today={today}
       />
       <FinishSheet
         open={finishing && !leaving}
@@ -321,7 +333,7 @@ function Running({
         endAt={endAt}
         keptAt={keptAt}
         timeZone={timeZone}
-        quiet={leaving || deleting || finishing || logging.isOpen}
+        quiet={leaving || sheet !== null || finishing || logging.isOpen}
         onEnd={onFinish}
         onKeep={onKeep}
       />

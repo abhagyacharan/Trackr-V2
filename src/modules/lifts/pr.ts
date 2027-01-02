@@ -68,7 +68,7 @@ export function badgeSetIds(
  * 12. That is the least such a set proves, so 60 × 15 ranks above 60 × 10 (84 against 80) without
  * trusting Epley where it is off. Never shown or stored: `e1rmG` stays null past 12 reps.
  */
-const rankG = (weightG: number, reps: number): number =>
+export const rankG = (weightG: number, reps: number): number =>
   e1rmG(weightG, Math.min(reps, E1RM_MAX_REPS))!;
 
 /** The best of the sets before: rep count → heaviest weight_g at that count. */

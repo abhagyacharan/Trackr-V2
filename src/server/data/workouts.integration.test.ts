@@ -4,7 +4,15 @@ import { HEART_SCOPE } from '@/modules/activity/scopes';
 import type { Mutation } from '@/modules/sync/schema';
 import { addDays } from '@/modules/today/dates';
 import { db } from '@/server/db';
-import { googleConnection, liftSet, profile, workout, workoutHeart } from '@/server/db/schema';
+import {
+  googleConnection,
+  liftSet,
+  profile,
+  workout,
+  workoutDay,
+  workoutHeart,
+} from '@/server/db/schema';
+import { renameTo } from '@/modules/workouts/rename';
 import { WorkoutCursor } from '@/modules/workouts/schema';
 import { cleanup } from '../../../tests/setup/auth-kit';
 import {
@@ -385,6 +393,155 @@ describe('ownership', () => {
   });
 });
 
+describe('rename', () => {
+  const dayOf = async (userId: string, date = DAY) =>
+    (
+      await db
+        .select({ id: workoutDay.splitDayId })
+        .from(workoutDay)
+        .where(and(eq(workoutDay.userId, userId), eq(workoutDay.date, date)))
+    )[0]?.id;
+  const rowOf = async (userId: string, id: string) =>
+    (await listWorkouts(userId, null, NOW)).items.find((w) => w.id === id)!;
+
+  /** A finished session on DAY with one set, recorded as Push. */
+  async function trained() {
+    const u = await user();
+    const bench = await addExercise(u, 'Bench press');
+    const [push, pull, legs] = await addSplit(u, [
+      { name: 'Push' },
+      { name: 'Pull' },
+      { name: 'Legs' },
+    ]);
+    const w = m.workout({ startedAt: at('10:00'), endedAt: at('11:00') });
+    await apply(u, [
+      m.upsert({ exerciseId: bench, date: DAY, weightG: 60_000, reps: 5, loggedAt: at('10:10') }),
+      w,
+    ]);
+    expect(await dayOf(u)).toBe(push);
+    const rename = (name: string | null, splitDayId?: string | null) =>
+      m.workout({ ...w.workout, name, ...(splitDayId === undefined ? {} : { splitDayId }) });
+    const next = async () =>
+      (await getTodayBootstrap(u, addDays(DAY, 1), new Date(`${addDays(DAY, 1)}T08:00:00Z`))).nextUp
+        .dayId;
+    return { u, bench, push, pull, legs, w, rename, next };
+  }
+
+  it('a name outside the split leaves next up where it was; another split day moves it', async () => {
+    const { u, push, pull, legs, w, rename, next } = await trained();
+    expect(await next()).toBe(pull);
+
+    const { splitDays } = await getTodayBootstrap(u, DAY, NOW);
+    const input = { kind: 'weights', title: 'Push', date: DAY, sharesDay: false } as const;
+    const said = renameTo({ ...input, days: splitDays, name: 'Full body' });
+    expect(said.note).toContain('Push stays next');
+
+    await apply(u, [rename(said.name, said.splitDayId)]);
+    expect(await rowOf(u, w.workout.id)).toMatchObject({ name: 'Full body', title: 'Full body' });
+    expect(await dayOf(u)).toBeNull();
+    expect(await next()).toBe(push);
+
+    // Another set that day does not record Push again.
+    await apply(u, [
+      m.upsert({
+        exerciseId: await addExercise(u, 'Squat'),
+        date: DAY,
+        weightG: 80_000,
+        reps: 5,
+        loggedAt: at('10:30'),
+      }),
+    ]);
+    expect(await dayOf(u)).toBeNull();
+
+    const change = rename('Pull', pull);
+    await apply(u, [change, change]); // a replay is harmless
+    expect((await rowOf(u, w.workout.id)).title).toBe('Pull');
+    expect(await next()).toBe(legs);
+  });
+
+  it('the sheet says the next up the server then has, also after the same day twice', async () => {
+    const { u, bench, push, pull, w, rename, next } = await trained();
+    const before = addDays(DAY, -2);
+    await apply(u, [
+      m.choose(before, push),
+      m.upsert({ exerciseId: bench, date: before, weightG: 50_000, reps: 5 }),
+    ]);
+    const { splitDays } = await getTodayBootstrap(u, DAY, NOW);
+    expect(splitDays[0]).toMatchObject({ lastTrained: DAY, trainedBefore: before });
+    expect(splitDays[1]).toMatchObject({ lastTrained: null, trainedBefore: null });
+    const input = { kind: 'weights', title: 'Push', date: DAY, sharesDay: false } as const;
+    const said = renameTo({ ...input, days: splitDays, name: 'Full body' });
+    expect(said.toast).toBe('Renamed to Full body. Pull is next');
+    await apply(u, [rename(said.name, said.splitDayId)]);
+    expect(await next()).toBe(pull);
+    expect((await rowOf(u, w.workout.id)).title).toBe('Full body');
+  });
+
+  it('an older app, which sends no name, keeps it; the heart rate stays too', async () => {
+    const { u, push, w, rename } = await trained();
+    await addHeart(u, w.workout.id);
+    await apply(u, [rename('Full body'), w]);
+    expect(await rowOf(u, w.workout.id)).toMatchObject({ title: 'Full body', avgBpm: 118 });
+    // No split day was sent: the day is not touched.
+    expect(await dayOf(u)).toBe(push);
+    await apply(u, [rename(null)]);
+    expect((await rowOf(u, w.workout.id)).title).toBe('Push');
+  });
+
+  it('leaves the day alone when another session of it is named by the split', async () => {
+    const { u, push, w, rename } = await trained();
+    const evening = m.workout({ startedAt: at('18:00'), endedAt: at('19:00') });
+    await apply(u, [evening, rename('Full body', null)]);
+    expect((await rowOf(u, w.workout.id)).title).toBe('Full body');
+    expect((await rowOf(u, evening.workout.id)).title).toBe('Push');
+    expect(await dayOf(u)).toBe(push);
+  });
+
+  it('keeps the name and not the day for a split day of someone else, a Rest day or a missing one', async () => {
+    const { u, push, w, rename } = await trained();
+    const other = await user();
+    const [theirs] = await addSplit(other, [{ name: 'Pull' }]);
+    for (const id of [theirs, uuidv7()]) {
+      await apply(u, [rename('Pull', id)]);
+      expect((await rowOf(u, w.workout.id)).title).toBe('Pull');
+      expect(await dayOf(u)).toBe(push);
+    }
+    // And B cannot rename A's.
+    expect(await errorsOf(other, rename('Mine', theirs))).toEqual(['not_found']);
+    expect((await rowOf(u, w.workout.id)).title).toBe('Pull');
+    expect(await dayOf(other)).toBeUndefined();
+  });
+
+  it('refuses a name that is empty, too long or more than one line', async () => {
+    const { u, rename } = await trained();
+    for (const name of ['', '   ', 'x'.repeat(41), 'a\nb', 'a\u0000b']) {
+      expect(await errorsOf(u, rename(name)), JSON.stringify(name)).toEqual(['invalid']);
+    }
+    await apply(u, [rename(`  ${'x'.repeat(40)}  `)]);
+  });
+
+  it('compares sessions of the same name only, in any case', async () => {
+    const u = await user();
+    const session = (day: string, over: object) =>
+      m.workout({ startedAt: at('10:00', day), endedAt: at('11:00', day), ...over });
+    const full = session('2026-12-10', { name: 'full body' });
+    const plain = session('2026-12-11', {});
+    const walk = session('2026-12-12', { kind: 'walking' });
+    const mill = session('2026-12-13', { kind: 'walking', name: 'Treadmill' });
+    const full2 = session('2026-12-14', { name: 'Full body' });
+    const walk2 = session('2026-12-15', { kind: 'walking' });
+    const mill2 = session('2026-12-16', { kind: 'walking', name: 'Treadmill' });
+    await apply(u, [full, plain, walk, mill, full2, walk2, mill2]);
+    const previous = async (w: { workout: { id: string } }) =>
+      (await getWorkoutSummary(u, w.workout.id, NOW))?.previous?.id ?? null;
+    expect(await previous(full2)).toBe(full.workout.id);
+    expect(await previous(walk2)).toBe(walk.workout.id);
+    expect(await previous(mill2)).toBe(mill.workout.id);
+    expect(await previous(plain)).toBeNull();
+    expect(await previous(mill)).toBeNull();
+  });
+});
+
 describe('the running workout on Today', () => {
   it('is in the bootstrap of any date, and null once finished', async () => {
     const u = await user();
@@ -393,6 +550,7 @@ describe('the running workout on Today', () => {
     for (const date of [DAY, addDays(DAY, 1), '2026-12-01']) {
       expect((await getTodayBootstrap(u, date, NOW)).workout, date).toEqual({
         ...w.workout,
+        name: null,
         date: DAY,
       });
     }
@@ -451,15 +609,18 @@ describe('getWorkoutSummary', () => {
     ]);
     expect(s.workout).toEqual({
       ...w.workout,
+      name: null,
       date: DAY,
       title: 'Push',
       activeMs: 50 * 60_000,
       sets: 4,
       totalG: 62_500 * 5 + 2 * 12_000 * 10 + 50_000 * 10,
-      prs: s.sets.filter((x) => x.prKind !== null).length,
+      // The best set of a lift's first day is stored as a PR, and not counted as one here.
+      prs: 2,
+      muscles: { none: 4 },
       avgBpm: null,
     });
-    expect(s.workout.prs).toBeGreaterThan(0);
+    expect(s.sets.filter((x) => x.prKind !== null)).toHaveLength(4);
     expect(s.previous).toMatchObject({
       id: prev.workout.id,
       title: 'Push',
@@ -473,6 +634,13 @@ describe('getWorkoutSummary', () => {
     // The same ExerciseDto as on Today.
     const today = await getTodayBootstrap(u, DAY, NOW);
     for (const e of s.exercises) expect(today.exercises).toContainEqual(e);
+    expect(s.bests).toEqual({
+      [bench]: { 4: 60_000, 5: 62_500, 10: 50_000 },
+      [curl]: { 10: 12_000 },
+      [dips]: { 8: 10_000 },
+    });
+    // On an older summary they hold what was lifted after it.
+    expect((await getWorkoutSummary(u, prev.workout.id, NOW))!.bests![bench][5]).toBe(62_500);
     expect(s.ready).toBeNull();
     expect(s.heart).toEqual({
       state: 'none',

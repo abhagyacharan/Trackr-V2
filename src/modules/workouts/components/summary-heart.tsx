@@ -12,6 +12,8 @@ import type { Units } from '@/modules/lifts/units';
 import { SectionHead } from '@/modules/progress/components/parts';
 import { setText } from '@/modules/today/summary';
 import { averageFall, setHeart } from '../heart-sets';
+import { isCountedPr } from '../local';
+import { heartParts } from '../steady-cardio';
 import type { WorkoutSummary } from '../types';
 import { HeartChart } from './heart-chart';
 import { ChevronLeft } from './running-icons';
@@ -181,9 +183,12 @@ function Readings({
   );
 }
 
-/** The line, and under it the chosen set with the buttons to the one before and after. */
+/**
+ * The line, and under it the chosen set with the buttons to the one before and after; then, when
+ * steady cardio followed the sets, how long each part took and its average.
+ */
 function Chart({
-  summary: { workout: w, sets, exercises, heart },
+  summary,
   units,
   timeZone,
 }: {
@@ -191,11 +196,14 @@ function Chart({
   units: Units;
   timeZone: string;
 }) {
+  const { workout: w, sets, exercises, heart } = summary;
+  const parts = heartParts(summary);
   const start = Date.parse(w.startedAt);
   const end = w.endedAt ?? new Date(start + heart.series.length * heart.stepS * 1000).toISOString();
   // The first PR, else the first set; a set that went (deleted, new times) falls back to that.
   const [chosenId, setChosenId] = React.useState<string | null>(null);
-  const badges = badgeSetIds(sets);
+  // A lift's first day has nothing to beat: no red here (the log sheet marked it when logged).
+  const badges = badgeSetIds(sets.filter(isCountedPr));
   const found = sets.findIndex((s) => s.id === chosenId);
   const index =
     found >= 0
@@ -211,6 +219,14 @@ function Chart({
   const exercise = exercises.find((e) => e.id === set?.exerciseId);
 
   const count = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
+  const length = (p: { from: number; to: number }) => Math.round((p.to - p.from) / 60_000);
+  const shown = parts
+    ? [
+        ...(length(parts.sets) > 0 ? [{ ...parts.sets, name: 'Sets', cardio: false }] : []),
+        { ...parts.cardio, name: 'Steady cardio', cardio: true },
+      ]
+    : [];
+  const then = parts ? `, then ${length(parts.cardio)} minutes of steady cardio` : '';
   const numbers = `average ${heart.avg ?? 'unknown'}, highest ${heart.max ?? 'unknown'}`;
   return (
     <>
@@ -225,11 +241,12 @@ function Chart({
           at: Date.parse(s.loggedAt) - start,
           pr: badges.has(s.id),
         }))}
+        parts={shown}
         selected={set ? index : null}
         onSelect={choose}
         summary={
           set
-            ? `Heart rate over the session, ${numbers}, with ${count} marked.`
+            ? `Heart rate over the session, ${numbers}, with ${count} marked${then}.`
             : `Heart rate during the activity, ${numbers}.`
         }
       />
@@ -266,6 +283,22 @@ function Chart({
             <ChevronRight />
           </StepButton>
         </div>
+      ) : null}
+      {shown.length ? (
+        <ul
+          data-testid="heart-parts"
+          className="mt-3 grid gap-[2px] border-t border-hairline pt-3 text-sm text-muted"
+        >
+          {shown.map((p) => (
+            <li key={p.name} className="flex justify-between gap-3">
+              <b className="text-ink">{p.name}</b>
+              <span>
+                {length(p)} min · <span className="font-bold text-act">{p.avg} bpm</span>
+                {p.cardio ? '' : ' average'}
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </>
   );

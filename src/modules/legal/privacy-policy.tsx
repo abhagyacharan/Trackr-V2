@@ -29,8 +29,9 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
             and the IP addresses that recently tried to sign in or sign up.
           </li>
           <li>
-            <b>Your training:</b> your lifts and sets, the activities you time (what, when and the
-            pauses), your split, your habits and your preferences, such as units and time zone.
+            <b>Your training:</b> your lifts and sets, the activities you time (what, when, the
+            pauses and the name you give one), your split, your habits and your preferences, such as
+            units and time zone.
           </li>
           <li>
             <b>Your Fitbit activity, sleep and heart, if you connect Fitbit:</b> steps, active

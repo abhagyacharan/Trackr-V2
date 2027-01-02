@@ -7,18 +7,13 @@ import { ArrowLeft } from '@/components/icons';
 import { ShellPanel } from '@/components/shell/shell-panel';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { ErrorCard } from '@/components/ui/error-card';
 import { FadeIn, SkeletonMark } from '@/components/ui/fade-in';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FOCUS } from '@/components/ui/styles';
 import { cn } from '@/lib/cn';
 import { useOpenAfterMount } from '@/lib/use-open-after-mount';
+import { nextTry } from '@/modules/lifts/next-try';
 import type { Units } from '@/modules/lifts/units';
 import { useToday } from '@/modules/offline/use-today';
 import { useWorkout, useWorkoutSummary } from '@/modules/offline/use-workouts';
@@ -28,25 +23,25 @@ import { setText } from '@/modules/today/summary';
 import { useTodayDate } from '@/modules/today/use-today-date';
 import { exerciseHeart } from '../heart-sets';
 import type { LocalSummary } from '../local';
-import { averageRestMs, formatTotal, howItWent, liftRows } from '../summary';
+import { averageRestMs, formatTotal, howItWent, liftRows, newLifts } from '../summary';
+import { ActivityMenu, type ActivitySheet } from './activity-menu';
 import { DeleteSheet } from './delete-sheet';
 import { EditTimesSheet } from './edit-times-sheet';
+import { RenameSheet } from './rename-sheet';
 import { ACTIVITY_HREF, HISTORY_HREF, showRunning } from './running-address';
 import { useUnits } from './running-data';
-import { Clock, Ellipsis, Trash } from './running-icons';
 import { SummaryHeart } from './summary-heart';
+import { SummaryMuscles } from './summary-muscles';
 import { fellText, lengthFact, restText, whenText } from './summary-text';
 
 const PANEL_H =
   'min-w-0 font-display text-2xl leading-[.9] font-black uppercase [overflow-wrap:anywhere]';
 
-type Sheet = 'edit' | 'delete';
-
 /**
  * 3d Summary (spec m8-workouts §2, screen 3d): how it went with its reasons, the totals, the
- * heart rate with the sets on it, and each lift next to last time. Right after Finish and
- * offline it is made on the phone; the server's answer replaces it without a jump. The menu
- * edits the times or deletes the activity (its sets stay).
+ * heart rate with the sets on it, the sets per muscle, and each lift next to last time and what to
+ * try next. Right after Finish and offline it is made on the phone; the server's answer replaces it
+ * without a jump. The menu renames it, edits the times or deletes the activity (its sets stay).
  */
 export function SummaryView({
   id,
@@ -70,9 +65,10 @@ export function SummaryView({
   const data = gone ?? read.data;
   const failed = useNoDataFailed(data !== null, read.status);
 
-  const [sheet, setSheet] = React.useState<Sheet | null>(null);
+  const [sheet, setSheet] = React.useState<ActivitySheet | null>(null);
   const [opens, setOpens] = React.useState(0);
   const editOpen = useOpenAfterMount(opens, sheet === 'edit');
+  const renameOpen = useOpenAfterMount(opens, sheet === 'rename');
 
   // Undo (or an address kept from before): it runs, so its page is 3c.
   const runs = workout.running?.id === id;
@@ -96,7 +92,7 @@ export function SummaryView({
 
   const w = data.workout;
   const offline = read.status === 'offline';
-  const open = (next: Sheet) => {
+  const open = (next: ActivitySheet) => {
     setOpens((n) => n + 1);
     setSheet(next);
   };
@@ -144,7 +140,7 @@ export function SummaryView({
   const weights = w.kind === 'weights';
   const lifts = data.sets.length > 0 ? <Lifts summary={data} units={units} today={today} /> : null;
   const when = whenText(w, today, timeZone);
-  const menu = <More onPick={open} />;
+  const menu = <ActivityMenu times onPick={open} />;
 
   return (
     <>
@@ -191,15 +187,23 @@ export function SummaryView({
                 refreshing={read.refreshing}
                 onRefresh={read.refresh}
               />
+              {weights ? <SummaryMuscles workout={w} previous={data.previous} /> : null}
             </div>
             {lifts ? <div className="xl:[&>section>div:first-child]:mt-0">{lifts}</div> : null}
           </div>
         </Frame>
       </FadeIn>
 
+      <RenameSheet
+        key={`rename-${opens}`}
+        open={renameOpen}
+        onOpenChange={close}
+        workout={w}
+        today={today}
+      />
       {w.endedAt !== null ? (
         <EditTimesSheet
-          key={opens}
+          key={`edit-${opens}`}
           open={editOpen}
           onOpenChange={close}
           workout={{ ...w, endedAt: w.endedAt }}
@@ -270,44 +274,20 @@ function Frame({
   );
 }
 
-/** More: Edit times, Delete activity. The sheet opens once the menu has given the focus back. */
-function More({ onPick }: { onPick: (sheet: Sheet) => void }) {
-  const picked = React.useRef<Sheet | null>(null);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="More">
-          <Ellipsis />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onCloseAutoFocus={() => {
-          if (picked.current) onPick(picked.current);
-          picked.current = null;
-        }}
-      >
-        <DropdownMenuItem onSelect={() => (picked.current = 'edit')}>
-          <Clock className="text-muted" />
-          Edit times
-        </DropdownMenuItem>
-        <DropdownMenuItem className="text-bad" onSelect={() => (picked.current = 'delete')}>
-          <Trash />
-          Delete activity
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Length, sets, total weight and PRs in one row. */
-function Totals({ summary: { workout: w }, units }: { summary: LocalSummary; units: Units }) {
+/**
+ * Length, sets, total weight and PRs in one row. Without a PR, the lifts logged for the first time.
+ */
+function Totals({ summary, units }: { summary: LocalSummary; units: Units }) {
+  const w = summary.workout;
+  const fresh = w.prs === 0 ? newLifts(summary) : 0;
   const length = lengthFact(w.activeMs);
   const facts = [
     { value: length.value, word: length.word },
     { value: String(w.sets), word: w.sets === 1 ? 'set' : 'sets' },
     { value: formatTotal(w.totalG, units), word: `${units} in total` },
-    { value: String(w.prs), word: w.prs === 1 ? 'PR' : 'PRs', pr: w.prs > 0 },
+    fresh > 0
+      ? { value: String(fresh), word: fresh === 1 ? 'new lift' : 'new lifts' }
+      : { value: String(w.prs), word: w.prs === 1 ? 'PR' : 'PRs', pr: w.prs > 0 },
   ];
   return (
     <div
@@ -331,7 +311,10 @@ function Totals({ summary: { workout: w }, units }: { summary: LocalSummary; uni
   );
 }
 
-/** Each lift's best set next to last time's, with its heart rate when there is a line for it. */
+/**
+ * Each lift's best set next to last time's, what to try next (next-try.ts), and its heart rate when
+ * there is a line for it.
+ */
 function Lifts({ summary, units, today }: { summary: LocalSummary; units: Units; today: string }) {
   const rest = averageRestMs(summary.sets, summary.workout.pauses);
   const heart = summary.heart.state === 'full' ? exerciseHeart(summary) : null;
@@ -346,13 +329,18 @@ function Lifts({ summary, units, today }: { summary: LocalSummary; units: Units;
         {liftRows(summary).map((r) => {
           const { kind } = r.exercise;
           const bpm = heart?.get(r.exercise.id);
+          const next = nextTry(
+            summary.bests?.[r.exercise.id] ?? r.exercise.bestByReps,
+            kind,
+            units,
+          );
           return (
             <li
               key={r.exercise.id}
               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-[2px] bg-surface px-[14px] py-3"
             >
               <span className="leading-[1.2] font-bold [overflow-wrap:anywhere]">{r.name}</span>
-              <span className="flex items-center gap-2">
+              <span className="flex items-center justify-end gap-2">
                 {r.pr ? (
                   <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-pr-fill font-display text-xs font-black tracking-[.04em] text-on-pr shadow-[inset_0_0_0_3px_var(--bore)]">
                     PR
@@ -362,18 +350,23 @@ function Lifts({ summary, units, today }: { summary: LocalSummary; units: Units;
                   {setText(r.best, kind, units)}
                 </span>
               </span>
-              <span className="col-span-2 text-sm text-muted">
+              <span className={cn('text-sm text-muted', !next && 'col-span-2')}>
                 {r.count} {r.count === 1 ? 'set' : 'sets'} ·{' '}
                 {r.last
                   ? `last ${setText(r.last.best, kind, units)}, ${formatDay(r.last.date, 'short', today)}`
                   : 'first log'}
-                {bpm ? (
-                  <span className="block">
-                    <span className="font-bold text-act">Up to {bpm.peak} bpm</span>,{' '}
-                    {fellText(bpm.fall)}
-                  </span>
-                ) : null}
               </span>
+              {next ? (
+                <span className="self-start text-right text-sm whitespace-nowrap text-muted">
+                  next, try <b className="text-ink">{setText(next, kind, units)}</b>
+                </span>
+              ) : null}
+              {bpm ? (
+                <span className="col-span-2 text-sm text-muted">
+                  <span className="font-bold text-act">Up to {bpm.peak} bpm</span>,{' '}
+                  {fellText(bpm.fall)}
+                </span>
+              ) : null}
             </li>
           );
         })}

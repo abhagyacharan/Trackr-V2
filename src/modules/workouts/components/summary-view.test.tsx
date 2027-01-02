@@ -4,6 +4,7 @@ import * as React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exercise, setDto, vid } from '@/modules/offline/fixtures.test-util';
 import type { UseWorkout, UseWorkoutSummary } from '@/modules/offline/use-workouts';
+import type { SplitDayDto } from '@/modules/today/types';
 import type { LocalSummary } from '../local';
 import type { HeartState, WorkoutHeart, WorkoutRow } from '../types';
 
@@ -22,8 +23,11 @@ vi.mock('@/modules/offline/use-workouts', () => ({
   useWorkout: () => workout,
 }));
 let units: 'kg' | 'lb' = 'kg';
+let splitDays: Pick<SplitDayDto, 'id' | 'name' | 'isRest' | 'lastTrained'>[] = [];
+const toast = vi.hoisted(() => vi.fn());
+vi.mock('@/components/ui/sonner', () => ({ toast }));
 vi.mock('@/modules/offline/use-today', () => ({
-  useToday: () => ({ data: { profile: { units } }, status: 'ready' }),
+  useToday: () => ({ data: { profile: { units }, splitDays }, status: 'ready' }),
 }));
 
 import { went } from './running-nav.test-util';
@@ -142,6 +146,8 @@ beforeEach(() => {
   window.history.replaceState(null, '', `/activity/${ID}`);
   went.length = 0;
   units = 'kg';
+  splitDays = [];
+  toast.mockClear();
   read = {
     data: null,
     status: 'ready',
@@ -163,6 +169,8 @@ beforeEach(() => {
     finish: vi.fn(),
     undoFinish: vi.fn(),
     setTimes: vi.fn(async () => true),
+    rename: vi.fn(async () => true),
+    sharesDay: () => false,
     remove: vi.fn(async () => undefined),
     keepGoing: vi.fn(),
     dismissRefused: vi.fn(),
@@ -217,6 +225,126 @@ describe('3d with heart rate', () => {
     const gap = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [at - 4 + i, null]));
     show(summary({ heart: { ...FULL, series: series(gap) } }));
     expect(chosen()).toContain('No heart rate around this set');
+  });
+});
+
+describe('3d next to last time', () => {
+  it('says what to try next, from the best ever', () => {
+    show(summary({ bests: { [press.id]: { 8: 22_500, 6: 20_000 }, [pushUps.id]: { 25: 0 } } }));
+    const lifts = screen.getByRole('region', { name: 'Lifts' });
+    expect(
+      within(lifts)
+        .getAllByText(/^next, try/)
+        .map((e) => e.textContent),
+    ).toEqual(['next, try 26 reps', 'next, try 22.5 × 9']);
+  });
+
+  it('counts sets per muscle, with last time’s', () => {
+    show(
+      summary({
+        workout: row({ muscles: { chest: 2, arms: 5, none: 1 } }),
+        previous: row({ id: vid(), date: '2026-11-30', muscles: { chest: 3 } }),
+      }),
+    );
+    const card = screen.getByRole('region', { name: 'Sets per muscle' });
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((e) => e.textContent),
+    ).toEqual(['Arms5sets', 'Chest2sets last 3', 'Other1set']);
+  });
+
+  it('a first session: new lifts, and nothing in red', () => {
+    const sets = SETS.map((s) => ({ ...s, firstLog: true, prKind: 'e1rm' as const }));
+    const { container } = show(summary({ workout: row({ prs: 0 }), previous: null, sets }));
+    expect(screen.getByTestId('totals').textContent).toBe(
+      '1:04 hours3 sets440 kg in total2 new lifts',
+    );
+    expect(screen.queryByText('PR')).toBeNull();
+    expect(container.querySelector('.fill-pr-fill, .bg-pr-fill, .text-pr')).toBeNull();
+  });
+
+  it('names steady cardio after the sets, on the chart and under it', () => {
+    const line = [...Array<number>(125).fill(110), ...Array<number>(60).fill(146)];
+    show(summary({ heart: { ...FULL, series: [...line, ...Array<number>(71).fill(95)] } }));
+    expect(screen.getByTestId('heart-parts').textContent).toBe(
+      'Sets27 min · 110 bpm averageSteady cardio15 min · 146 bpm',
+    );
+    expect(heartCard().querySelectorAll('[data-part]')).toHaveLength(2);
+    expect(screen.getByRole('group', { name: /then 15 minutes of steady cardio/ })).toBeTruthy();
+    expect(screen.getAllByText('15 minutes of steady cardio')).toHaveLength(2);
+    cleanup();
+    show(summary());
+    expect(screen.queryByTestId('heart-parts')).toBeNull();
+    expect(heartCard().querySelector('[data-part]')).toBeNull();
+  });
+});
+
+describe('3d Rename', () => {
+  const day = (name: string, lastTrained: string | null = null) => ({
+    id: name,
+    name,
+    isRest: false,
+    lastTrained,
+  });
+  const open = async (data = summary()) => {
+    splitDays = [day('Push', DAY), day('Pull'), day('Legs')];
+    show(data);
+    await pick('Rename');
+    return screen.findByRole('dialog', { name: 'Rename' });
+  };
+  const note = () => screen.getByTestId('rename-note').textContent;
+  const checked = (sheet: HTMLElement) =>
+    within(sheet)
+      .getAllByRole('radio')
+      .filter((r) => r.getAttribute('aria-checked') === 'true')
+      .map((r) => r.textContent);
+
+  it('offers the split and Full body, says what each does, and saves', async () => {
+    const sheet = await open();
+    expect(sheet.textContent).toContain('Push, Sunday 13 December');
+    expect(checked(sheet)).toEqual(['Push']);
+    expect(note()).toBe('From your split. Pull is next.');
+    await click(within(sheet).getByRole('radio', { name: 'Full body' }));
+    expect(note()).toContain('Push stays next in your split.');
+    await click(within(sheet).getByRole('radio', { name: 'Full body' })); // again: still chosen
+    expect(checked(sheet)).toEqual(['Full body']);
+    await click(within(sheet).getByRole('button', { name: 'Save name' }));
+    expect(workout.rename).toHaveBeenCalledExactlyOnceWith(ID, 'Full body', null);
+    expect(toast).toHaveBeenCalledWith('Renamed to Full body. Push is next');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('your own words win over the chips, and clearing them brings the chip back', async () => {
+    const sheet = await open();
+    const field = within(sheet).getByLabelText('Or your own name') as HTMLInputElement;
+    expect(field.maxLength).toBe(40);
+    fireEvent.change(field, { target: { value: '  Back  and arms ' } });
+    expect(checked(sheet)).toEqual([]);
+    expect(note()).toContain('your other Back and arms sessions');
+    fireEvent.change(field, { target: { value: '' } });
+    expect(checked(sheet)).toEqual(['Push']);
+    fireEvent.change(field, { target: { value: 'pull' } });
+    await click(within(sheet).getByRole('button', { name: 'Save name' }));
+    expect(workout.rename).toHaveBeenCalledWith(ID, 'Pull', 'Pull');
+  });
+
+  it('another kind has only the field; the same name just closes; a failure is said', async () => {
+    const walk = row({ ...RUN, kind: 'walking', title: 'Treadmill', name: 'Treadmill' });
+    let sheet = await open(summary({ workout: walk, sets: [], exercises: [] }));
+    expect(within(sheet).queryByRole('radio')).toBeNull();
+    expect((within(sheet).getByLabelText('Name') as HTMLInputElement).value).toBe('Treadmill');
+    await click(within(sheet).getByRole('button', { name: 'Save name' }));
+    expect(workout.rename).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    workout = { ...workout, rename: vi.fn(async () => false) };
+    await pick('Rename');
+    sheet = await screen.findByRole('dialog', { name: 'Rename' });
+    fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: '' } });
+    await click(within(sheet).getByRole('button', { name: 'Save name' }));
+    expect(workout.rename).toHaveBeenCalledWith(ID, null, undefined);
+    expect(sheet.textContent).toContain("Couldn't save this name. Try again.");
   });
 });
 
