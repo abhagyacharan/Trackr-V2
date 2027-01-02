@@ -170,7 +170,7 @@ export function LineChart({
         aria-hidden="true"
         data-chart=""
         data-points={n}
-        className="block h-auto w-full touch-pan-y overflow-visible font-body select-none"
+        className="block h-auto w-full cursor-pointer touch-pan-y overflow-visible font-body select-none"
         onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
         onPointerMove={(e) => {
           if (e.pointerType === 'mouse') pick(e.clientX, e.currentTarget);

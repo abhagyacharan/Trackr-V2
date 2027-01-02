@@ -166,7 +166,7 @@ export function BarChart({
         aria-hidden="true"
         data-chart=""
         data-bars={n}
-        className="block h-auto w-full touch-pan-y overflow-visible font-body select-none"
+        className="block h-auto w-full cursor-pointer touch-pan-y overflow-visible font-body select-none"
         onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
       >
         <line

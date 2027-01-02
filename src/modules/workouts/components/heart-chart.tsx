@@ -150,7 +150,10 @@ export function HeartChart({
         viewBox={`0 0 ${w} ${HEART_H}`}
         aria-hidden="true"
         data-chart=""
-        className="block h-auto w-full touch-pan-y overflow-visible font-body select-none"
+        className={cn(
+          'block h-auto w-full touch-pan-y overflow-visible font-body select-none',
+          sets && 'cursor-pointer',
+        )}
         onPointerDown={sets ? pick : undefined}
       >
         {/* the whole chart takes the press, not only what is drawn */}
