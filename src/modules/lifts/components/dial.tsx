@@ -84,6 +84,8 @@ export function Dial({
         aria-describedby={error ? errorId : undefined}
         className={cn(
           'mx-auto mt-[2px] mb-2 block w-full rounded-sm bg-transparent p-0 text-center font-display text-num-dial leading-none font-extrabold text-ink tabular-nums outline-none placeholder:text-muted',
+          // an empty field in use shows the caret alone, not a caret through the centred 0
+          'focus:placeholder:text-transparent',
           error && 'text-bad',
         )}
       />
