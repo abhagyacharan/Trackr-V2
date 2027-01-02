@@ -26,7 +26,7 @@ describe('/privacy', () => {
     contactEmail.mockReturnValue(null);
     render(<PrivacyPage />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Privacy policy');
-    expect(text()).toContain('Last updated 1 January 2027');
+    expect(text()).toContain('Last updated 2 January 2027');
   });
 
   it("names the controller and gives Google's Limited Use statement word for word", () => {
@@ -34,7 +34,7 @@ describe('/privacy', () => {
     render(<PrivacyPage />);
     const t = text();
     expect(t).toContain('Bhagya Charan Aela runs it and is responsible for your data');
-    expect(t).toContain('UK GDPR');
+    expect(t).toContain("the Data Fiduciary, in India's data protection law");
     expect(t).toContain(
       "Trackr's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.",
     );
@@ -66,17 +66,17 @@ describe('/privacy', () => {
       'export all your data at any time',
       'deletes your account and all your data at once',
       '(access)',
-      'have it corrected',
+      'Digital Personal Data Protection Act, 2023',
+      'have it corrected, completed or updated',
       'have it deleted',
-      '(portability)',
-      'object to how it is used',
-      "Information Commissioner's Office",
+      'take back your consent',
+      'name someone to use these rights for you',
+      'Data Protection Board of India',
+      'such as the UK or the EU',
     ]) {
       expect(t, fact).toContain(fact);
     }
-    expect(screen.getByRole('link', { name: 'ico.org.uk' }).getAttribute('href')).toBe(
-      'https://ico.org.uk',
-    );
+    expect(t).not.toMatch(/UK GDPR|Information Commissioner/);
   });
 
   it('gives the contact address when there is one', () => {
@@ -103,14 +103,14 @@ describe('/terms', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Terms');
     const t = text();
     for (const fact of [
-      'Last updated 1 January 2027',
+      'Last updated 2 January 2027',
       'Bhagya Charan Aela',
       'Trackr is free',
       'as is, with no warranty',
       'not medical advice',
       'One account per person',
       'may end an account that abuses the service',
-      'law of England and Wales',
+      'governed by the laws of India',
     ]) {
       expect(t, fact).toContain(fact);
     }

@@ -13,7 +13,7 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
       <Section title="Who runs Trackr">
         <P>
           Trackr is a gym tracker. <b>Bhagya Charan Aela</b> runs it and is responsible for your
-          data (the controller, under UK GDPR).
+          data (the Data Fiduciary, in India&apos;s data protection law).
         </P>
         <Contact email={contact}>To ask about your data, email</Contact>
       </Section>
@@ -118,18 +118,26 @@ export function PrivacyPolicy({ contact }: { contact: string | null }) {
       </Section>
 
       <Section title="Your rights">
-        <P>Under UK GDPR you have the right to:</P>
-        <List>
-          <li>see the data Trackr holds about you (access)</li>
-          <li>have it corrected</li>
-          <li>have it deleted</li>
-          <li>take it with you (portability)</li>
-          <li>object to how it is used</li>
-        </List>
-        <Contact email={contact}>To use any of these rights, email</Contact>
         <P>
-          You can also complain to the Information Commissioner&apos;s Office (ICO) at{' '}
-          <A href="https://ico.org.uk">ico.org.uk</A>.
+          Trackr is run from India and follows India&apos;s Digital Personal Data Protection Act,
+          2023. You can:
+        </P>
+        <List>
+          <li>see the data Trackr holds about you, and who handles it (access)</li>
+          <li>have it corrected, completed or updated</li>
+          <li>have it deleted</li>
+          <li>take back your consent, by disconnecting Fitbit or deleting your account</li>
+          <li>name someone to use these rights for you if you die or cannot act yourself</li>
+          <li>complain, and get an answer</li>
+        </List>
+        <Contact email={contact}>To use any of these rights, or to complain, email</Contact>
+        <P>
+          If the answer does not settle it, you can take your complaint to the Data Protection Board
+          of India.
+        </P>
+        <P>
+          If you live somewhere else, such as the UK or the EU, you also keep the rights your own
+          law gives you, and you can complain to the data protection authority there.
         </P>
       </Section>
     </LegalPage>

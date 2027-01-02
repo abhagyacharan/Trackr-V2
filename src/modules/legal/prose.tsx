@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { AuthHeading } from '@/modules/auth/components/chrome';
 
 /** The date both pages show; change it with the text. */
-export const LAST_UPDATED = '1 January 2027';
+export const LAST_UPDATED = '2 January 2027';
 
 const LINK = cn(
   'rounded-sm font-bold text-ink underline underline-offset-[3px] [overflow-wrap:anywhere]',

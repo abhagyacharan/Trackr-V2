@@ -41,7 +41,11 @@ export function Terms({ contact }: { contact: string | null }) {
       </Section>
 
       <Section title="Law">
-        <P>These terms are governed by the law of England and Wales.</P>
+        <P>
+          These terms are governed by the laws of India, and the courts of India decide any dispute
+          about them. If you live somewhere else, you keep any rights your own law says you cannot
+          give up.
+        </P>
       </Section>
     </LegalPage>
   );

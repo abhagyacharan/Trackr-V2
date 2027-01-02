@@ -142,7 +142,7 @@ test('9a for an unknown URL; /privacy and /terms open signed out', async ({ page
   await expect(page.getByText(/Limited Use requirements/)).toBeVisible();
   await page.goto('/terms');
   await expect(page).toHaveURL(/\/terms$/);
-  await expect(page.getByText(/England and Wales/).first()).toBeVisible();
+  await expect(page.getByText(/laws of India/).first()).toBeVisible();
 });
 
 async function streamBytes(stream: NodeJS.ReadableStream): Promise<Uint8Array> {
