@@ -7,7 +7,8 @@ const set = (date: string, weightKg: number, reps: number, at?: string): PrInput
   return {
     id: `id-${String(n).padStart(4, '0')}`,
     date,
-    loggedAt: at ?? `${date}T10:${String(n % 60).padStart(2, '0')}:00Z`,
+    // one second after the last set made, so the order holds however many tests there are
+    loggedAt: at ?? new Date(Date.parse(`${date}T10:00:00Z`) + n * 1000).toISOString(),
     weightG: Math.round(weightKg * 1000),
     reps,
   };
@@ -54,9 +55,9 @@ describe('computePrs', () => {
     ).toEqual(['e1rm', null, 'reps']);
   });
 
-  it('gives no e1RM PR over 12 reps, but a reps PR still counts', () => {
+  it('gives a PR over 12 reps without an estimate', () => {
     const r = computePrs([set('2026-12-01', 40, 15), set('2026-12-03', 45, 15)]);
-    expect(r.map((x) => x.prKind)).toEqual(['e1rm', 'reps']);
+    expect(r.map((x) => x.prKind)).toEqual(['e1rm', 'both']);
     expect(r[1].e1rmG).toBeNull();
   });
 
@@ -149,9 +150,13 @@ describe('computePrs: the first day (spec m5-polish)', () => {
     ]);
   });
 
-  it('prefers any set with an estimate over sets past 12 reps', () => {
-    // 100 × 15 has no estimate; 40 × 5 does, and wins.
-    expect(kinds([set(D1, 100, 15), set(D1, 40, 5)])).toEqual([null, 'e1rm']);
+  it('ranks a set past 12 reps by its estimate at 12', () => {
+    // The maker's seated cable row, 2027-01-02: the same weight for fewer reps is no PR.
+    expect(kinds([set(D1, 60, 15), set(D1, 60, 10)])).toEqual(['e1rm', null]);
+    expect(kinds([set(D1, 60, 10), set(D1, 60, 15)])).toEqual([null, 'e1rm']);
+    expect(kinds([set(D1, 100, 15), set(D1, 40, 5)])).toEqual(['e1rm', null]);
+    // A light high-rep warm-up (20 × 20 ranks 28) loses to the working set.
+    expect(kinds([set(D1, 20, 20), set(D1, 60, 5)])).toEqual([null, 'e1rm']);
   });
 
   it('compares sets past 12 reps by weight, then reps, when none has an estimate', () => {
@@ -206,6 +211,59 @@ describe('computePrs: the first day (spec m5-polish)', () => {
       [false, 'both'],
       [false, null],
     ]);
+  });
+});
+
+describe('computePrs: sets past 12 reps and covered sets, after the first day', () => {
+  const D = ['2026-12-01', '2026-12-03', '2026-12-05'] as const;
+
+  it('gives a PR past 12 reps, and none to a lighter-reps set after it', () => {
+    const r = computePrs([set(D[0], 50, 10), set(D[1], 60, 15), set(D[1], 60, 10)]);
+    expect(r.map((x) => x.prKind)).toEqual(['e1rm', 'e1rm', null]);
+    expect(r[1].e1rmG).toBeNull(); // no estimate is shown or stored
+  });
+
+  it('counts more reps at the same weight past 12', () => {
+    expect(
+      kinds([set(D[0], 60, 15), set(D[1], 60, 18), set(D[2], 60, 18), set(D[2], 60, 16)]),
+    ).toEqual(['e1rm', 'e1rm', null, null]);
+  });
+
+  it('gives none to a light high-rep set', () => {
+    expect(kinds([set(D[0], 60, 10), set(D[1], 40, 20)])).toEqual(['e1rm', null]);
+  });
+
+  it('gives none when an earlier set had the weight for more reps', () => {
+    // 55 is the most at exactly 10 reps, but 60 × 12 came first.
+    expect(kinds([set(D[0], 50, 10), set(D[1], 60, 12), set(D[1], 55, 10)])).toEqual([
+      'e1rm',
+      'e1rm',
+      null,
+    ]);
+  });
+
+  it('never flags a set that an earlier one covers, whatever the history', () => {
+    const weights = [0, 20, 40, 42.5, 60];
+    const reps = [1, 5, 10, 12, 13, 15, 20];
+    let x = 7;
+    const pick = <T>(from: readonly T[]) => {
+      x = (x * 1103515245 + 12345) % 2147483648;
+      return from[Math.floor((x / 2147483648) * from.length)]!;
+    };
+    for (let run = 0; run < 300; run++) {
+      const sets = D.flatMap((d) => [1, 2, 3].map(() => set(d, pick(weights), pick(reps))));
+      const by = new Map(sets.map((s) => [s.id, s]));
+      const out = computePrs(sets);
+      out.forEach((r, i) => {
+        if (!r.prKind) return;
+        const me = by.get(r.id)!;
+        const beaten = out
+          .slice(0, i)
+          .map((o) => by.get(o.id)!)
+          .some((o) => o.weightG >= me.weightG && o.reps >= me.reps);
+        expect(beaten, JSON.stringify(sets)).toBe(false);
+      });
+    }
   });
 });
 

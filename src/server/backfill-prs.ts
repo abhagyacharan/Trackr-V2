@@ -3,12 +3,12 @@ import { db } from './db';
 import { appMeta, liftSet } from './db/schema';
 import { recomputePrs } from './data/lifts';
 
-// One-off: recompute the stored PR flags of every exercise that has sets, after the first-day
-// rule changed (spec m5-polish: the best set of an exercise's first day is a PR). Runs once at
+// One-off: recompute the stored PR flags of every exercise that has sets, after a PR
+// rule changed (last: 2027-01-02, sets past 12 reps count, docs/decisions.md). Runs once at
 // start-up (src/instrumentation.ts); `app_meta` records that it ran, so later starts skip it.
 
 /** The app_meta key that records the run. A new rule change needs a new key. */
-export const PR_BACKFILL_KEY = 'backfill:pr-flags:first-day-best';
+export const PR_BACKFILL_KEY = 'backfill:pr-flags:over-12-reps';
 
 /** pg advisory lock id for this backfill (any constant no other code uses). */
 const LOCK_ID = 5_170_001;

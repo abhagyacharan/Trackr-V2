@@ -2,7 +2,7 @@
 // (the cached bootstrap with the queued mutations applied on top) and the client's PR preview.
 // The server's answer always wins: these only decide what shows until it arrives.
 import { catalogExercise, nameKey } from '@/modules/exercises/catalog';
-import { computePrs, e1rmG, prOrder } from '@/modules/lifts/pr';
+import { computePrs, prKindAfter, prOrder } from '@/modules/lifts/pr';
 import type { Mutation, SyncResponse } from '@/modules/sync/schema';
 import { addDays } from '@/modules/today/dates';
 import { nextUp } from '@/modules/today/next-up';
@@ -14,18 +14,15 @@ type NewSet = Pick<SetDto, 'id' | 'exerciseId' | 'date' | 'weightG' | 'reps' | '
 
 /**
  * The client's PR preview for `set` (same rules as computePrs in lifts/pr.ts), from what the
- * bootstrap knows: the exercise's bests up to its date (`bestByReps`, `bestE1rmG`), whether
- * it has earlier sessions (`lastSession`), and the date's sets logged before this one.
+ * bootstrap knows: the exercise's bests up to its date (`bestByReps`), whether it has earlier sessions (`lastSession`), and the date's sets logged before this one.
  * - No earlier session: the date is the exercise's first day. Every set of it is a first log,
  *   and computePrs over the date's sets decides which one is the day's best set (its PR).
- * - `reps`: an earlier set at the same rep count exists and this weight beats it.
- * - `e1rm`: reps ≤ 12 and the estimate beats the best earlier estimate.
- * - At 0 g: more reps than every earlier 0 g set the bootstrap shows is a `reps` PR.
+ * - Else prKindAfter against the bests and the date's earlier sets.
  * Bests include the date's server sets, so editing a set can compare it with its own old
  * value: the server recomputes on sync and its flags replace this.
  */
 export function previewPr(
-  exercise: Pick<ExerciseDto, 'lastSession' | 'bestByReps' | 'bestE1rmG'>,
+  exercise: Pick<ExerciseDto, 'lastSession' | 'bestByReps'>,
   todaySets: readonly SetDto[],
   set: NewSet,
 ): PrPreview {
@@ -37,13 +34,8 @@ export function previewPr(
     return { prKind: mine.prKind, firstLog: true };
   }
 
-  const bestByReps = new Map<number, number>();
-  for (const [reps, w] of Object.entries(exercise.bestByReps)) bestByReps.set(Number(reps), w);
-  let bestE1rm = exercise.bestE1rmG;
-  let bestRepsAtZero: number | null = null;
-  for (const [reps, w] of bestByReps) {
-    if (w === 0) bestRepsAtZero = Math.max(bestRepsAtZero ?? 0, reps);
-  }
+  const before = new Map(Object.entries(exercise.bestByReps).map(([r, w]) => [Number(r), w]));
+  let zeroBefore = [...before.values()].includes(0);
 
   // The date's sets of this exercise that come before `set` in PR order.
   const same = todaySets.filter(
@@ -51,20 +43,10 @@ export function previewPr(
   );
   const ordered = prOrder([...same, set]);
   for (const s of ordered.slice(0, ordered.indexOf(set))) {
-    bestByReps.set(s.reps, Math.max(bestByReps.get(s.reps) ?? 0, s.weightG));
-    const est = e1rmG(s.weightG, s.reps);
-    if (est !== null) bestE1rm = Math.max(bestE1rm ?? 0, est);
-    if (s.weightG === 0) bestRepsAtZero = Math.max(bestRepsAtZero ?? 0, s.reps);
+    before.set(s.reps, Math.max(before.get(s.reps) ?? 0, s.weightG));
+    if (s.weightG === 0) zeroBefore = true;
   }
-
-  const prev = bestByReps.get(set.reps);
-  const est = e1rmG(set.weightG, set.reps);
-  const reps =
-    (prev !== undefined && set.weightG > prev) ||
-    (set.weightG === 0 && bestRepsAtZero !== null && set.reps > bestRepsAtZero);
-  const e1rm = est !== null && bestE1rm !== null && est > bestE1rm;
-  const prKind: PrKind | null = reps && e1rm ? 'both' : reps ? 'reps' : e1rm ? 'e1rm' : null;
-  return { prKind, firstLog: false };
+  return { prKind: prKindAfter(before, zeroBefore, set), firstLog: false };
 }
 
 /**

@@ -64,80 +64,97 @@ export function badgeSetIds(
 }
 
 /**
- * The best set of an exercise's first day (decided 2026-12-17, spec m5-polish): the index in
- * `day` (the first date's sets, in PR order) and its PR kind. Warm-ups are not PRs.
- * - The highest estimated 1RM among sets with weight (reps ≤ 12): an `e1rm` PR.
- * - No such set (every weighted set over 12 reps): the heaviest weighted set, then most reps:
- *   an `e1rm` PR too (the day's best, though it has no estimate).
- * - Only 0 g sets (bodyweight): the most reps: a `reps` PR.
+ * What a set is ranked by, in grams: its estimated 1RM, and for a set past 12 reps the estimate at
+ * 12. That is the least such a set proves, so 60 × 15 ranks above 60 × 10 (84 against 80) without
+ * trusting Epley where it is off. Never shown or stored: `e1rmG` stays null past 12 reps.
+ */
+const rankG = (weightG: number, reps: number): number =>
+  e1rmG(weightG, Math.min(reps, E1RM_MAX_REPS))!;
+
+/** The best of the sets before: rep count → heaviest weight_g at that count. */
+type Bests = ReadonlyMap<number, number>;
+
+/** An earlier set had at least this weight for at least this many reps: nothing new was shown. */
+const covered = (before: Bests, weightG: number, reps: number): boolean =>
+  [...before].some(([r, w]) => r >= reps && w >= weightG);
+
+/**
+ * Whether a set ranks above every set before it. Past 12 reps an equal rank is enough (the set is
+ * worth more than its rank), so 60 × 18 beats 60 × 15.
+ */
+function outranks(before: Bests, weightG: number, reps: number): boolean {
+  if (covered(before, weightG, reps)) return false;
+  const rank = rankG(weightG, reps);
+  const best = Math.max(...[...before].map(([r, w]) => rankG(w, r)));
+  return rank > best || (rank === best && weightG > 0 && reps > E1RM_MAX_REPS);
+}
+
+/**
+ * The PR kind of a set after an exercise's first day, against the sets before it:
+ * - none when an earlier set covers it (at least the weight for at least the reps);
+ * - `reps`: an earlier set at the same rep count exists and this weight is higher (the first set at
+ *   a new rep count sets the best silently); or more reps at 0 g than every earlier 0 g set;
+ * - `e1rm`: it ranks above every earlier set (see rankG; an earlier one must exist);
+ * - `both` when both are true.
+ * `zeroBefore`: some earlier set was at 0 g.
+ */
+export function prKindAfter(
+  before: Bests,
+  zeroBefore: boolean,
+  { weightG, reps }: Pick<PrInputSet, 'weightG' | 'reps'>,
+): PrKind | null {
+  if (before.size === 0 || covered(before, weightG, reps)) return null;
+  const byReps = before.has(reps) || (weightG === 0 && zeroBefore);
+  const byRank = outranks(before, weightG, reps);
+  return byReps && byRank ? 'both' : byReps ? 'reps' : byRank ? 'e1rm' : null;
+}
+
+/**
+ * The best set of an exercise's first day (decided 2026-12-17, spec m5-polish): its id and PR
+ * kind. Warm-ups are not PRs.
+ * - With weight on any set: the highest ranked weighted set, an `e1rm` PR.
+ * - Only 0 g sets (bodyweight): the most reps, a `reps` PR.
  * Ties go to the earliest set.
  */
-function firstDayBest(day: readonly PrInputSet[]): { index: number; kind: PrKind } | null {
-  let best = -1;
-  let bestEst = -1;
-  for (const [i, s] of day.entries()) {
-    const est = s.weightG > 0 ? e1rmG(s.weightG, s.reps) : null;
-    if (est !== null && est > bestEst) [best, bestEst] = [i, est];
+function firstDayBest(day: readonly PrInputSet[]): { id: string; kind: PrKind } | null {
+  const weighted = day.filter((s) => s.weightG > 0);
+  let best: PrInputSet | undefined;
+  for (const s of weighted.length > 0 ? weighted : day) {
+    if (
+      !best ||
+      (s.weightG > 0
+        ? outranks(new Map([[best.reps, best.weightG]]), s.weightG, s.reps)
+        : s.reps > best.reps)
+    ) {
+      best = s;
+    }
   }
-  if (best >= 0) return { index: best, kind: 'e1rm' };
-
-  for (const [i, s] of day.entries()) {
-    const b = day[best];
-    if (!b || s.weightG > b.weightG || (s.weightG === b.weightG && s.reps > b.reps)) best = i;
-  }
-  if (best < 0) return null;
-  return { index: best, kind: day[best]!.weightG > 0 ? 'e1rm' : 'reps' };
+  return best ? { id: best.id, kind: best.weightG > 0 ? 'e1rm' : 'reps' } : null;
 }
 
 /**
  * PR flags for every set of ONE exercise, in PR order (date, logged time, id):
- * - every set on the exercise's first date is `firstLog`; the first date's best set (see
- *   firstDayBest: highest e1RM, else heaviest, else most reps at 0 g; ties to the earliest)
- *   is its one PR, `e1rm` (`reps` at 0 g). The other first-day sets get none;
- * - after the first date, sets compare with every earlier set (the first day's included):
- * - `reps`: an earlier set at the same rep count exists and this weight is higher than all of
- *   them (the first set at a new rep count sets the best silently);
- * - `e1rm`: reps ≤ 12 and the estimate beats the best earlier estimate (an earlier one must exist);
- * - bodyweight at 0 g: more reps than every earlier 0 g set is a `reps` PR;
- * - `both` when reps and e1rm are both true.
+ * - every set on the exercise's first date is `firstLog`; that day's best set (firstDayBest) is its
+ *   one PR, the others get none;
+ * - after the first date, sets compare with every earlier set, the first day's included
+ *   (prKindAfter).
  */
 export function computePrs(sets: readonly PrInputSet[]): PrResult[] {
   const ordered = prOrder(sets);
   const firstDate = ordered[0]?.date;
-  const firstDay = ordered.filter((s) => s.date === firstDate);
-  const dayBest = firstDayBest(firstDay);
-  const bestId = dayBest ? firstDay[dayBest.index]!.id : null;
-  const bestByReps = new Map<number, number>();
-  let bestE1rm: number | null = null;
-  let bestRepsAtZero: number | null = null;
+  const dayBest = firstDayBest(ordered.filter((s) => s.date === firstDate));
+  const before = new Map<number, number>();
+  let zeroBefore = false;
 
   return ordered.map((s) => {
-    const est = e1rmG(s.weightG, s.reps);
     const firstLog = s.date === firstDate;
-    let reps = false;
-    let e1rm = false;
-
-    if (!firstLog) {
-      const prevAtReps = bestByReps.get(s.reps);
-      if (prevAtReps !== undefined && s.weightG > prevAtReps) reps = true;
-      if (s.weightG === 0 && bestRepsAtZero !== null && s.reps > bestRepsAtZero) reps = true;
-      if (est !== null && bestE1rm !== null && est > bestE1rm) e1rm = true;
-    }
-
-    bestByReps.set(s.reps, Math.max(bestByReps.get(s.reps) ?? 0, s.weightG));
-    if (est !== null) bestE1rm = Math.max(bestE1rm ?? 0, est);
-    if (s.weightG === 0) bestRepsAtZero = Math.max(bestRepsAtZero ?? 0, s.reps);
-
-    const prKind: PrKind | null =
-      firstLog && s.id === bestId
-        ? dayBest!.kind
-        : reps && e1rm
-          ? 'both'
-          : reps
-            ? 'reps'
-            : e1rm
-              ? 'e1rm'
-              : null;
-    return { id: s.id, prKind, firstLog, e1rmG: est };
+    const prKind = firstLog
+      ? s.id === dayBest?.id
+        ? dayBest.kind
+        : null
+      : prKindAfter(before, zeroBefore, s);
+    before.set(s.reps, Math.max(before.get(s.reps) ?? 0, s.weightG));
+    if (s.weightG === 0) zeroBefore = true;
+    return { id: s.id, prKind, firstLog, e1rmG: e1rmG(s.weightG, s.reps) };
   });
 }
