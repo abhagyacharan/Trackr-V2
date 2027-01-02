@@ -28,7 +28,7 @@
   1. Done 2027-01-02: Google sign-in for everyone (`Trackr Sign-in` published, its client on the VM; 1.2, 1.3).
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).
   3. Read /privacy and /terms and say yes or list changes (3.2); the contact address shows (3.1 done).
-  4. Uptime alert and the backup heartbeat (3.3, 3.4).
+  4. Uptime alert (3.3). The backup heartbeat (3.4) is set and tested; look that it is green after the 02:30 UTC run.
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.

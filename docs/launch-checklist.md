@@ -35,9 +35,9 @@
 | # | Step | Who | Waits | How we verify | Status |
 |---|---|---|---|---|---|
 | 3.1 | `CONTACT_EMAIL` in the VM's `.env` (M4 leftover) | maker | none | `/privacy` shows it; no warning in `docker compose logs trackr-app` | [x] 2027-01-02: `CONTACT_EMAIL` is empty on the VM and not needed: `FITBIT_ACCESS_CONTACT` is an email, `/privacy` and `/terms` show it, and the log says "contact address on" |
-| 3.2 | Read `/privacy` and `/terms` once as the person they speak for (M4 leftover) | maker | none | maker says yes or lists changes | [ ] |
+| 3.2 | Read `/privacy` and `/terms` once as the person they speak for (M4 leftover) | maker | none | maker says yes or lists changes | [x] 2027-01-02: approved by the maker, now under Indian law |
 | 3.3 | Uptime alert: a free monitor (UptimeRobot or Better Stack) on `https://trackr.abhagyacharan.xyz/api/health`, 5 min, email | maker | none | stop the app for 6 min, the email arrives, start it again | [ ] |
-| 3.4 | Backup heartbeat (after 2.2): a Healthchecks.io check, daily, grace 2 h; its URL in `.env` as `BACKUP_PING_URL` | maker | one night | the check is green the morning after | [ ] |
+| 3.4 | Backup heartbeat (after 2.2): a Healthchecks.io check, daily, grace 2 h; its URL in `.env` as `BACKUP_PING_URL` | maker | one night | the check is green the morning after | [ ] 2027-01-02: URL set on the VM, the missing line added to its `compose.yaml`, a backup run by hand and the ping answered OK; left: green after the 02:30 UTC run |
 | 3.5 | Real client IP behind the tunnel (#5): six fast wrong sign-ins from the phone on mobile data are limited; the laptop on Wi-Fi still signs in | maker + Claude | none | 429 on the phone only | [ ] |
 | 3.6 | Practice restore on the VM (runbook B9) | maker | done | row counts matched | [x] |
 
