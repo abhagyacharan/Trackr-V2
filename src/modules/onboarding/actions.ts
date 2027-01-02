@@ -9,7 +9,8 @@ import { db } from '@/server/db';
 import { profile, splitDay, splitDayExercise } from '@/server/db/schema';
 import { stepName, STEPS, type OnboardingStep } from '@/server/data/onboarding';
 import { ensureProfile } from '@/server/data/profile';
-import { adoptCatalogExercise, lockUser } from '@/server/data/split';
+import { adoptCatalogExercise, getSplitEditor, lockUser } from '@/server/data/split';
+import { splitHasEdits } from './components/template-match';
 import { TEMPLATES } from './templates';
 
 const Input = z.discriminatedUnion('step', [
@@ -27,6 +28,8 @@ const Input = z.discriminatedUnion('step', [
   z.object({
     step: z.literal('split'),
     template: z.enum(['full_body', 'upper_lower', 'ppl', 'bro', 'empty']),
+    /** The user said yes to losing the edits they made to the split. */
+    replace: z.boolean().optional(),
   }),
   z.object({ step: z.literal('finish') }),
 ]);
@@ -42,7 +45,9 @@ const NEXT: Record<'about' | 'week' | 'split' | 'finish', OnboardingStep | null>
  * Saves one onboarding step and moves on (profile.onboarding_step 1 about, 2 week, 3 split,
  * 4 edit, null when finished). A step can be saved again (after Back) and then sets the step
  * after it; one later than the user's current step, a later step than the current one, or any step once finished, is
- * 'invalid'. The split step replaces the user's split with the template.
+ * 'invalid'. The split step replaces the user's split with the template; when the split has edits it
+ * answers 'has_edits' unless `replace` is set. Checked here, under the lock, because 0j may have been
+ * rendered before the last edit was saved.
  */
 export const saveOnboarding = guarded(Input, async ({ userId, input }) => {
   await ensureProfile(userId);
@@ -67,6 +72,8 @@ export const saveOnboarding = guarded(Input, async ({ userId, input }) => {
       patch.units = input.units;
       patch.timeZone = input.timeZone;
     } else if (input.step === 'split') {
+      if (!input.replace && splitHasEdits(await getSplitEditor(userId, tx)))
+        throw new ActionError('has_edits');
       await tx.delete(splitDay).where(eq(splitDay.userId, userId));
       for (const [position, day] of TEMPLATES[input.template].entries()) {
         const [created] = await tx

@@ -10,12 +10,15 @@ export type SaveFailure = { title: string; detail: string };
  */
 export async function saveStep(
   input: Input,
-): Promise<{ ok: true; nextStep: string | null } | { ok: false; failure: SaveFailure }> {
+): Promise<
+  { ok: true; nextStep: string | null } | { ok: false; failure: SaveFailure; hasEdits?: boolean }
+> {
   try {
     const res = await saveOnboarding(input);
     if (res.ok) return { ok: true, nextStep: res.data.nextStep };
     return {
       ok: false,
+      hasEdits: res.error === 'has_edits',
       failure: {
         title: "Couldn't save",
         detail:

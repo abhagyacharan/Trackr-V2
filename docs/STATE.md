@@ -20,6 +20,7 @@
 ## Handoff (2027-01-01, M8 Workouts live)
 
 - **Done:** M8 Workouts merged (PR #45) and live: start an activity, train, finish, summary with heart rate on the sets; 3a with six tiles (Ready to train in HRV's place since 2027-01-02) and the metric menu. Built with `/build`, reviewed, every finding of weight fixed (decisions 2027-01-01). Live heart rate is out for now. Since 2027-01-02 Finish asks first (`finish-sheet.tsx`).
+- **Onboarding (2027-01-02):** a rename that saves after Back is no longer replaced without asking (the server answers `has_edits`, decisions 2027-01-02); its contrast test waits for the fade.
 - **The website** rebuilt and revised, with new sign-up and sign-in pages, merged 2027-01-01 (PR #42; design `docs/design/site.md`). Its Activity part shows M8's screens since 2027-01-01 (3a, and the summary 3d).
 - **Next for M8:** a real workout on the S24 Ultra with the Fitbit Air (#43, #44). It answers how dense Google's readings are (the 60 % rule), how late they come, and whether active calories come for a time range.
 - **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
@@ -30,5 +31,5 @@
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** two onboarding faults, already there before M8: renaming a day and pressing Back at once can lose the rename, and its contrast test fails now and then (both seen in `onboarding.spec.ts`). `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24. Known and accepted in M8: two devices can overwrite each other's finish; a lift outside the day's list is logged from Today, not from the training screen.
+- **Open:** `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24. Known and accepted in M8: two devices can overwrite each other's finish; a lift outside the day's list is logged from Today, not from the training screen.
 - **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.

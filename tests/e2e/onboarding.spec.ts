@@ -183,6 +183,48 @@ test('Back keeps answers on every step; picking a split again replaces edits aft
   await expect(page.getByText('Chest day')).toHaveCount(0);
 });
 
+test('Back before a rename has saved: picking a split still asks before it replaces the edit', async ({
+  page,
+  baseURL,
+}) => {
+  await signUpViaApi(page, baseURL!);
+  await page.goto('/onboarding/about');
+  await pickAbout(page);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: /Push \/ Pull \/ Legs/ }).click();
+  // Saving a template writes every exercise: seconds on a busy machine.
+  await expect(page).toHaveURL(/\/onboarding\/edit$/, { timeout: 15_000 });
+
+  // Hold the rename on its way out, so 0j is rendered from the split as it was before it.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/onboarding/edit', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Rename Push' }).click();
+  const name = page.getByLabel('Day name');
+  await name.fill('Chest day');
+  const renamed = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/onboarding/edit'),
+  );
+  await name.press('Enter');
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/split$/);
+  const ppl = page.getByRole('button', { name: /Push \/ Pull \/ Legs/ });
+  await expect(ppl).toBeVisible();
+  release();
+  await renamed;
+
+  await ppl.click();
+  const dialog = page.getByRole('dialog', { name: 'Replace your edits?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep my edits' }).click();
+  await page.goto('/onboarding/edit');
+  await expect(page.getByText('Chest day', { exact: true })).toBeVisible();
+});
+
 test('Start empty: 0k asks for a first day and Start training stays off until there is one', async ({
   page,
   baseURL,

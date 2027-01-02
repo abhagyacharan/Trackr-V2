@@ -61,13 +61,15 @@ export function SplitPick({
   const [asking, setAsking] = React.useState<TemplateKey | null>(null);
   const order = [suggested, ...ORDER.filter((k) => k !== suggested)];
 
-  async function choose(template: TemplateKey) {
+  async function choose(template: TemplateKey, replace = false) {
     if (busy) return;
     setBusy(template);
     setFailure(null);
-    const res = await saveStep({ step: 'split', template });
+    const res = await saveStep({ step: 'split', template, replace });
     if (!res.ok) {
-      setFailure(res.failure);
+      // An edit that was saved after this page was made: ask now.
+      if (res.hasEdits) setAsking(template);
+      else setFailure(res.failure);
       setBusy(null);
       return;
     }
@@ -148,7 +150,7 @@ export function SplitPick({
             onClick={() => {
               const t = asking;
               setAsking(null);
-              if (t) void choose(t);
+              if (t) void choose(t, true);
             }}
           >
             Replace

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
-import { exercise, profile } from '@/server/db/schema';
+import { exercise, profile, splitDay } from '@/server/db/schema';
 import { getOnboardingState } from '@/server/data/onboarding';
 import { getSplitEditor } from '@/server/data/split';
 import { cleanup } from '../../../tests/setup/auth-kit';
@@ -139,12 +139,13 @@ describe('saveOnboarding', () => {
       .length;
 
     // Back and choose again, same then another template
-    await saveOnboarding({ step: 'split', template: 'ppl' });
+    // (the reused own row is not the catalogue's, so this split counts as edited: `replace`)
+    await saveOnboarding({ step: 'split', template: 'ppl', replace: true });
     expect((await db.select().from(exercise).where(eq(exercise.userId, u.userId))).length).toBe(
       countAfterFirst,
     );
 
-    await saveOnboarding({ step: 'split', template: 'bro' });
+    await saveOnboarding({ step: 'split', template: 'bro', replace: true });
     split = await getSplitEditor(u.userId);
     expect(split.days.map((d) => d.name)).toEqual([
       'Chest',
@@ -157,8 +158,31 @@ describe('saveOnboarding', () => {
     const rows = await db.select().from(exercise).where(eq(exercise.userId, u.userId));
     expect(new Set(rows.map((r) => r.nameKey)).size).toBe(rows.length);
 
-    await saveOnboarding({ step: 'split', template: 'empty' });
+    await saveOnboarding({ step: 'split', template: 'empty', replace: true });
     expect((await getSplitEditor(u.userId)).days).toEqual([]);
+  });
+
+  it('a split with edits is replaced only when the user said so', async () => {
+    const u = await as();
+    await saveOnboarding(about);
+    await saveOnboarding(week);
+    await saveOnboarding({ step: 'split', template: 'ppl' });
+    const [push] = (await getSplitEditor(u.userId)).days;
+    await db.update(splitDay).set({ name: 'Chest day' }).where(eq(splitDay.id, push!.id));
+    const edited = await getSplitEditor(u.userId);
+
+    for (const template of ['ppl', 'bro', 'empty'] as const)
+      expect(await saveOnboarding({ step: 'split', template })).toEqual({
+        ok: false,
+        error: 'has_edits',
+      });
+    expect(await getSplitEditor(u.userId)).toEqual(edited);
+
+    expect(await saveOnboarding({ step: 'split', template: 'ppl', replace: true })).toEqual({
+      ok: true,
+      data: { nextStep: 'edit' },
+    });
+    expect((await getSplitEditor(u.userId)).days[0]!.name).toBe('Push');
   });
 
   it('only touches the signed-in user', async () => {
