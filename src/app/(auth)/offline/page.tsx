@@ -9,7 +9,7 @@ import { RetryButton } from '@/modules/offline/retry-button';
 export const metadata: Metadata = { title: 'Offline · Trackr' };
 
 // Built once and precached by the service worker: it is what a page that was never saved on
-// the phone opens as when there is no signal (sw.ts, fallbacks).
+// the phone opens as when there is no signal (sw.ts, orOffline).
 export const dynamic = 'force-static';
 
 /**

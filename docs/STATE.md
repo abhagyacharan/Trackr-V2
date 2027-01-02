@@ -21,6 +21,7 @@
 
 - **Done:** M8 Workouts merged (PR #45) and live: start an activity, train, finish, summary with heart rate on the sets; 3a with six tiles (Ready to train in HRV's place since 2027-01-02) and the metric menu. Built with `/build`, reviewed, every finding of weight fixed (decisions 2027-01-01). Live heart rate is out for now. Since 2027-01-02 Finish asks first (`finish-sheet.tsx`).
 - **Onboarding (2027-01-02):** a rename that saves after Back is no longer replaced without asking (the server answers `has_edits`, decisions 2027-01-02); its contrast test waits for the fade.
+- **App stuck on its logo (2027-01-02):** the service worker could wait on the network without a limit while opening; fixed (decisions 2027-01-02), left: the maker sees over the next days that it does not come back on the S24.
 - **The website** rebuilt and revised, with new sign-up and sign-in pages, merged 2027-01-01 (PR #42; design `docs/design/site.md`). Its Activity part shows M8's screens since 2027-01-01 (3a, and the summary 3d).
 - **Next for M8:** a real workout on the S24 Ultra with the Fitbit Air (#43, #44). It answers how dense Google's readings are (the 60 % rule), how late they come, and whether active calories come for a time range.
 - **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):

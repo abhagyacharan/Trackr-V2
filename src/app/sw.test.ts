@@ -1,6 +1,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAGES_CACHE, SUMMARY_SHELL, WARM_PAGES } from '@/modules/offline/constants';
+import {
+  NEXT_PAGES_CACHE,
+  PAGES_CACHE,
+  SUMMARY_SHELL,
+  WARM_PAGES,
+} from '@/modules/offline/constants';
 
 // The real worker file in a small stand-in for a worker's scope: what a navigation is answered
 // with online, offline and on a slow network. Cache Storage is a map.
@@ -59,6 +64,17 @@ async function warm(urls: string[]) {
   await Promise.all(waits);
 }
 
+/** One of the worker's own steps, as the browser runs it: done when all it waits for is. */
+async function lifecycle(type: 'install' | 'activate') {
+  const waits: Promise<unknown>[] = [];
+  const event = Object.assign(new Event(type), {
+    waitUntil: (p: Promise<unknown>) => void waits.push(p),
+  });
+  for (const fn of handlers[type]) fn(event);
+  await Promise.all(waits);
+}
+const silent = () => new Promise<Response>(() => undefined);
+
 beforeAll(async () => {
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('__WB_DISABLE_DEV_LOGS', true);
@@ -71,6 +87,8 @@ beforeAll(async () => {
   vi.stubGlobal('__SW_MANIFEST', []);
   vi.stubGlobal('caches', {
     open: async (name: string) => openCache(name),
+    has: async (name: string) => stores.has(name),
+    delete: async (name: string) => stores.delete(name),
     match: async (r: RequestInfo | URL, o: { cacheName: string }) =>
       openCache(o.cacheName).match(r),
   });
@@ -126,5 +144,64 @@ describe('a workout’s summary page', () => {
     // (the offline page itself comes from the precache, which is empty here)
     expect((await navigate(`/progress/${A}`))?.body).not.toBe(`page of ${SUMMARY_SHELL}`);
     expect((await navigate('/activity/history'))?.body).not.toBe(`page of ${SUMMARY_SHELL}`);
+  });
+});
+
+describe('opening the app never waits for ever', () => {
+  it('a new version takes over without the network, with the pages it fetched before', async () => {
+    await warm(['/today', '/progress']);
+    network = (path) => (path === '/progress' ? page('', 500) : page(`new ${path}`));
+    await lifecycle('install');
+    // Until it takes over, the old pages are the ones that open.
+    expect(await stores.get(PAGES_CACHE)?.get(`${ORIGIN}/today`)?.clone().text()).toBe(
+      'page of /today',
+    );
+
+    network = silent; // the browser holds every page load until this is done
+    await lifecycle('activate');
+    expect(cached()).toEqual(['/today']);
+    expect(stores.has(NEXT_PAGES_CACHE)).toBe(false);
+    network = null;
+    expect((await navigate('/today'))?.body).toBe('new /today');
+  });
+
+  it('a new version that cannot fetch the pages is not installed, and the old ones stay', async () => {
+    await warm(['/today', '/progress']);
+    network = null;
+    await expect(lifecycle('install')).rejects.toThrow('Failed to fetch');
+    expect(cached()).toEqual(['/today', '/progress']);
+    expect((await navigate('/today'))?.body).toBe('page of /today');
+  });
+
+  it('a first install with nothing saved needs no pages', async () => {
+    network = null;
+    await lifecycle('install');
+    await lifecycle('activate');
+    expect(cached()).toEqual([]);
+  });
+
+  it.each(['/today', '/today?add=1', `/activity/${A}`])(
+    '%s with no saved copy gives up on a silent network after 12 seconds',
+    async (path) => {
+      network = silent;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      let done = false;
+      const answer = navigate(path).finally(() => (done = true));
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_100);
+      // (the offline page comes from the precache, which is empty here: an error, but an answer)
+      expect(done).toBe(true);
+      await answer;
+    },
+  );
+
+  it('/today?add=1 opens from the saved page after 4 seconds', async () => {
+    await warm(['/today']);
+    network = silent;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const answer = navigate('/today?add=1');
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect((await answer)?.body).toBe('page of /today');
   });
 });

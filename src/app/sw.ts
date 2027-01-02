@@ -8,6 +8,9 @@
 //   that holds no workout and reads its id from the address. A page never saved opens as 9a's offline page (/offline, precached).
 // - Never /api/*: the app keeps its data in IndexedDB itself. A new version takes over on
 //   the next load (skipWaiting + clientsClaim).
+// - Nothing an opening app waits for is without an end: the phone shows only the logo until a
+//   page answers (decisions 2027-01-02). `activate` never touches the network, because the
+//   browser holds every page load until it is done; a page that does not answer becomes /offline.
 import {
   CacheableResponsePlugin,
   ExpirationPlugin,
@@ -15,9 +18,11 @@ import {
   Serwist,
   StaleWhileRevalidate,
   type PrecacheEntry,
+  type RouteHandlerCallbackOptions,
   type RouteMatchCallbackOptions,
 } from 'serwist';
 import {
+  NEXT_PAGES_CACHE,
   OFFLINE_URL,
   PAGES_CACHE,
   SUMMARY_SHELL,
@@ -36,7 +41,7 @@ type WorkerScope = {
     fn: (e: { data: unknown; waitUntil(p: Promise<unknown>): void }) => void,
   ): void;
   addEventListener(
-    type: 'activate',
+    type: 'install' | 'activate',
     fn: (e: { waitUntil(p: Promise<unknown>): void }) => void,
   ): void;
 };
@@ -45,10 +50,16 @@ declare const self: WorkerScope;
 const sameOrigin = (url: URL) => url.origin === self.location.origin;
 const isApi = (url: URL) => url.pathname === '/api' || url.pathname.startsWith('/api/');
 
+/** Gym signal: a page that has not answered in this long comes from the cache instead. */
+const SAVED_AFTER_S = 4;
+/** And with no saved copy either, /offline (with Try again) after this long. */
+const GIVE_UP_MS = 12_000;
+/** A new version fetching the saved pages again: in the background, so it may take its time. */
+const REFRESH_MS = 30_000;
+
 const pageStrategy = new NetworkFirst({
   cacheName: PAGES_CACHE,
-  // Gym signal: a page that has not answered in 4 s comes from the cache instead.
-  networkTimeoutSeconds: 4,
+  networkTimeoutSeconds: SAVED_AFTER_S,
   // Next adds Vary (RSC headers); a navigation and the warm-up fetch must hit the same entry.
   matchOptions: { ignoreVary: true },
   plugins: [
@@ -65,7 +76,7 @@ const pageStrategy = new NetworkFirst({
  */
 const summaryStrategy = new NetworkFirst({
   cacheName: PAGES_CACHE,
-  networkTimeoutSeconds: 4,
+  networkTimeoutSeconds: SAVED_AFTER_S,
   matchOptions: { ignoreVary: true },
   plugins: [
     {
@@ -74,6 +85,23 @@ const summaryStrategy = new NetworkFirst({
     },
   ],
 });
+
+/** The page's answer, or 9a's offline page when it fails or takes too long. Always answers. */
+function orOffline(answer: (o: RouteHandlerCallbackOptions) => Promise<Response>) {
+  return async (o: RouteHandlerCallbackOptions): Promise<Response> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no answer')), GIVE_UP_MS);
+    });
+    try {
+      return await Promise.race([answer(o), giveUp]);
+    } catch {
+      return (await serwist.matchPrecache(OFFLINE_URL)) ?? Response.error();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
 
 const serwist: Serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -90,31 +118,27 @@ const serwist: Serwist = new Serwist({
         sameOrigin(url) &&
         url.search !== '' &&
         (TAB_ROOTS as readonly string[]).includes(url.pathname),
-      handler: async ({ request, url }): Promise<Response> => {
-        try {
-          return await fetch(request);
-        } catch {
-          const cache = await caches.open(PAGES_CACHE);
-          return (
-            (await cache.match(url.origin + url.pathname, { ignoreVary: true })) ??
-            (await serwist.matchPrecache(OFFLINE_URL)) ??
-            Response.error()
-          );
-        }
-      },
+      handler: orOffline(async ({ request, url }) => {
+        const live = fetch(request);
+        const late = new Promise<undefined>((r) => setTimeout(r, SAVED_AFTER_S * 1000));
+        const quick = await Promise.race([live.catch(() => undefined), late]);
+        if (quick) return quick;
+        const cache = await caches.open(PAGES_CACHE);
+        return (await cache.match(url.origin + url.pathname, { ignoreVary: true })) ?? live;
+      }),
     },
     {
       // With or without a query: the page does not read one.
       matcher: ({ request, url }: RouteMatchCallbackOptions) =>
         request.mode === 'navigate' && sameOrigin(url) && workoutIdIn(url.pathname) !== null,
-      handler: summaryStrategy,
+      handler: orOffline((o) => summaryStrategy.handle(o)),
     },
     {
       // Plain page URLs only: links with a query (reset and verify tokens, ?next=) are never
       // kept, and go to the network as if there were no worker.
       matcher: ({ request, url }: RouteMatchCallbackOptions) =>
         request.mode === 'navigate' && sameOrigin(url) && !isApi(url) && url.search === '',
-      handler: pageStrategy,
+      handler: orOffline((o) => pageStrategy.handle(o)),
     },
     {
       // Same-origin files outside the precache (the web manifest, the favicon route).
@@ -132,10 +156,6 @@ const serwist: Serwist = new Serwist({
       }),
     },
   ],
-  // No signal and no saved copy: 9a's offline page, never the browser's error.
-  fallbacks: {
-    entries: [{ url: OFFLINE_URL, matcher: ({ request }) => request.mode === 'navigate' }],
-  },
 });
 
 /** Fetch same-origin pages and keep the good ones, as if they had been visited. */
@@ -161,24 +181,49 @@ self.addEventListener('message', (event) => {
   event.waitUntil(warmPages(data.urls.filter((u): u is string => typeof u === 'string')));
 });
 
-// A new version's pages may point at chunks the new precache no longer has: refresh them,
-// and drop the ones that cannot be fetched now.
+// A new version's precache no longer has the chunks the saved pages point at, so they are fetched
+// again. While it installs, the old version still answers and nothing waits: the new pages go to
+// a cache of their own. If the network fails the install fails with it, and the old version and
+// its pages stay whole; the browser tries again later. A page that now redirects or is an error
+// is left out.
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await (await caches.open(PAGES_CACHE)).keys();
+      await caches.delete(NEXT_PAGES_CACHE);
+      if (keys.length === 0) return;
+      const next = await caches.open(NEXT_PAGES_CACHE);
+      await Promise.all(
+        keys.map(async (req) => {
+          const res = await fetch(req.url, {
+            credentials: 'same-origin',
+            redirect: 'manual',
+            signal: AbortSignal.timeout(REFRESH_MS),
+          });
+          if (res.status === 200 && res.type === 'basic') await next.put(req, res);
+        }),
+      );
+    })(),
+  );
+});
+
+// Taking over only swaps them in: no network here, every page load waits for this.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(PAGES_CACHE);
-      const keys = await cache.keys();
+      if (!(await caches.has(NEXT_PAGES_CACHE))) return;
+      const [pages, next] = await Promise.all([
+        caches.open(PAGES_CACHE),
+        caches.open(NEXT_PAGES_CACHE),
+      ]);
       await Promise.all(
-        keys.map(async (req) => {
-          try {
-            const res = await fetch(req.url, { credentials: 'same-origin', redirect: 'manual' });
-            if (res.status === 200 && res.type === 'basic') await cache.put(req, res);
-            else await cache.delete(req);
-          } catch {
-            await cache.delete(req);
-          }
+        (await pages.keys()).map(async (req) => {
+          const res = await next.match(req, { ignoreVary: true });
+          if (res) await pages.put(req, res);
+          else await pages.delete(req);
         }),
       );
+      await caches.delete(NEXT_PAGES_CACHE);
     })(),
   );
 });

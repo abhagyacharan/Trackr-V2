@@ -4,6 +4,9 @@
 /** Cache Storage name of the pages (HTML) the service worker keeps for offline opening. */
 export const PAGES_CACHE = 'trackr-pages';
 
+/** The same pages as a new version fetched them, until it takes over (sw.ts). */
+export const NEXT_PAGES_CACHE = 'trackr-pages-next';
+
 /** The tab roots kept ready offline after one online visit. */
 export const TAB_ROOTS = ['/today', '/progress', '/activity', '/settings'] as const;
 

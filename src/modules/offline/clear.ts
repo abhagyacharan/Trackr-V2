@@ -2,7 +2,7 @@
 // holds the cached bootstraps, the queue, the failed sets and the cached progress reads; the
 // service worker's pages hold the user's own Today. Sign-out clears them, but never silently
 // throws away anything that has not synced (sets, day choices, habit ticks).
-import { PAGES_CACHE } from './constants';
+import { NEXT_PAGES_CACHE, PAGES_CACHE } from './constants';
 import type { OfflineEngine, Unsynced } from './engine';
 import { peekEngines, takeEngines, takeOtherEngines } from './registry';
 import { deleteStores, deleteStoresByName, openStore, otherUserStores } from './store';
@@ -15,7 +15,8 @@ const within = <T>(p: Promise<T>, ms: number): Promise<T | undefined> =>
   Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
 
 const deletePages = async () => {
-  if (typeof caches !== 'undefined') await caches.delete(PAGES_CACHE).catch(() => false);
+  if (typeof caches === 'undefined') return;
+  for (const name of [PAGES_CACHE, NEXT_PAGES_CACHE]) await caches.delete(name).catch(() => false);
 };
 
 export type ClearResult = Unsynced & {
