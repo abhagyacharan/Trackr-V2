@@ -81,3 +81,28 @@ test('the website on a phone: no barbell, and the three sets play by themselves'
   await expect(page.getByRole('heading', { name: 'Unplug Fitbit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Disconnect' })).toBeHidden();
 });
+
+/** What can be clicked but does not show the hand under the mouse (or "not allowed" when off). */
+const noHand = (page: Page) =>
+  page.evaluate(() => {
+    const clickable = 'a[href], button, summary, select, label:has(button, input), [role="option"]';
+    const fine = ['pointer', 'not-allowed', 'progress', 'grab'];
+    return [...document.querySelectorAll(clickable)]
+      .filter((e) => e.checkVisibility() && !fine.includes(getComputedStyle(e).cursor))
+      .map((e) => `${e.tagName} ${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim()}`);
+  });
+
+test('everything that can be clicked shows the hand', async ({ page, baseURL }) => {
+  test.slow();
+  for (const path of ['/', '/signup', '/signin', '/forgot', '/privacy']) {
+    await page.goto(path);
+    expect(await noHand(page), path).toEqual([]);
+  }
+  await signUpOnboarded(page, baseURL!);
+  for (const path of ['/today', '/progress', '/activity', '/settings', '/settings/split']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    expect(await noHand(page), path).toEqual([]);
+  }
+});

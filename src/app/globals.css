@@ -204,6 +204,27 @@
     outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
+  /* The hand on everything that can be clicked, in one place: browsers and Tailwind leave a button
+     with the arrow. In the base layer, so a class still wins (a grab handle, "busy"). */
+  :where(
+    a[href],
+    button,
+    summary,
+    select,
+    [role='button'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    label:has(button, input[type='checkbox'], input[type='radio'], input[type='file']),
+    input:is([type='checkbox'], [type='radio'], [type='file'], [type='submit'])
+  ),
+  ::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  :where(button, select, input, textarea):disabled,
+  :where(a, button, [role='button'], [role='option'])[aria-disabled='true'] {
+    cursor: not-allowed;
+  }
 }
 
 /* Enter and exit of overlays (dialog, popover, scrim). Radix waits for animationend before it

@@ -80,6 +80,7 @@ Values are in `tokens.css`. Contrast was measured 2026-12-14 against the backgro
 - **Radius:** sm 6, md 10 (rows, tiles, dials), lg 20 (sheet top), full (chips, switches, round steppers, island, +). Every labelled button is md, the tall ones too (the maker, 2027-01-01).
 - **Elevation:** tone steps (background → surface → well). Rows are separated by 2 px gaps of background colour, not lines. Only the tab island and the + button cast a shadow (`--shadow-float`), because they float over content.
 - **Targets:** 44 px minimum, 52 px steppers in the sheet, 64 px island and + button, 60 px exercise rows.
+- **Cursor:** the hand on everything that can be clicked, "not allowed" when it is off: one rule in `globals.css`, so a new button needs no class. A reorder handle keeps the grab hand.
 - **Breakpoints:** 390 (phone), 768, 1024, 1440. From 1024 up, the desktop layout applies.
 
 ## Layout

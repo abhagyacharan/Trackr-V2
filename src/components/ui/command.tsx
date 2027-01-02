@@ -139,7 +139,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        'group/command-item relative flex min-h-row cursor-default items-center gap-3 bg-surface px-[14px] py-2 text-base text-ink outline-none select-none',
+        'group/command-item relative flex min-h-row cursor-pointer items-center gap-3 bg-surface px-[14px] py-2 text-base text-ink outline-none select-none',
         'data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-45 data-selected:bg-well',
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
         className,
