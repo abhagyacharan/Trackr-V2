@@ -425,5 +425,5 @@ A restore asks you to paste the private key line (`AGE-SECRET-KEY-…`, from you
 | No verification email                             | Resend dashboard → Emails (shows each send and why it failed); the domain must be Verified                            |
 | Google says `redirect_uri_mismatch`               | A3 step 7: the redirect URI must match `https://trackr.<domain>/api/auth/callback/google` exactly                     |
 | Google says "access blocked" or "not a test user" | A3 step 5: add that account as a test user                                                                            |
-| New version not live                              | `journalctl -u trackr-deploy.service -n 20 --no-pager`, and the Image workflow on GitHub Actions                      |
+| New version not live                              | `journalctl -u trackr-deploy.service -n 20 --no-pager`, and the Image workflow on GitHub Actions. "pull failed, trying again" followed by "Finished" is fine                      |
 | Backup failed                                     | `docker compose logs trackr-backup \| tail`: lines start `backup: FAILED:` with the reason                            |

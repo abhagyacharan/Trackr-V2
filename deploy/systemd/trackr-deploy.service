@@ -8,7 +8,9 @@ Type=oneshot
 # Adjust User and WorkingDirectory to the VM: the user must be in the docker group; the folder holds compose.yaml and .env.
 User=ubuntu
 WorkingDirectory=/home/ubuntu/trackr
-ExecStart=/usr/bin/docker compose pull --quiet
+# Three tries: another app's deploy pulling in the same second can break this pull ("lease does not
+# exist"), and two 2-minute timers started at boot stay in step. $$ is systemd's way to write $.
+ExecStart=/bin/sh -c 'for s in 20 40; do /usr/bin/docker compose pull --quiet && exit 0; echo "pull failed, trying again in $$s s"; sleep $$s; done; exec /usr/bin/docker compose pull --quiet'
 ExecStart=/usr/bin/docker compose up -d --remove-orphans
 # Drop unused images older than a week (runs after each pass; cheap when there is nothing to remove).
 ExecStartPost=-/usr/bin/docker image prune -f --filter until=168h
