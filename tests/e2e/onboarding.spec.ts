@@ -9,8 +9,14 @@ async function pickAbout(page: Page) {
   await page.getByRole('radio', { name: /Build muscle/ }).click();
 }
 
+/** Measured once the step is in and has faded in: half faded, its colours are not the real ones. */
 async function expectNoSeriousAxe(page: Page) {
   await expect(page).toHaveTitle(/Trackr/);
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[aria-busy="true"]') &&
+      document.getAnimations().every((a) => a.playState !== 'running'),
+  );
   const results = await new AxeBuilder({ page }).analyze();
   const bad = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual(
@@ -316,6 +322,7 @@ test('4b and 4c: rename, reorder by keyboard, add a rest day, delete, and edit o
 
 for (const scheme of ['dark', 'light'] as const) {
   test(`axe: every onboarding step and 4b/4c in ${scheme}`, async ({ page, baseURL }) => {
+    test.slow(); // about a dozen axe runs
     await signUpViaApi(page, baseURL!);
     await page.emulateMedia({ colorScheme: scheme });
 
