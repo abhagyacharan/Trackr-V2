@@ -23,8 +23,8 @@
 - **Onboarding (2027-01-02):** a rename that saves after Back is no longer replaced without asking (the server answers `has_edits`, decisions 2027-01-02); its contrast test waits for the fade.
 - **App stuck on its logo (2027-01-02):** the service worker could wait on the network without a limit while opening; fixed (decisions 2027-01-02), left: the maker sees over the next days that it does not come back on the S24.
 - **The website** rebuilt and revised, with new sign-up and sign-in pages, merged 2027-01-01 (PR #42; design `docs/design/site.md`). Its Activity part shows M8's screens since 2027-01-01 (3a, and the summary 3d).
-- **First gym day on the S24 (2027-01-02):** logging and heart rate worked (99 % of readings, same average and highest as Google Health). Fixed from it: sets past 12 reps and PRs, the caret through the 0 of an empty field. To decide with the maker: naming an activity, and a summary that says more (`docs/backlog.md`).
-- **Next for M8:** calories for a run or a ride (#44); a check at the gym of what the maker decides above.
+- **First gym day on the S24 (2027-01-02):** logging and heart rate worked (99 % of readings, same average and highest as Google Health). Fixed from it: sets past 12 reps and PRs, the caret through the 0 of an empty field. Built from it on `feat/rename-and-summary`: renaming an activity, and a summary with new lifts, steady cardio, sets per muscle and what to try next (spec `m8-workouts.md`, "Added 2027-01-02"). Left: push and merge, then look at the maker's own sessions on the phone (the cardio rule has only seen made-up heart rates).
+- **Next for M8:** calories for a run or a ride (#44); a check at the gym of Rename and the new summary.
 - **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
   1. Done 2027-01-02: Google sign-in for everyone (`Trackr Sign-in` published, its client on the VM; 1.2, 1.3).
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).

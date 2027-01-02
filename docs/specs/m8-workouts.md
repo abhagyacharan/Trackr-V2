@@ -1,6 +1,6 @@
 # Spec: M8 workouts (start an activity, then see how it went)
 
-> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; built, reviewed, merged (PR #45) and live the same day. Not checked yet: a real workout on the S24 Ultra (#43), and real heart rate and calories from Google (#44). Live heart rate is out (decisions 2027-01-01).
+> **Status:** draft 2027-01-01, screens approved by the maker 2027-01-01 with changes, now drawn (3b, 3c, 3d, 3e and the changed 3a; review page `docs/design/m8-review.html`). Build plan below, approved by the maker 2027-01-01; built, reviewed, merged (PR #45) and live the same day. Not checked yet: a real workout on the S24 Ultra (#43), and real heart rate and calories from Google (#44). Live heart rate is out (decisions 2027-01-01). Renaming and the fuller summary (section "Added 2027-01-02") were drawn, approved and built 2027-01-02; not checked on the phone yet.
 
 ## Goal
 
@@ -68,7 +68,7 @@ Start, log sets, finish and see the summary, also offline; the timer survives a 
 - **Undo finish** is the same `workout.upsert` with `endedAt: null`.
 - **Heart state** (server): no Google connection `none`; no heart scope `denied`; readings `full` or `sparse`; none yet and ended under 48 hours ago `waiting`; else `missing`.
 - **Sets belong by time:** `started_at <= logged_at <= ended_at`, own sets only. Editing the times changes which sets belong.
-- **The name:** weight training shows the split day recorded for its date (Push), else "Weight training".
+- **The name:** the one given to it ("Added 2027-01-02"); without one, weight training shows the split day recorded for its date (Push), else "Weight training".
 - **How it went** (pure function, fixed rules, first match):
   1. no earlier finished activity of the same kind (and split day, for weights): _Your first timed Push_;
   2. weights, a PR, or total weight up 5 % or more: _Stronger than your last Push_;
@@ -124,6 +124,22 @@ Tables (migration `0006`):
 
 - `workout`: `id` uuid pk (client-made), `user_id`, `kind`, `date`, `started_at`, `ended_at` null, `pauses` jsonb; unique `(id, user_id)`; the partial unique index; checks on kind, `ended_at > started_at` and at most 24 hours.
 - `workout_heart`: `workout_id` pk with a composite FK `(workout_id, user_id)` on delete cascade, `avg_bpm`, `max_bpm`, `calories_kcal`, `series` smallint[], `complete`, `synced_at`. Apart from `workout` so disconnecting Google, or withdrawing the heart scope, deletes it on its own.
+
+## Added 2027-01-02: rename, and a summary that says more
+
+From the maker's first gym day; screens 3c and 3d, approved 2027-01-02.
+
+- **Rename** (More menu on 3c and 3d): for weights the split's days and Full body as chips, or own words (40 characters at most); other kinds have only the words. A line above Save says what it does.
+  - A day of the split: the session is that day, and next up follows it. No name is stored.
+  - Full body or own words: the name is stored and the date counts as no split day, so next up is what it was before the session. If another weights session without a name has the same date, the day stays.
+  - Sessions are compared with the last one of the same kind and name, whatever its capitals.
+  - Works offline, as part of `workout.upsert`.
+- **New lifts are not PRs here.** A lift's first session counts as "new lifts"; the PR count on a summary and in the list leaves those sets out. Today and Progress keep their day-1 PR badge.
+- **Steady cardio after the sets** (`steady-cardio.ts`): after the last set, at least 10 minutes with readings within about 10 bpm of their average, no gap or pause over a minute, and an average no lower than during the sets (so resting with the clock on is not cardio). The climb and the cool-down are left out. Shown in the sentence, on the chart and under it. Only with `full` heart rate, and worked out on read, never stored.
+- **Sets per muscle**, next to last time's when there is one.
+- **Next, try** (`next-try.ts`) on each lift: the step that beats its best over every date: one rep more; once the best has 12 reps, the next weight up if beating the best with it takes at least 6 reps. Bodyweight: always one rep more.
+
+Contract, all added: `WorkoutDto.name`, `WorkoutRow.muscles`, `WorkoutSummary.bests`, `SplitDayDto.trainedBefore`; `name` and `splitDayId` in `workout.upsert` (left out by an older app: the stored name stays). Migration `0007`: `workout.name`.
 
 ## Build plan
 
