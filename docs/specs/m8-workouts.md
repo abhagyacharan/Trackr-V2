@@ -43,6 +43,8 @@ Follows: specs `m1-core-loop.md` (sets, sync), `m3-activity.md` and `m6-sleep-he
 
 The maker starts training 2027-01-02. The build does not wait for it: the app decides per workout whether the readings are dense enough to place on sets ("Rules fixed for the build"). Then read one real workout from the Health API: how dense are the Air's readings while lifting, and how long after a sync do they arrive? Tune the 60 % if needed.
 
+**Answer (2027-01-02, one session):** 316 of 318 steps had a reading (99 %), complete at the sync 13 seconds after Finish; average 135 and highest 162, the same as Google Health shows. The 60 % stays. Still open: active calories for a run or a ride.
+
 ## Out of scope
 
 Live heart rate, heart rate zones (Trackr has no age or maximum heart rate), GPS routes, AI-written summaries, writing workouts back to Google (needs a new scope), automatic detection.
