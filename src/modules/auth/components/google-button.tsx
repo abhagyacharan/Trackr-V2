@@ -27,7 +27,7 @@ export function GoogleButton({
     <Button
       pill
       variant={primary ? 'primary' : 'secondary'}
-      className="w-full"
+      className="w-full cursor-pointer"
       disabled={disabled}
       loading={busy}
       onClick={async () => {
