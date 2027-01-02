@@ -24,12 +24,12 @@
 - **The website** rebuilt and revised, with new sign-up and sign-in pages, merged 2027-01-01 (PR #42; design `docs/design/site.md`). Its Activity part shows M8's screens since 2027-01-01 (3a, and the summary 3d).
 - **Next for M8:** a real workout on the S24 Ultra with the Fitbit Air (#43, #44). It answers how dense Google's readings are (the 60 % rule), how late they come, and whether active calories come for a time range.
 - **Next, the maker, for Launch** (steps in `docs/launch-checklist.md`; tell Claude if one is already done):
-  1. Google sign-in for everyone: a second Cloud project `Trackr Sign-in`, published, its client in the VM's `.env` (1.2, 1.3). Until then only test users can sign in with Google.
+  1. Done 2027-01-02: Google sign-in for everyone (`Trackr Sign-in` published, its client on the VM; 1.2, 1.3).
   2. `Trackr` (Health) project: privacy and terms URLs on Branding (1.4).
-  3. Read /privacy and /terms; check the contact address is the right one (3.1, 3.2).
+  3. Read /privacy and /terms and say yes or list changes (3.2); the contact address shows (3.1 done).
   4. Uptime alert and the backup heartbeat (3.3, 3.4).
   5. Sign-in limit on mobile data (3.5, #5).
   6. S24 Ultra checks (section 5): #38 the website first, then #31, #13, #2, #29, #28, #26, #35, #16, #39, #40.
   7. Then the first five people, a week of watching errors, `/retro`.
-- **Open:** `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24. Known and accepted in M8: two devices can overwrite each other's finish; a lift outside the day's list is logged from Today, not from the training screen.
+- **Open:** deploys on the VM failed from 2027-01-02 00:30 to 07:48 UTC: `portfolio-deploy.timer` and `trackr-deploy.timer` fired in the same second and their Docker pulls seem to break each other ("lease does not exist", "commit failed: rename"); run apart, it worked at once. They are 45 s apart now, but both have `OnBootSec=1min`, so a reboot lines them up again: needs a lasting fix. `public/landing/{split,log}-*.webp` (the old page's screenshots) are not used any more; delete them if nothing else wants them. Google's real 403 body for a withdrawn scope (#34); haptics, sheet slide and fade felt on the S24. Known and accepted in M8: two devices can overwrite each other's finish; a lift outside the day's list is logged from Today, not from the training screen.
 - **Tools:** `trackr-dev-fitbit` on 3002 (fake Google on 3299). Worktrees `C:/dev/trackr-m7`, `C:/dev/Trackr-V2-landing` (three untracked prototype drafts) and `.claude/worktrees/agent-*` are merged work and can be removed.

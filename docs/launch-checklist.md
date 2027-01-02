@@ -15,8 +15,8 @@
 | # | Step | Who | Waits | How we verify | Status |
 |---|---|---|---|---|---|
 | 1.1 | Verify `abhagyacharan.xyz` in Google Search Console (DNS TXT at Cloudflare) | maker | minutes to a day | Search Console shows "Ownership verified" | [x] done for an earlier project (TXT record already at Cloudflare); it must be the Google account that owns the Cloud projects |
-| 1.2 | New Google Cloud project `Trackr Sign-in`: Branding (home page, `/privacy`, `/terms`, authorised domain), scopes `openid email profile` only, web client with the live redirect URI, **Publish app** to Production; submit branding verification | maker | branding review a few days **(check)** | a Google account that is not a test user signs in on the live site; Branding page shows "verified" | [ ] |
-| 1.3 | Put the new client's ID and secret in the VM's `.env` as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `docker compose up -d` | maker | none | same as 1.2; existing Google users still sign in (Better Auth matches on email) | [ ] |
+| 1.2 | New Google Cloud project `Trackr Sign-in`: Branding (home page, `/privacy`, `/terms`, authorised domain), scopes `openid email profile` only, web client with the live redirect URI, **Publish app** to Production; submit branding verification | maker | branding review a few days **(check)** | a Google account that is not a test user signs in on the live site; Branding page shows "verified" | [x] published 2027-01-02; the maker signed in with an account that was never a test user. Branding verification: not confirmed |
+| 1.3 | Put the new client's ID and secret in the VM's `.env` as `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `docker compose up -d` | maker | none | same as 1.2; existing Google users still sign in (Better Auth matches on email) | [x] 2027-01-02: the live site uses the new client; the maker's own account still signs in |
 | 1.4 | `Trackr` (Health) project: privacy and terms URLs on Branding, Testing kept; keep the test-user list as the access list | maker | none | 3a Request access → maker adds the address → that person connects | [ ] |
 | 1.5 | Resend sending domain verified | maker | done | real verification email arrived | [x] |
 
@@ -34,7 +34,7 @@
 
 | # | Step | Who | Waits | How we verify | Status |
 |---|---|---|---|---|---|
-| 3.1 | `CONTACT_EMAIL` in the VM's `.env` (M4 leftover) | maker | none | `/privacy` shows it; no warning in `docker compose logs trackr-app` | [ ] |
+| 3.1 | `CONTACT_EMAIL` in the VM's `.env` (M4 leftover) | maker | none | `/privacy` shows it; no warning in `docker compose logs trackr-app` | [x] 2027-01-02: `CONTACT_EMAIL` is empty on the VM and not needed: `FITBIT_ACCESS_CONTACT` is an email, `/privacy` and `/terms` show it, and the log says "contact address on" |
 | 3.2 | Read `/privacy` and `/terms` once as the person they speak for (M4 leftover) | maker | none | maker says yes or lists changes | [ ] |
 | 3.3 | Uptime alert: a free monitor (UptimeRobot or Better Stack) on `https://trackr.abhagyacharan.xyz/api/health`, 5 min, email | maker | none | stop the app for 6 min, the email arrives, start it again | [ ] |
 | 3.4 | Backup heartbeat (after 2.2): a Healthchecks.io check, daily, grace 2 h; its URL in `.env` as `BACKUP_PING_URL` | maker | one night | the check is green the morning after | [ ] |
